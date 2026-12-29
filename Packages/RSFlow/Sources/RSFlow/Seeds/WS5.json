@@ -1,0 +1,20 @@
+{
+ "format":"rs-flow/1",
+ "id":"wf-20261229-0005",
+ "key":"WS5",
+ "slot":"landing",
+ "name":"結論は自動で仮置き",
+ "rev":1,
+ "status":"active",
+ "requires":{"vocab":"rs-flow-vocab/1"},
+ "origin":{"kind":"seed","source":"DESIGN.md §15.5","refs":["BRIEF L25","A9 L9","A9 L13"],"registered_at":"2026-12-29T09:00:00+09:00","registered_by":"app"},
+ "description":"何往復かした会話が区切れたら、結論を取り出して該当箇所に仮置きする。違っていれば戻すか動かす",
+ "params":{"idle_s":90,"join_s":120,"min_turns":2,"min_confidence":0.6},
+ "steps":[
+  {"sid":"D1","title":"会話の結論を取り出す","actor":"llm","on":{"event":"thread.closed"},"if":{"any":[{"gte":["$event.turns","$params.min_turns"]},{"gte":["$event.targets",2]}]},"do":[{"action":"conclude.run","args":{"thread":"$event.thread"}}],"confirm":"auto","repeat":"per_thread","origin":{"kind":"requirement","refs":["A9 L9","A9 L13"]}},
+  {"sid":"D2","title":"結論を該当箇所に置く","actor":"app","on":{"event":"step.ended","where":{"sid":"D1","state":"done"}},"do":[{"action":"conclusion.place","args":{"thread":"$event.thread","mode":"provisional"}}],"confirm":"auto","repeat":"per_thread","origin":{"kind":"requirement","refs":["A9 L9"]}}
+ ],
+ "changelog":[{"rev":1,"at":"2026-12-29T09:00:00+09:00","by":"app","reason":"初期在庫として登録","from":"seed"}],
+ "parents":[],
+ "superseded_by":null
+}

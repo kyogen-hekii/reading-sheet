@@ -1,0 +1,30 @@
+{
+ "format":"rs-flow/1",
+ "id":"wf-20261229-0001",
+ "key":"WS1",
+ "slot":"lap",
+ "name":"螺旋読み（章ごとにノート）",
+ "rev":1,
+ "status":"active",
+ "requires":{"vocab":"rs-flow-vocab/1"},
+ "origin":{"kind":"seed","source":"DESIGN.md §15.5","refs":["A5 L9","A9 L7","topic L29","topic L33"],"registered_at":"2026-12-29T09:00:00+09:00","registered_by":"app"},
+ "description":"章ごとに止まり、聞き終えたらすぐ拾い帯から書き・問う。全章を聞き終えたら詰めの周回へ",
+ "params":{"after_chapter":"stop"},
+ "phases":[{"id":"pass","lap_kind":"pass"},{"id":"deepen","lap_kind":"deepen"},{"id":"reharvest","lap_kind":"reharvest"}],
+ "steps":[
+  {"sid":"L1","title":"最初の再生で 1 周目を始める","actor":"app","on":{"event":"chapter.play.started"},"if":{"eq":["$lap.n",0]},"do":[{"action":"lap.start","args":{"kind":"pass"}}],"confirm":"auto","repeat":"once","origin":{"kind":"requirement","refs":["BRIEF L26"]}},
+  {"sid":"L11","title":"次の章の音声を先に作る","actor":"app","on":{"event":"chapter.play.started"},"if":{"ne":["$event.next_chapter_id",null]},"do":[{"action":"player.preload","args":{"chapter":"$event.next_chapter_id"}}],"confirm":"auto","repeat":"per_chapter","origin":{"kind":"requirement","refs":["BRIEF L26"]}},
+  {"sid":"L4","title":"章を聞く","actor":"user","on":{"event":"chapter.play.started"},"confirm":"none","done_on":[{"event":"chapter.play.ended","where":{"chapter_id":"$start.chapter_id"}}],"repeat":"per_chapter","origin":{"kind":"requirement","refs":["A9 L7"]}},
+  {"sid":"L2","title":"章末の用意","actor":"app","on":{"event":"chapter.play.near_end"},"do":[{"action":"player.set","args":{"after_chapter":"$params.after_chapter"}},{"action":"sheet.prefetch","args":{"rid":"$event.rid"}}],"confirm":"auto","repeat":"per_event","origin":{"kind":"requirement","refs":["BRIEF L26"]}},
+  {"sid":"L3","title":"聞き終わり → ノートを始める状態","actor":"app","on":{"event":"chapter.play.ended"},"if":{"any":[{"eq":["$params.after_chapter","stop"]},{"eq":["$event.is_last",true]}]},"do":[{"action":"panel.set","args":{"height":"collapsed"}},{"action":"sheet.focus","args":{"rid":"$event.rid","at":"pick_strip"}},{"action":"tray.show","args":{"chapter":"$event.chapter_id"}},{"action":"mic.arm","args":{}}],"confirm":"auto","repeat":"per_chapter","origin":{"kind":"requirement","refs":["topic L29","BRIEF L26"]}},
+  {"sid":"L5","title":"問う・貼る・書く","actor":"user","on":{"event":"chapter.play.ended"},"confirm":"none","done_on":[{"event":"chapter.play.started","where":{"chapter_id":{"ne":"$start.chapter_id"}}},{"event":"edition.adopted","where":{"rid":"$start.rid"}},{"event":"lap.started"}],"repeat":"per_chapter","origin":{"kind":"requirement","refs":["A9 L7"]}},
+  {"sid":"L6","title":"全章を聞き終えたら周回を終える","actor":"app","on":{"event":"chapter.play.ended"},"if":{"any":[{"gte":["$chapters.listened","$chapters.total"]},{"eq":["$event.is_last",true]}]},"do":[{"action":"lap.end","args":{}}],"confirm":"auto","repeat":"per_lap","origin":{"kind":"requirement","refs":["A5 L9"]}},
+  {"sid":"L7","title":"2 周目（詰め）を始める","actor":"user","on":{"event":"lap.ended"},"if":{"eq":["$lap.kind","pass"]},"do":[{"action":"lap.start","args":{"kind":"deepen"}}],"confirm":"chip","offer":{"text":"2周目（詰め）を始める","place":"lap_mark","ttl_h":168},"repeat":"per_lap","origin":{"kind":"requirement","refs":["A5 L9"]}},
+  {"sid":"L8","title":"冒頭に戻って再収穫を始める","actor":"user","on":{"event":"region.entered"},"if":{"all":[{"eq":["$lap.kind","deepen"]},{"eq":["$event.index",1]},{"gte":["$event.from_index",2]}]},"do":[{"action":"lap.start","args":{"kind":"reharvest"}}],"confirm":"chip","offer":{"text":"3周目（再収穫）を始める","place":"region_header","ttl_h":24},"repeat":"per_lap","origin":{"kind":"requirement","refs":["A5 L9"]}},
+  {"sid":"L9","title":"マインドマップを更新する","actor":"llm","on":{"event":"lap.started"},"if":{"gte":["$lap.n",2]},"do":[{"action":"mindmap.update","args":{}}],"confirm":"chip","offer":{"text":"マインドマップを更新","place":"lap_mark","ttl_h":168},"repeat":"per_lap","origin":{"kind":"requirement","refs":["BRIEF-6","§5.11"]}},
+  {"sid":"L10","title":"この周回の運び方を残す","actor":"user","on":{"event":"lap.ended"},"if":{"eq":["$run.patched",true]},"do":[{"action":"flow.offer_save","args":{}}],"confirm":"chip","offer":{"text":"この周回の運び方を残す","place":"lap_mark","ttl_h":168},"repeat":"per_lap","origin":{"kind":"requirement","refs":["A10 L11"]}}
+ ],
+ "changelog":[{"rev":1,"at":"2026-12-29T09:00:00+09:00","by":"app","reason":"初期在庫として登録","from":"seed"}],
+ "parents":[],
+ "superseded_by":null
+}

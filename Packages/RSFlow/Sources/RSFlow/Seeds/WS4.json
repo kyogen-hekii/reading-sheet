@@ -1,0 +1,24 @@
+{
+ "format":"rs-flow/1",
+ "id":"wf-20261229-0004",
+ "key":"WS4",
+ "slot":"typeset",
+ "name":"初版だけ自動（半額）",
+ "rev":1,
+ "status":"candidate",
+ "requires":{"vocab":"rs-flow-vocab/1"},
+ "origin":{"kind":"seed","source":"DESIGN.md §15.5","refs":["A9 L13"],"registered_at":"2026-12-29T09:00:00+09:00","registered_by":"app"},
+ "description":"1 周目を聞き終えたら、確認なしで初版を Batch（半額）に出す。採用はプレビューで行う。予算を超えるときだけ確認する",
+ "params":{"material_threshold":5,"adopt":"preview","first_batch":true},
+ "steps":[
+  {"sid":"T1","title":"初版を作る（全章）","actor":"llm","on":{"event":"lap.ended"},"if":{"all":[{"eq":["$lap.n",1]},{"eq":["$sheet.phase","draft"]}]},"do":[{"action":"typeset.run","args":{"scope":{"kind":"sheet"},"batch":"$params.first_batch"}}],"confirm":"auto","repeat":"per_lap","origin":{"kind":"proposal","refs":["A9 L13"],"note":"手作業に残さない（A9 L13）。費用は予算ガードの中に収まる"}},
+  {"sid":"T2","title":"材料の増えたリージョンを清書する","actor":"llm","on":{"event":"region.material.changed"},"if":{"all":[{"ne":["$region.phase","material"]},{"gte":["$region.material_since_edition","$params.material_threshold"]}]},"do":[{"action":"typeset.run","args":{"scope":{"kind":"region","rid":"$event.rid"},"batch":false}}],"confirm":"chip","offer":{"text":"清書","place":"region_header","ttl_h":168},"repeat":"per_region_edition","origin":{"kind":"proposal","refs":["§7.7"],"note":"5 という値は設計側の提案（§7.7）。印刷層を作り直す価値が出る量の目安"}},
+  {"sid":"T3","title":"再収穫に入ったら全体を清書する","actor":"llm","on":{"event":"lap.started"},"if":{"eq":["$lap.kind","reharvest"]},"do":[{"action":"typeset.run","args":{"scope":{"kind":"sheet"},"batch":false}}],"confirm":"chip","offer":{"text":"全体を清書","place":"lap_mark","ttl_h":168,"options":[{"text":"急がない（半額）","args":{"batch":true}}]},"repeat":"per_lap","origin":{"kind":"requirement","refs":["A5 L9","§7.7"]}},
+  {"sid":"T4","title":"赤ペンを反映する","actor":"llm","on":{"event":"akapen.pending"},"do":[{"action":"akapen.run","args":{"rid":"$event.rid"}}],"confirm":"chip","offer":{"text":"赤ペンを反映","place":"region_header","ttl_h":168},"repeat":"per_region_edition","origin":{"kind":"proposal","refs":["§7.8"],"note":"赤ペンを書いたまま忘れないように、チップで促す（§7.8）"}},
+  {"sid":"T5","title":"プレビューを見て採用する","actor":"user","on":{"event":"job.preview.ready"},"if":{"eq":["$params.adopt","preview"]},"do":[{"action":"typeset.open_preview","args":{"job":"$event.job"}}],"confirm":"chip","offer":{"text":"プレビューを見る","place":"region_header"},"repeat":"per_event","origin":{"kind":"requirement","refs":["§7.7"]}},
+  {"sid":"T6","title":"そのまま採用する","actor":"app","on":{"event":"job.preview.ready"},"if":{"eq":["$params.adopt","auto"]},"do":[{"action":"typeset.adopt","args":{"job":"$event.job"}}],"confirm":"auto","repeat":"per_event","origin":{"kind":"requirement","refs":["§7.7"]}}
+ ],
+ "changelog":[{"rev":1,"at":"2026-12-29T09:00:00+09:00","by":"app","reason":"初期在庫として登録","from":"seed"}],
+ "parents":[],
+ "superseded_by":null
+}
