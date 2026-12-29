@@ -45,10 +45,11 @@ def test_pattern_problems(pattern, change, path):
     assert f"pattern.json {path}" in errors(bible.load(pattern).issues)
 
 
+# C06 の骨格は cases → callout → cases（H1 p.3〜4 の印字の順）
 @pytest.mark.parametrize("change, path", [
-    (lambda s: s["blocks"][0].update(repeat="items"), "blocks[0].repeat"),
+    (lambda s: s["blocks"][1].update(repeat="items"), "blocks[1].repeat"),
     (lambda s: s["blocks"][0].update(src=["kocr://b0042/b/1-1"]), "blocks[0].src"),
-    (lambda s: s["blocks"][1]["items"][0].pop("cond_smd"), "blocks[1].items[0].cond_smd"),
+    (lambda s: s["blocks"][0]["items"][0].pop("cond_smd"), "blocks[0].items[0].cond_smd"),
     (lambda s: s.update(blocks=[]), "blocks"),
 ])
 def test_skeleton_problems(pattern, change, path):
@@ -58,7 +59,10 @@ def test_skeleton_problems(pattern, change, path):
 
 def test_commit_makes_a_revision(cli, vault, pattern):
     """手で直す → commit で、版・理由・写し・一覧がそろう。"""
-    assert cli("patterns", "commit", C06, "--reason", "写し")[0] == 0
+    # 写しの無い型は、まず今の版の写しを取る（在庫には写しが付いているので、外してから試す）
+    (pattern / "revisions/1.json").unlink()
+    code, out, _ = cli("patterns", "commit", C06, "--reason", "写し")
+    assert code == 0 and "写しとして残した" in out
     first = load(pattern / "revisions/1.json")
     edit(pattern / "pattern.json", lambda p: p["when"]["lap_kinds"].append("pass"))
     edit(pattern / "pattern.json", lambda p: p["stats"].update(used=3))
@@ -76,11 +80,14 @@ def test_commit_makes_a_revision(cli, vault, pattern):
 
 
 def test_commit_refuses_broken_patterns(cli, pattern):
+    def files():
+        return {p.relative_to(pattern): p.read_bytes() for p in pattern.rglob("*") if p.is_file()}
+
     edit(pattern / "skeleton.json", lambda s: s["blocks"][0].update(k="table"))
-    before = (pattern / "pattern.json").read_bytes()
+    before = files()
     code, _, err = cli("patterns", "commit", C06, "--reason", "x")
     assert code == 1 and "blocks[0].k" in err
-    assert (pattern / "pattern.json").read_bytes() == before and not (pattern / "revisions/1.json").exists()
+    assert files() == before, "断ったら、版も写しも書かない"
 
 
 def test_status(cli, pattern):
