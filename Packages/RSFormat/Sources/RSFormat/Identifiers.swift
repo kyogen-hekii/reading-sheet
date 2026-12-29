@@ -2,11 +2,11 @@ import Foundation
 
 /// 識別子の作り方（§4.3）。
 public enum RSID {
-    /// UUIDv5 の名前空間「RS」。
+    /// UUIDv5 の名前空間「RS」。**正式値・変更禁止**（変えると全シート ID が変わる）。
     ///
-    /// DESIGN.md は値を決めていないので、`rs://` を URL 名前空間で UUIDv5 にした値に固定した（NOTES の要判断）。
-    /// notectl も同じ値を使う。変えると、すでにあるシートの sheet_id と合わなくなる。
-    public static let namespace = uuidV5(namespace: UUID(uuidString: "6ba7b811-9dad-11d1-80b4-00c04fd430c8")!, name: "rs://")
+    /// この定数が正本（DESIGN.md §13 U-31 で確定）。notectl など、ほかの実装も同じ値を使う。
+    /// 値の由来は、`rs://` を URL 名前空間（RFC 9562 の NameSpace_URL）で UUIDv5 にしたもの。
+    public static let namespace = UUID(uuidString: "6ee32fc4-42a7-5ecc-ba10-658dbdeea3d1")!
 
     /// 本のシートの ID。2 台で同時に作っても同じ値になる。
     public static func sheet(bookID: String) -> UUID { uuidV5(namespace: namespace, name: "sheet:" + bookID) }

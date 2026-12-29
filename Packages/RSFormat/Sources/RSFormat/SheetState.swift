@@ -358,6 +358,11 @@ extension SheetState {
 
     public func currentEdition(of rid: String) -> String? { adoptions[rid]?.latest(groups)?.value.eid }
 
+    /// 現在の版を採用した記録。採用を undo すれば、前の採用に戻る。
+    public func currentAdoption(of rid: String) -> (eid: String, previous: String?, adoptedAt: HLCTime)? {
+        adoptions[rid]?.latest(groups).map { ($0.value.eid, $0.value.prev, $0.stamp.hlc) }
+    }
+
     /// その版の微調整（`bid` ごと）。
     public func overrides(of eid: String) -> [String: JSONObject] {
         (overrideTracks[eid] ?? [:]).compactMapValues { $0.latest(groups)?.value }

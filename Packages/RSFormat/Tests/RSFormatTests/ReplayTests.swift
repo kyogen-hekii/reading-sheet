@@ -258,3 +258,33 @@ private func randomOps(_ count: Int, seed: UInt64) -> [Op] {
         #expect(live.undoTarget == g1 && live.redoTarget == g2)
     }
 }
+
+@Suite struct TouchedTests {
+    @Test func 行為が書いた項目を引ける() {
+        let w = Writer(), a = UUID(), b = UUID(), oid = UUID(), g = w.group(), other = w.group()
+        var state = Replay.apply(SheetState(), [
+            w.op(inkAdd(a, freeAnchor()), other), w.op(inkAdd(b, freeAnchor()), g), w.op(addObject(oid), other),
+            w.op(.objSet(oid: oid, set: ["props.x": 1]), g), w.op(.edAdopt(rid: region, eid: "e-1", prev: nil), g),
+            w.op(.edOverride(eid: "e-1", bid: "b1", set: ["dy": 1]), g),
+        ])
+        var expected = TouchedItems()
+        expected.strokes = [b]; expected.objects = [oid]; expected.regions = [region]; expected.editions = ["e-1"]
+        #expect(state.items(writtenBy: g) == expected)
+        state.merge(w.op(.undo(grp: g)))
+        #expect(state.items(writtenBy: g) == expected)
+        #expect(state.items(writtenBy: "無い.s.g1").isEmpty)
+    }
+
+    @Test func 今の版を採用した記録を引ける() throws {
+        let w = Writer(), g = w.group()
+        let first = w.op(.edAdopt(rid: region, eid: "e-1", prev: nil)), second = w.op(.edAdopt(rid: region, eid: "e-2", prev: "e-1"), g)
+        #expect(SheetState().currentAdoption(of: region) == nil)
+        var state = Replay.apply(SheetState(), [first, second])
+        let now = try #require(state.currentAdoption(of: region))
+        #expect(now.eid == "e-2" && now.previous == "e-1" && now.adoptedAt == second.hlc)
+        // 採用を取り消せば、前の採用に戻る
+        state.merge(w.op(.undo(grp: g)))
+        let back = try #require(state.currentAdoption(of: region))
+        #expect(back.eid == "e-1" && back.previous == nil && back.adoptedAt == first.hlc)
+    }
+}
