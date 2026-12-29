@@ -71,6 +71,7 @@ private func hex(_ text: String) -> Data {
         var s = sampleStroke(points: 100)
         s.inkType = "marker"
         s.hdr = 1.5
+        s.dash = InkDash([5.5, 3.25, 0, 3.25], phase: 1.75)
         s.xf = Linear2D(0.5, 0.25, -0.25, 0.5)
         s.mask = "M0 0L10 0L10 10Z"
         s.renderGroupID = UUID()
@@ -86,6 +87,69 @@ private func hex(_ text: String) -> Data {
     @Test func すべての属性が往復する() throws {
         let strokes = [fullStroke(), sampleStroke(), sampleStroke(points: 0)]
         #expect(try Ink.decode(Ink.encode(strokes)) == strokes)
+    }
+
+    // MARK: 破線・点線（U-28）
+
+    @Test(arguments: [InkDash([5.5, 5.5]), InkDash([0, 4.4]), InkDash([0.1, 0.2, 0, 0.3], phase: 0.55)])
+    func 破線と点線は往復で失われない(_ dash: InkDash) throws {
+        var s = sampleStroke()
+        s.dash = dash
+        let once = try Ink.decode(Ink.encode([s]))
+        #expect(once == [s] && once[0].dash == dash)
+        // 読んだものを書き直しても、バイト列まで同じ。点列は実線のときと変わらない
+        #expect(try Ink.encode(once) == Ink.encode([s]))
+        #expect(once[0].x == sampleStroke().x && once[0].pointCount == 5)
+    }
+
+    @Test func 実線のバイト列は_破線を足す前と変わらない() throws {
+        let ink = try #require(CBORValue(decoding: Ink.encode([sampleStroke()]))["ink"]?.mapValue)
+        #expect(ink.map(\.key) == [.text("t"), .text("c")])
+    }
+
+    @Test func 破線は_ink_の中の_dash_に書く() throws {
+        var s = sampleStroke()
+        s.dash = InkDash([5.5, 3.25], phase: 1.75)
+        let dash = try #require(CBORValue(decoding: Ink.encode([s]))["ink"]?["dash"])
+        #expect(dash["p"]?.arrayValue?.compactMap(\.doubleValue) == [5.5, 3.25] && dash["o"]?.doubleValue == 1.75)
+        s.dash?.phase = 0
+        #expect(try CBORValue(decoding: Ink.encode([s]))["ink"]?["dash"]?["o"] == nil)
+    }
+
+    /// `ink.dash` を差し替えたレコード
+    private func stroke(dash: CBORValue) throws -> Data {
+        var pairs = try #require(CBORValue(decoding: Ink.encode([sampleStroke()])).mapValue)
+        let n = try #require(pairs.firstIndex { $0.key == .text("ink") })
+        pairs[n].value = .map(try #require(pairs[n].value.mapValue) + [.init(.text("dash"), dash)])
+        return CBORValue.map(pairs).encoded()
+    }
+
+    @Test func ほかの書き手が整数や倍精度で書いた破線も読める() throws {
+        let data = try stroke(dash: .map([.init(.text("p"), .array([.unsigned(6), .double(2.5)])), .init(.text("o"), .unsigned(1))]))
+        #expect(try Ink.decode(data).map(\.dash) == [InkDash([6, 2.5], phase: 1)])
+    }
+
+    @Test(arguments: [
+        CBORValue.text("dashed"), .map([]), .map([.init(.text("p"), .array([]))]), .map([.init(.text("p"), .array([.unsigned(3)]))]),
+        .map([.init(.text("p"), .array([.unsigned(3), .unsigned(0)]))]), .map([.init(.text("p"), .array([.unsigned(3), .text("x")]))]),
+        .map([.init(.text("p"), .array([.negative(2), .unsigned(3)]))]), .map([.init(.text("p"), .array([.unsigned(3), .double(.nan)]))]),
+    ])
+    func 区切り方が壊れていても_線は実線として残る(_ dash: CBORValue) throws {
+        let segment = Ink.read(try stroke(dash: dash))
+        #expect(segment.issues.isEmpty && segment.strokes.count == 1 && segment.strokes[0].record.dash == nil)
+    }
+
+    @Test(arguments: [InkDash([]), InkDash([3]), InkDash([3, 0]), InkDash([-1, 3]), InkDash([3, .infinity]), InkDash([3, 3], phase: -1), InkDash([3, 3], phase: .nan)])
+    func 成り立たない区切り方は書かせない(_ dash: InkDash) {
+        var s = sampleStroke()
+        s.dash = dash
+        #expect(throws: InkError.badDash(sid: s.sid)) { try Ink.encode([s]) }
+    }
+
+    @Test func 始まりを進めると_区切りの位置が続く() {
+        let dash = InkDash([4, 2], phase: 1)
+        #expect(dash.advanced(by: 0) == dash && dash.advanced(by: 3).phase == 4 && dash.advanced(by: 5).phase == 0 && dash.advanced(by: 13).phase == 2)
+        #expect(dash.advanced(by: -2).phase == 5 && dash.advanced(by: 13).pattern == dash.pattern)
     }
 
     @Test func ヘッダーと追記() throws {

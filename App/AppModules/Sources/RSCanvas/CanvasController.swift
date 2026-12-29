@@ -338,12 +338,12 @@ public struct CanvasPlan: Sendable {
 
     // MARK: 書いた線 → op（§3.6 の差分の検出、§4.8 の付き先）
 
-    func written(_ strokes: [PKStroke], on c: RegionCanvas) -> [(sid: UUID, placed: PlacedStroke)] {
+    func written(_ strokes: [PKStroke], on c: RegionCanvas) -> [WrittenStroke] {
         guard let rid = c.rid, let canvasTop = scene.top(of: rid) else { return [] }
-        var bodies: [OpBody] = [], records: [StrokeRecord] = [], out: [(sid: UUID, placed: PlacedStroke)] = []
+        var bodies: [OpBody] = [], records: [StrokeRecord] = [], out: [WrittenStroke] = []
         for stroke in strokes {
-            let w = add(stroke, from: canvasTop, tags: tool.mode == .akapen ? ["akapen"] : [])
-            bodies += w.bodies; records.append(w.record); out.append((w.record.sid, w.placed))
+            let w = add(stroke, from: canvasTop, tags: tool.mode == .akapen ? ["akapen"] : [], dash: tool.inking?.dash)
+            bodies += w.bodies; records.append(w.record); out.append(WrittenStroke(sid: w.record.sid, placed: w.placed, dash: w.record.dash))
         }
         if !bodies.isEmpty {
             // 呼ばれた先で組み直しが起きるので、控えに写し終えてから知らせる。
@@ -353,16 +353,19 @@ public struct CanvasPlan: Sendable {
     }
 
     /// ほかのキャンバス（起動直後の仮のもの。§5.4 の 3）に書かれた線を引き取る。
-    /// - Parameter origin: そのキャンバスの原点の、シートの座標での y
-    public func take(_ strokes: [PKStroke], origin: Double) {
+    /// - Parameters:
+    ///   - origin: そのキャンバスの原点の、シートの座標での y
+    ///   - dash: 書いたペンの線種
+    public func take(_ strokes: [PKStroke], origin: Double, dash: InkDash?) {
         guard !scene.regions.isEmpty else { return }
-        let made = strokes.map { add($0, from: origin, tags: []) }
+        let made = strokes.map { add($0, from: origin, tags: [], dash: dash) }
         if !made.isEmpty { onLocalChange(made.flatMap(\.bodies), made.map(\.record)) }
     }
 
-    private func add(_ stroke: PKStroke, from canvasTop: Double, tags: [String]) -> (bodies: [OpBody], record: StrokeRecord, placed: PlacedStroke) {
+    private func add(_ stroke: PKStroke, from canvasTop: Double, tags: [String], dash: InkDash?) -> (bodies: [OpBody], record: StrokeRecord, placed: PlacedStroke) {
         let sid = plan.identity == .stableID ? stroke.id : UUID()
         var (record, origin) = StrokeBridge.record(stroke, sid: sid)
+        record.dash = dash
         // 書き始めの点があるリージョンのものにする（境をまたいだ線も）。
         let start = Point2D(Double(record.x.first ?? 0), Double(record.y.first ?? 0))
         let first = record.xf.apply(start) + origin + Point2D(0, canvasTop)
@@ -417,7 +420,7 @@ public struct CanvasPlan: Sendable {
         guard let fit = ShapeRecognizer.recognize(local) else { return }
         c.cancelStroke()
         let shape = PlacedShape.stroke(fit, preset: preset)
-        let w = add(shape, from: top, tags: ["shape"])
+        let w = add(shape, from: top, tags: ["shape"], dash: preset.dash)
         let bodies = w.bodies + [.inkTag(sids: [w.record.sid], add: [], remove: [], shape: PlacedShape.json(fit))]
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         onLocalChange(bodies, [w.record])
@@ -431,7 +434,7 @@ public struct CanvasPlan: Sendable {
         switch tool.mode {
         case .eraser:
             erasing = [:]; erasedTapes = []
-            for c in pens + markers where c.rid != nil && !c.view.isHidden { erasing[ObjectIdentifier(c)] = EraseSession(c, strategy: plan.erase, settings: tool.eraser) }
+            for c in pens + markers where c.rid != nil && !c.view.isHidden { erasing[ObjectIdentifier(c)] = EraseSession(c, strategy: plan.erase, settings: tool.eraser, record: record) }
         case .lasso: select(Selection())
         default: break
         }
@@ -501,7 +504,11 @@ public struct CanvasPlan: Sendable {
             bodies.append(.inkDel(sids: s.erased.sorted { $0.uuidString < $1.uuidString }))
             for piece in s.pieces {
                 // 残った部分は、新しい sid の線になる。付き先は元の線と同じ所に付ける。
-                let old = tags[piece.parent], (record, origin) = StrokeBridge.record(piece.stroke, sid: UUID())
+                let old = tags[piece.parent]
+                var (record, origin) = StrokeBridge.record(piece.stroke, sid: UUID())
+                record.dash = piece.dash
+                // 破線のすき間だけが残った切れ端は、見えない線になるので残さない。
+                if record.dash != nil, InkOutline.traces(record).isEmpty { continue }
                 let facts = InkFacts(record), bounds = Affine2D(linear: record.xf, translation: origin).bounds(of: Rect2D(0, 0, facts.width, facts.height))
                 guard let region = scene.region(rid) else { continue }
                 let anchor = old?.anchor.flatMap { WriteAnchor.attach(origin, to: $0, in: region) }
@@ -655,7 +662,8 @@ public struct CanvasPlan: Sendable {
     /// 指さしの囲みを、インクとして残す（設定）。
     public func keep(_ circle: [Point2D], in rid: String) {
         guard let top = scene.top(of: rid), circle.count > 2 else { return }
-        let w = add(PlacedShape.stroke(circle, preset: tool.pen.isMarker ? PenPreset.standard[0] : tool.pen), from: top, tags: ["pointing"])
+        let pen = tool.pen.isMarker ? PenPreset.standard[0] : tool.pen
+        let w = add(PlacedShape.stroke(circle, preset: pen), from: top, tags: ["pointing"], dash: pen.dash)
         onLocalChange(w.bodies, [w.record])
     }
     private static let markTag = 7_001

@@ -105,4 +105,23 @@ import Testing
         try shelf.delete(entry.id)
         #expect(shelf.list().isEmpty)
     }
+
+    // MARK: 破線・点線（U-28）
+
+    @Test func 破線は_開き直しても_コピーしても_棚を通しても残る() async throws {
+        let (s, d) = try await open(); defer { ended() }
+        var r = record()
+        r.dash = InkDash([5.5, 3.25], phase: 1.5)
+        s.append([.inkAdd(InkAdd(sid: r.sid, chunk: "", rid: "r-ch01", anchor: free("r-ch01", 40, 60), tags: []))], ink: [r], group: .new)
+        await s.flush()
+        let again = try await LocalSheetSession.open(at: s.url, device: device)
+        #expect(again.ink(r.sid) == r)
+
+        // 区切っても 1 本の線なので、選ぶのもコピーするのも 1 つ
+        let clip = try #require(d.copy(Selection(strokeIDs: [r.sid])))
+        let shelf = ElementShelf(system: store.root.appending(path: "_system"))
+        let entry = try shelf.save(clip, name: "補助線", picture: Data([1]), assets: [:])
+        let pasted = d.paste(try shelf.load(entry.id), at: Point2D(100, 400))
+        #expect(pasted.strokeIDs.count == 1 && pasted.strokeIDs.allSatisfy { s.ink($0)?.dash == r.dash })
+    }
 }

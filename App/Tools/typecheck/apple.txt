@@ -65,6 +65,7 @@ CGPath
   init(ellipseIn:transform:)
   applyWithBlock(_:)
   boundingBox
+  intersection(_:using:)
 CGMutablePath : CGPath
   init()
   | public func addRect(_ r: CGRect, transform: CGAffineTransform = .identity) {}

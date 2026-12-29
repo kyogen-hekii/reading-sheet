@@ -73,6 +73,22 @@ public struct LaunchState: Codable, Equatable, Sendable {
     public init() {}
 }
 
+/// 線種（§5.9、U-28）。プリセットが持つのは名前だけで、線には、太さから決めた実際の長さ（`ink.dash`）を残す。
+/// だから、後で下の比率を変えても、書いてある線の見た目は変わらない。
+public enum LineStyle: String, Codable, Sendable, CaseIterable {
+    case solid, dashed, dotted
+
+    /// 端の丸みが太さの半分ずつ外に出るので、見える長さは、破線が 3.5・すき間が 1.5、点線は点もすき間も 1（どれも太さとの比）。
+    public func dash(width: Double) -> InkDash? {
+        let w = Float(max(0.1, width))
+        switch self {
+        case .solid: return nil
+        case .dashed: return InkDash([2.5 * w, 2.5 * w])
+        case .dotted: return InkDash([0, 2 * w])
+        }
+    }
+}
+
 /// ペンのプリセット（§5.9）。
 public struct PenPreset: Codable, Equatable, Sendable {
     /// rs-inkc/1 の `ink.t`
@@ -80,8 +96,17 @@ public struct PenPreset: Codable, Equatable, Sendable {
     public var width: Double
     /// RGBA（0〜1）
     public var color: [Double]
-    public init(ink: String, width: Double, color: [Double]) { self.ink = ink; self.width = width; self.color = color }
+    public var line: LineStyle
+    public init(ink: String, width: Double, color: [Double], line: LineStyle = .solid) { self.ink = ink; self.width = width; self.color = color; self.line = line }
+    /// 線種の無い古い設定や、知らない線種は、実線として読む（道具の設定ごと読めなくならないように）。
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(ink: try c.decode(String.self, forKey: .ink), width: try c.decode(Double.self, forKey: .width), color: try c.decode([Double].self, forKey: .color),
+                  line: (try? c.decode(LineStyle.self, forKey: .line)) ?? .solid)
+    }
     public var isMarker: Bool { ink == "marker" }
+    /// このペンで書いた線に付ける区切り方
+    public var dash: InkDash? { line.dash(width: width) }
 
     /// 既定の 5 つ。赤と青は、実物の手書きの色（handout-notes L15）。
     public static let standard: [PenPreset] = [

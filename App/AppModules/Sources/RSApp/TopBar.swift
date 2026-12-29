@@ -118,7 +118,7 @@ final class HoldInteraction: NSObject, UIInteraction {
     func didMove(to view: UIView?) { self.view = view; view?.addGestureRecognizer(press) }
 }
 
-/// ペンのプリセットの設定（§5.9）。種類・太さ・色・濃さ。
+/// ペンのプリセットの設定（§5.9）。種類・太さ・線の種類・色・濃さ。
 final class PenEditor: ListController {
     private var preset: PenPreset
     private let onChange: @MainActor (PenPreset) -> Void
@@ -128,6 +128,8 @@ final class PenEditor: ListController {
     private static let colors: [(String, [Double])] = [
         ("黒", [0.08, 0.08, 0.1]), ("赤", [0.85, 0.05, 0.05]), ("青", [0.05, 0.25, 0.8]), ("緑", [0.05, 0.5, 0.25]), ("橙", [0.95, 0.5, 0.05]), ("紫", [0.5, 0.2, 0.7]), ("黄", [1, 0.85, 0.1]), ("灰", [0.5, 0.5, 0.5]),
     ]
+
+    private static let lines: [(LineStyle, String)] = [(.solid, "実線"), (.dashed, "破線"), (.dotted, "点線")]
 
     init(_ preset: PenPreset, onChange: @escaping @MainActor (PenPreset) -> Void) {
         self.preset = preset; self.onChange = onChange
@@ -147,6 +149,7 @@ final class PenEditor: ListController {
                 }
             }),
             RowSection("太さ", widths.map { w in Row(String(format: "%.1fpt", w), accessory: preset.width == w ? .check : .none) { [weak self] in self?.change { $0.width = w } } }),
+            RowSection("線の種類", Self.lines.map { line, name in Row(name, accessory: preset.line == line ? .check : .none) { [weak self] in self?.change { $0.line = line } } }),
             RowSection("色", Self.colors.map { name, c in
                 Row(name, accessory: Array(preset.color.prefix(3)) == c ? .check : .none) { [weak self] in self?.change { $0.color = c + [$0.color.last ?? 1] } }.with { row in
                     row.picture = { UIImage(systemName: "circle.fill")?.withTintColor(UIColor(red: c[0], green: c[1], blue: c[2], alpha: 1), renderingMode: .alwaysOriginal) }
