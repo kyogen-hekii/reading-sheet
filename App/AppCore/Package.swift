@@ -15,7 +15,7 @@ let package = Package(
     dependencies: [
         .package(path: "../../Packages/RSFormat"),
         .package(path: "../../Packages/RSFlow"),
-        .package(path: "../../Packages/RKTypeset"),
+        .package(path: "../../Packages/RKTypeset"), .package(path: "../../Packages/RKBible"),
     ],
     targets: [
         // コア層（ReadingKit を参照しない。DESIGN.md §3.2）
@@ -23,7 +23,7 @@ let package = Package(
         .target(name: "RSObjectsCore", dependencies: ["RSFormat", "RSCanvasCore"]),
         .target(name: "RSSpeechCore", dependencies: ["RSFormat"]),
         // アプリ層
-        .target(name: "RSAppCore", dependencies: ["RSCanvasCore", "RSObjectsCore", "RSSpeechCore", "RSFormat", "RSFlow", "RKTypeset", .product(name: "RKBible", package: "RKTypeset")]),
+        .target(name: "RSAppCore", dependencies: ["RSCanvasCore", "RSObjectsCore", "RSSpeechCore", "RSFormat", "RSFlow", "RKTypeset", .product(name: "RKBible", package: "RKBible")]),
         .testTarget(name: "RSCanvasCoreTests", dependencies: ["RSCanvasCore"]),
         .testTarget(name: "RSObjectsCoreTests", dependencies: ["RSObjectsCore"]),
         .testTarget(name: "RSSpeechCoreTests", dependencies: ["RSSpeechCore"]),

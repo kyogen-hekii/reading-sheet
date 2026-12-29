@@ -11,7 +11,7 @@ let package = Package(
     platforms: [.iOS("27.0")],
     products: [.library(name: "RSApp", targets: ["RSApp"])],
     dependencies: [
-        app, .package(path: "../../Packages/RSFormat"), .package(path: "../../Packages/RKTypeset"), .package(path: "../../Packages/RSFlow"),
+        app, .package(path: "../../Packages/RSFormat"), .package(path: "../../Packages/RKTypeset"), .package(path: "../../Packages/RKBible"), .package(path: "../../Packages/RSFlow"),
     ],
     targets: [
         // コア層。ReadingKit（RKTypeset など）は import しない（§3.2 の継ぎ目）。
@@ -25,7 +25,7 @@ let package = Package(
         .target(name: "RSApp", dependencies: [
             "RSCanvas", "RSObjects", "RSSpeech", "RSExport", "RSPDF", "RKListen", format,
             core("RSCanvasCore"), core("RSObjectsCore"), core("RSSpeechCore"), core("RSAppCore"),
-            .product(name: "RKTypeset", package: "RKTypeset"), .product(name: "RKBible", package: "RKTypeset"), .product(name: "RSFlow", package: "RSFlow"),
+            .product(name: "RKTypeset", package: "RKTypeset"), .product(name: "RKBible", package: "RKBible"), .product(name: "RSFlow", package: "RSFlow"),
         ]),
     ],
     swiftLanguageModes: [.v6]
