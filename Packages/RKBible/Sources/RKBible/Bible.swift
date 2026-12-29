@@ -161,6 +161,22 @@ public actor Bible {
         if problems.hasErrors { throw BibleError.invalid(problems) }
     }
 
+    /// 版の番号を進めて、理由を残す。
+    ///
+    /// 書いている途中で落ちたときや、ほかの端末の書き込みとぶつかったときは、`pattern.json` の指していない写しが残る。
+    /// 写しは不変なので、その番号は使わずに進み、履歴にはそのことを 1 行残す（履歴は版ごとに 1 つ要る）。
+    private func advance(_ p: inout Pattern, reason: String, by: String, proposal: String? = nil, cases: [String]? = nil) async throws {
+        let at = timestamp
+        let last = try await files.list("\(BiblePath.patterns)/\(p.id)/revisions").compactMap { Int($0.dropLast(".json".count)) }.max() ?? 0
+        while p.rev < last {
+            p.rev += 1
+            let lost = try await files.read(BiblePath.revision(p.id, p.rev)).flatMap { try? Revision($0).entry.pattern.changelog.last }
+            p.changelog.append(.init(rev: p.rev, at: at, by: lost?.by ?? by, reason: "使われなかった版" + (lost.map { "（\($0.reason)）" } ?? "")))
+        }
+        p.rev += 1
+        p.changelog.append(.init(rev: p.rev, at: at, by: by, reason: reason, proposal: proposal, cases: cases))
+    }
+
     /// 新しい版を作る。変更の途中でほかの書き手とぶつかったら、読み直して重ね直す。
     private func save(
         _ id: String, reason: String, by: String, proposal: String? = nil, cases: [String]? = nil,
@@ -175,9 +191,7 @@ public actor Bible {
             try change(&next)
             // 骨格だけを書いた所でぶつかったときは、読み直すと差が無く見える
             guard next != current || skeletonIsWritten else { return current.pattern }
-            let revs = try await files.list("\(BiblePath.patterns)/\(id)/revisions").compactMap { Int($0.dropLast(".json".count)) }
-            next.pattern.rev = max(current.pattern.rev, revs.max() ?? 0) + 1
-            next.pattern.changelog.append(.init(rev: next.pattern.rev, at: timestamp, by: by, reason: reason, proposal: proposal, cases: cases))
+            try await advance(&next.pattern, reason: reason, by: by, proposal: proposal, cases: cases)
             try Self.check(next)
             do {
                 // 写しを先に書く。途中で落ちても、pattern.json が写しの無い版を指すことは無い
@@ -266,9 +280,7 @@ public actor Bible {
     private func adopt(edited e: PatternCollection.Entry) async throws {
         let id = e.pattern.id, path = BiblePath.pattern(id, "pattern.json"), hash = try await files.read(path).map(Digest.sha256Hex)
         var next = e
-        let revs = try await files.list("\(BiblePath.patterns)/\(id)/revisions").compactMap { Int($0.dropLast(".json".count)) }
-        next.pattern.rev = max(e.pattern.rev, revs.max() ?? 0) + 1
-        next.pattern.changelog.append(.init(rev: next.pattern.rev, at: timestamp, by: "user", reason: "ファイルを直接編集"))
+        try await advance(&next.pattern, reason: "ファイルを直接編集", by: "user")
         try await files.write(BiblePath.revision(id, next.pattern.rev), Revision(next).encoded(), expectedHash: nil)
         try await files.write(path, PatternJSON.encode(next.pattern), expectedHash: hash)
         collection = collection.setting(next, revision: true)
@@ -410,8 +422,12 @@ public actor Bible {
     // MARK: 人が読む一覧（生成物）
 
     func writeIndex() async throws {
-        let index = Data(indexText.utf8), log = Data(changelogText.utf8)
+        let index = Data(indexText.utf8)
         try await files.update(BiblePath.index) { _ in index }
-        try await files.update(BiblePath.changelog) { _ in log }
+        for attempt in 1... {
+            let old = try await files.read(BiblePath.changelog), new = Data(changelogText(old: String(decoding: old ?? Data(), as: UTF8.self)).utf8)
+            guard new != old else { return }
+            do { return try await files.write(BiblePath.changelog, new, expectedHash: old.map(Digest.sha256Hex)) } catch SystemFileError.conflict where attempt < 3 { continue }
+        }
     }
 }

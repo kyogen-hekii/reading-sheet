@@ -299,13 +299,48 @@ struct BibleTests {
         let files = MemoryFiles(), bible = try await makeBible(files), base = await bible.skills.kumihan.text
         try await bible.editSkill(.kumihan, text: base + "追記\n", base: base, reason: "言い回し")
         #expect(await files.text("_system/skills/kumihan/SKILL.md") == base + "追記\n")
-        #expect(await files.text("_system/bible/CHANGELOG.md")?.contains("スキル kumihan: 言い回し（user、pp-") == true)
+        let log = try #require(await files.text("_system/bible/CHANGELOG.md"))
+        #expect(log.contains("〔スキル kumihan〕pp-") && log.contains(": 言い回し（user）\n"))
         await #expect(throws: SystemFileError.self) { try await bible.editSkill(.kumihan, text: "x", base: base, reason: "古い画面から") }
         // 節が無い文書にも規則を足せる。同じ規則は重ねない
         let doc = SkillDocument(name: .akapen, text: "# 短い\n").adding(rule: "一つ\n目", day: "2027-01-02", cases: ["cs-1"])
         #expect(doc.text == "# 短い\n\n## 学んだ規則\n\n- 2027-01-02 一つ 目（cs-1）\n")
         #expect(doc.adding(rule: "一つ\n目", day: "2027-01-02", cases: ["cs-1"]) == doc)
         #expect(SkillDocument(name: .akapen, text: "## 学んだ規則\n- a\n\n## 後\n").adding(rule: "b", day: "d", cases: []).text == "## 学んだ規則\n- a\n- d b\n\n## 後\n")
+        // Windows の改行を保つ。小さい見出しと、コードの囲みの中は、節の終わりにしない
+        let windows = "# 組版\r\n\r\n### 学んだ規則\r\n\r\n- a\r\n\r\n```\r\n# 例\r\n```\r\n\r\n#### 細目\r\n\r\n- b\r\n\r\n## 後\r\n"
+        #expect(SkillDocument(name: .kumihan, text: windows).adding(rule: "c", day: "d", cases: []).text == windows.replacingOccurrences(of: "- b\r\n", with: "- b\r\n- d c\r\n"))
+    }
+
+    /// notectl も同じ一覧を作り直す。スキルを直した理由と、いま読めない型の行は、ほかに記録が無いので消さない。
+    @Test func 変更履歴を作り直す() async throws {
+        let files = MemoryFiles(), bible = try await makeBible(files), at = "_system/bible/CHANGELOG.md"
+        let broken = "pt-20261229-0c02"
+        let byNotectl = "- 2027-01-02T03:00:00Z 〔スキル kumihan〕0123456789ab: 図は大きく（user）"
+        await files.set(at, Data((try #require(await files.text(at)) + byNotectl + "\n覚え書き\n").utf8))
+        await files.set(path(broken, "pattern.json"), Data("{".utf8))
+        try await bible.load()
+        try await bible.revise(c06, [.name("場合分け|右図")], reason: "名前")
+        let log = try #require(await files.text(at)), lines = log.split(separator: "\n").filter { $0.hasPrefix("- ") }
+        // 時差の書き方が違っても時刻の順（03:00Z は 12:00+09:00）
+        #expect(lines.first.map(String.init) == byNotectl)
+        #expect(lines[1].hasSuffix("〔型 \(c06)「場合分け\\|右図」〕rev 2: 名前（user）"))
+        #expect(lines.count == 20 + 2 && lines.contains { $0.contains("〔型 \(broken)「") } && !log.contains("覚え書き"))
+        #expect(await files.text("_system/bible/INDEX.md")?.contains("## 読めない型\n\n- 型 \(broken) を読めない") == true)
+        try await bible.writeIndex()
+        #expect(await files.text(at) == log)
+    }
+
+    /// 途中で落ちて残った写しの番号は使わない。履歴は 1 つも飛ばない（飛ぶと、ほかの道具が型を受け付けない）。
+    @Test func 使われなかった版() async throws {
+        let files = MemoryFiles(), bible = try await makeBible(files)
+        var e = await bible.collection.entry(c06)!
+        e.pattern.rev = 2
+        e.pattern.changelog.append(.init(rev: 2, at: "2027-01-02T11:00:00+09:00", by: "akapen", reason: "落ちた"))
+        await files.set(path(c06, "revisions/2.json"), try Revision(e).encoded())
+        let p = try await bible.revise(c06, [.name("次")], reason: "名前")
+        #expect(p.rev == 3 && p.changelog.map(\.rev) == [1, 2, 3])
+        #expect(p.changelog[1].reason == "使われなかった版（落ちた）" && p.changelog[1].by == "akapen" && p.changelog[2].reason == "名前")
     }
 
     /// 構造化出力の決まり: どの object も項目が全部必須で、知らない項目を許さない（§6.7）。

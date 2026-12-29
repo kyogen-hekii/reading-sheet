@@ -18,16 +18,30 @@ public struct SkillDocument: Equatable, Sendable {
     /// 「学んだ規則」の節の末尾に 1 行足す。節が無ければ、文書の末尾に作る。
     func adding(rule: String, day: String, cases: [String]) -> SkillDocument {
         let line = Self.line(rule: rule, day: day, cases: cases)
-        var lines = text.components(separatedBy: "\n")
+        // Windows のエディタで直すと、改行が CRLF になっていることがある
+        let newline = text.contains("\r\n") ? "\r\n" : "\n"
+        var lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         while lines.last?.isEmpty == true { lines.removeLast() }
         guard !lines.contains(line) else { return self }
-        if let head = lines.firstIndex(where: { $0.hasPrefix("## ") && $0.contains(Self.learnedHeading) }) {
-            var end = lines[(head + 1)...].firstIndex { $0.hasPrefix("## ") } ?? lines.endIndex
-            while end > head + 1, lines[end - 1].isEmpty { end -= 1 }
+        if let section = Self.learnedSection(lines) {
+            var end = section.upperBound
+            while end > section.lowerBound + 1, lines[end - 1].allSatisfy(\.isWhitespace) { end -= 1 }
             // 見出しや説明の文のすぐ下には、1 行空けてから箇条を始める
             lines.insert(contentsOf: lines[end - 1].hasPrefix("- ") ? [line] : ["", line], at: end)
         } else { lines += ["", "## \(Self.learnedHeading)", "", line] }
-        return SkillDocument(name: name, text: lines.joined(separator: "\n") + "\n")
+        return SkillDocument(name: name, text: lines.joined(separator: newline) + newline)
+    }
+
+    /// 「学んだ規則」の見出しの行から、同じ深さか、より浅い次の見出しの前まで。コードの囲みの中の `#` は見出しではない。
+    private static func learnedSection(_ lines: [String]) -> Range<Int>? {
+        var head: (line: Int, level: Int)?, isFenced = false
+        for (i, l) in lines.enumerated() {
+            if l.drop(while: \.isWhitespace).hasPrefix("```") { isFenced.toggle() }
+            let level = l.prefix { $0 == "#" }.count
+            guard !isFenced, (1...6).contains(level), l.dropFirst(level).first?.isWhitespace == true else { continue }
+            if let head { if level <= head.level { return head.line..<i } } else if l.contains(learnedHeading) { head = (i, level) }
+        }
+        return head.map { $0.line..<lines.count }
     }
 
     private static func line(rule: String, day: String, cases: [String]) -> String {

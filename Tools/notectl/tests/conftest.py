@@ -8,7 +8,7 @@ REPO = Path(__file__).resolve().parents[3]
 PACKAGES = REPO / "Packages"
 BOOKS = PACKAGES / "RKBooks/Tests/RKBooksTests/Fixtures"
 TYPESET = PACKAGES / "RKTypeset/Tests/RKTypesetTests/Fixtures"
-INVENTORY = PACKAGES / "RKTypeset/Sources/RKBible/Inventory/patterns"
+INVENTORY = PACKAGES / "RKBible/Sources/RKBible/Inventory/patterns"
 FLOWS = PACKAGES / "RSFlow/Sources/RSFlow/Seeds"
 
 
