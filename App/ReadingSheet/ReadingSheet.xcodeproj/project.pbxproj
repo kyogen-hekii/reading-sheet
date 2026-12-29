@@ -1,0 +1,374 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A5EE7000000000000000000B /* RSApp in Frameworks */ = {isa = PBXBuildFile; productRef = A5EE7000000000000000000C /* RSApp */; };
+		A5EE7000000000000000000D /* ReadingSheetControls.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A5EE7000000000000000000E /* ReadingSheetControls.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A5EE7000000000000000000F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A5EE70000000000000000010 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A5EE7000000000000000001E;
+			remoteInfo = ReadingSheetControls;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A5EE70000000000000000011 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A5EE7000000000000000000D /* ReadingSheetControls.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		A5EE70000000000000000012 /* ReadingSheet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReadingSheet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A5EE7000000000000000000E /* ReadingSheetControls.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ReadingSheetControls.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A5EE70000000000000000002 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+		A5EE70000000000000000013 /* App-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "App-Info.plist"; sourceTree = "<group>"; };
+		A5EE70000000000000000014 /* Controls-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Controls-Info.plist"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A5EE70000000000000000015 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		A5EE70000000000000000016 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		A5EE70000000000000000017 /* Controls */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Controls; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A5EE70000000000000000018 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A5EE7000000000000000000B /* RSApp in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5EE70000000000000000019 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A5EE7000000000000000001A /* ReadingSheet */ = {
+			isa = PBXGroup;
+			children = (
+				A5EE70000000000000000015 /* App */,
+				A5EE70000000000000000016 /* Shared */,
+				A5EE70000000000000000017 /* Controls */,
+				A5EE7000000000000000001B /* Config */,
+				A5EE7000000000000000001C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A5EE7000000000000000001B /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A5EE70000000000000000002 /* App.xcconfig */,
+				A5EE70000000000000000013 /* App-Info.plist */,
+				A5EE70000000000000000014 /* Controls-Info.plist */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		A5EE7000000000000000001C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A5EE70000000000000000012 /* ReadingSheet.app */,
+				A5EE7000000000000000000E /* ReadingSheetControls.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A5EE7000000000000000001D /* ReadingSheet */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A5EE70000000000000000007 /* Build configuration list for PBXNativeTarget "ReadingSheet" */;
+			buildPhases = (
+				A5EE7000000000000000001F /* Sources */,
+				A5EE70000000000000000018 /* Frameworks */,
+				A5EE70000000000000000021 /* Resources */,
+				A5EE70000000000000000011 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A5EE70000000000000000023 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A5EE70000000000000000015 /* App */,
+				A5EE70000000000000000016 /* Shared */,
+			);
+			name = ReadingSheet;
+			packageProductDependencies = (
+				A5EE7000000000000000000C /* RSApp */,
+			);
+			productName = ReadingSheet;
+			productReference = A5EE70000000000000000012 /* ReadingSheet.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A5EE7000000000000000001E /* ReadingSheetControls */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A5EE7000000000000000000A /* Build configuration list for PBXNativeTarget "ReadingSheetControls" */;
+			buildPhases = (
+				A5EE70000000000000000020 /* Sources */,
+				A5EE70000000000000000019 /* Frameworks */,
+				A5EE70000000000000000022 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A5EE70000000000000000016 /* Shared */,
+				A5EE70000000000000000017 /* Controls */,
+			);
+			name = ReadingSheetControls;
+			packageProductDependencies = (
+			);
+			productName = ReadingSheetControls;
+			productReference = A5EE7000000000000000000E /* ReadingSheetControls.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A5EE70000000000000000010 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+			};
+			buildConfigurationList = A5EE70000000000000000004 /* Build configuration list for PBXProject "ReadingSheet" */;
+			developmentRegion = ja;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ja,
+				Base,
+			);
+			mainGroup = A5EE7000000000000000001A /* ReadingSheet */;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A5EE70000000000000000024 /* XCLocalSwiftPackageReference "../AppModules" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A5EE7000000000000000001C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A5EE7000000000000000001D /* ReadingSheet */,
+				A5EE7000000000000000001E /* ReadingSheetControls */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A5EE70000000000000000021 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5EE70000000000000000022 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A5EE7000000000000000001F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5EE70000000000000000020 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A5EE70000000000000000023 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A5EE7000000000000000001E /* ReadingSheetControls */;
+			targetProxy = A5EE7000000000000000000F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A5EE70000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A5EE70000000000000000002 /* App.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.1;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		A5EE70000000000000000003 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A5EE70000000000000000002 /* App.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 2;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A5EE70000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				INFOPLIST_FILE = "Config/App-Info.plist";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RS_BUNDLE_PREFIX).readingsheet";
+			};
+			name = Debug;
+		};
+		A5EE70000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				INFOPLIST_FILE = "Config/App-Info.plist";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RS_BUNDLE_PREFIX).readingsheet";
+			};
+			name = Release;
+		};
+		A5EE70000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "Config/Controls-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RS_BUNDLE_PREFIX).readingsheet.controls";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		A5EE70000000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "Config/Controls-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RS_BUNDLE_PREFIX).readingsheet.controls";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A5EE70000000000000000004 /* Build configuration list for PBXProject "ReadingSheet" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5EE70000000000000000001 /* Debug */,
+				A5EE70000000000000000003 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A5EE70000000000000000007 /* Build configuration list for PBXNativeTarget "ReadingSheet" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5EE70000000000000000005 /* Debug */,
+				A5EE70000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A5EE7000000000000000000A /* Build configuration list for PBXNativeTarget "ReadingSheetControls" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5EE70000000000000000008 /* Debug */,
+				A5EE70000000000000000009 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A5EE70000000000000000024 /* XCLocalSwiftPackageReference "../AppModules" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../AppModules;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A5EE7000000000000000000C /* RSApp */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RSApp;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A5EE70000000000000000010 /* Project object */;
+}

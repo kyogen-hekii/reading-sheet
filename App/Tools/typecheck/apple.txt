@@ -1,0 +1,1442 @@
+# アプリが使っている Apple の API。ここに無いものを使うと、型の検査で「無い」と言われる。
+# 書き方は stubgen.py の先頭。`|` の行は手で書いた写しで、ドキュメントとの照合はされない。
+
+@module DarwinFoundation : Foundation
+| // Linux の Foundation に無いもの。アプリのコードからは import しない（下の各モジュールが中で開く）
+| extension NotificationCenter {
+|     public struct Notifications: AsyncSequence, Sendable {
+|         public struct AsyncIterator: AsyncIteratorProtocol { public mutating func next(isolation: isolated (any Actor)? = #isolation) async -> Notification? { nil } }
+|         public func makeAsyncIterator() -> AsyncIterator { AsyncIterator() }
+|     }
+|     public func notifications(named: Notification.Name, object: AnyObject? = nil) -> Notifications { fatalError() }
+| }
+NSItemProvider = foundation/nsitemprovider
+  init(contentsOf:)
+  registeredTypeIdentifiers
+  suggestedName
+  loadDataRepresentation(forTypeIdentifier:completionHandler:)
+| extension URL {
+|     public func startAccessingSecurityScopedResource() -> Bool { false }
+|     public func stopAccessingSecurityScopedResource() {}
+|     public struct BookmarkCreationOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue } }
+|     public struct BookmarkResolutionOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue } }
+|     public func bookmarkData(options: BookmarkCreationOptions = [], includingResourceValuesForKeys: Set<URLResourceKey>? = nil, relativeTo: URL? = nil) throws -> Data { fatalError() }
+|     public init(resolvingBookmarkData: Data, options: BookmarkResolutionOptions = [], relativeTo: URL? = nil, bookmarkDataIsStale: inout Bool) throws { fatalError() }
+| }
+NSUserActivity = foundation/nsuseractivity
+  init(activityType:)
+  activityType
+  userInfo
+  title
+
+@module CoreGraphics : Foundation DarwinFoundation
+| // CF の型は、Linux では橋渡しが無いので Swift の型の別名にする
+| public typealias CFString = String
+| public typealias CFDictionary = [AnyHashable: Any]
+| public typealias CFData = Data
+| public typealias CFURL = URL
+| public typealias CFArray = [Any]
+| public typealias CFTypeRef = AnyObject
+| public typealias CFTimeInterval = Double
+| public final class CFAllocator {}
+| public final class CFAttributedString {}
+| public func CFAttributedStringCreate(_ a: CFAllocator?, _ s: CFString?, _ d: CFDictionary?) -> CFAttributedString? { nil }
+CGAffineTransform = corefoundation/cgaffinetransform
+  init(scaleX:y:)
+  init(translationX:y:)
+  init(rotationAngle:)
+  concatenating(_:)
+  scaledBy(x:y:)
+  translatedBy(x:y:)
+  rotated(by:)
+  inverted()
+  | public var a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat
+  | public init(a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat) { fatalError() }
+  | public static let identity = CGAffineTransform(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)
+| extension CGPoint { public func applying(_ t: CGAffineTransform) -> CGPoint { self } }
+| extension CGRect { public func applying(_ t: CGAffineTransform) -> CGRect { self } }
+CGColor
+  init(srgbRed:green:blue:alpha:)
+  init(gray:alpha:)
+  components
+CGPath
+  init(rect:transform:)
+  init(roundedRect:cornerWidth:cornerHeight:transform:)
+  init(ellipseIn:transform:)
+  applyWithBlock(_:)
+  boundingBox
+CGMutablePath : CGPath
+  init()
+  | public func addRect(_ r: CGRect, transform: CGAffineTransform = .identity) {}
+  | public func move(to p: CGPoint, transform: CGAffineTransform = .identity) {}
+  | public func addLine(to p: CGPoint, transform: CGAffineTransform = .identity) {}
+  | public func addQuadCurve(to p: CGPoint, control: CGPoint, transform: CGAffineTransform = .identity) {}
+  | public func addCurve(to p: CGPoint, control1: CGPoint, control2: CGPoint, transform: CGAffineTransform = .identity) {}
+  | public func closeSubpath() {}
+CGPathElementType
+CGPathElement
+  points
+  type
+CGInterpolationQuality
+CGImage
+  width
+  height
+  bytesPerRow
+  cropping(to:)
+CGPDFBox
+CGPDFDocument
+  init(_:) @ coregraphics/cgpdfdocument/init(_:)-2gtsd
+  numberOfPages
+  page(at:)
+CGPDFPage
+  getDrawingTransform(_:rect:rotate:preserveAspectRatio:)
+  getBoxRect(_:)
+  rotationAngle
+CGLineCap
+CGLineJoin
+CGPathFillRule
+CGBlendMode
+CGColorSpace
+  init(name:)
+  sRGB
+CGImageAlphaInfo
+CGImageComponentInfo
+CGImageByteOrderInfo
+CGBitmapInfo
+  init(alpha:component:byteOrder:)
+CGDataConsumer
+  init(url:)
+= coregraphics/kcgpdfcontexttitle
+= coregraphics/kcgpdfcontextcreator
+CGContext
+  saveGState()
+  restoreGState()
+  addPath(_:)
+  setFillColor(_:)
+  setStrokeColor(_:)
+  setLineWidth(_:)
+  setLineCap(_:)
+  setLineJoin(_:)
+  setLineDash(phase:lengths:)
+  move(to:)
+  addLine(to:)
+  fill(_:)
+  strokeEllipse(in:)
+  fillEllipse(in:)
+  translateBy(x:y:)
+  scaleBy(x:y:)
+  rotate(by:)
+  concatenate(_:)
+  clip(to:) @ coregraphics/cgcontext/clip(to:)-7cbwq
+  ctm
+  boundingBoxOfClipPath
+  textMatrix
+  textPosition
+  interpolationQuality
+  setAlpha(_:)
+  setBlendMode(_:)
+  drawPDFPage(_:)
+  makeImage()
+  | public func fillPath(using rule: CGPathFillRule = .winding) {}
+  | public func strokePath() {}
+  | public func clip(using rule: CGPathFillRule = .winding) {}
+  | public func addLines(between points: [CGPoint]) {}
+  closePath()
+  beginPage(mediaBox:)
+  endPage()
+  closePDF()
+  init(consumer:mediaBox:_:)
+  init(data:width:height:bitsPerComponent:bytesPerRow:space:bitmapInfo:)
+  | public func draw(_ image: CGImage, in rect: CGRect, byTiling: Bool = false) {}
+
+@module CoreText : Foundation CoreGraphics
+CTFont
+CTLine
+= coretext/ctfontcreatewithname(_:_:_:)
+= coretext/ctfontgetascent(_:)
+= coretext/ctfontgetdescent(_:)
+= coretext/ctlinecreatewithattributedstring(_:)
+= coretext/ctlinegettypographicbounds(_:_:_:_:)
+= coretext/ctlinedraw(_:_:)
+= coretext/kctfontattributename
+= coretext/kctforegroundcolorattributename
+
+@module QuartzCore : Foundation CoreGraphics
+CALayer
+  init()
+  init(layer:)
+  | public required init?(coder: NSCoder) { fatalError() }
+  anchorPoint
+  bounds
+  position
+  frame
+  contentsScale
+  isOpaque
+  opacity
+  cornerRadius
+  borderColor
+  borderWidth
+  masksToBounds
+  backgroundColor
+  contents
+  isHidden
+  shadowOpacity
+  shadowRadius
+  shadowOffset
+  addSublayer(_:)
+  removeFromSuperlayer()
+  setNeedsDisplay()
+  draw(in:)
+  add(_:forKey:)
+  removeAllAnimations()
+CATiledLayer : CALayer
+  fadeDuration()
+  levelsOfDetail
+  levelsOfDetailBias
+  tileSize
+CAShapeLayer : CALayer
+  path
+  fillColor
+  strokeColor
+  lineWidth
+  fillRule
+  lineCap
+  lineJoin
+  lineDashPattern
+CAShapeLayerLineCap
+  round
+CAShapeLayerFillRule
+  evenOdd
+CAShapeLayerLineJoin
+  round
+CAMediaTimingFillMode
+  backwards
+  forwards
+CAAnimation
+  beginTime @ quartzcore/camediatiming/begintime
+  duration @ quartzcore/camediatiming/duration
+  fillMode @ quartzcore/camediatiming/fillmode
+CAPropertyAnimation : CAAnimation
+  | public convenience init(keyPath: String?) { fatalError() }
+CABasicAnimation : CAPropertyAnimation
+  fromValue
+  toValue
+CATransaction
+  begin()
+  commit()
+  setDisableActions(_:)
+= quartzcore/cacurrentmediatime()
+
+@module UniformTypeIdentifiers : Foundation
+UTType = uniformtypeidentifiers/uttype-swift.struct
+  init(_:)
+  | public init?(filenameExtension: String, conformingTo: UTType = .image) { fatalError() }
+  identifier
+  conforms(to:)
+  png
+  jpeg
+  heic
+  gif
+  tiff
+  webP
+  image
+  pdf
+  url
+  plainText
+  utf8PlainText
+  folder
+
+@module UIKit : Foundation CoreGraphics QuartzCore UniformTypeIdentifiers
+| public typealias CGFloat = Foundation.CGFloat
+UndoManager = foundation/undomanager
+  disableUndoRegistration()
+UIEdgeInsets
+  init()
+  init(top:left:bottom:right:)
+  zero
+  top
+  left
+  bottom
+  right
+UIColor : NSObject
+  systemGray
+  systemGroupedBackground
+  | public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { fatalError() }
+  | public init(white: CGFloat, alpha: CGFloat) { fatalError() }
+  getRed(_:green:blue:alpha:)
+  withAlphaComponent(_:)
+  cgColor
+  clear
+  white
+  black
+  systemBlue
+  systemRed
+  systemGreen
+  systemOrange
+  systemYellow
+  label
+  secondaryLabel
+  tertiaryLabel
+  separator
+  systemBackground
+  secondarySystemBackground
+  systemGray4
+  systemGray5
+  systemGray6
+UIFont : NSObject
+  systemFont(ofSize:)
+  systemFont(ofSize:weight:)
+  boldSystemFont(ofSize:)
+  monospacedDigitSystemFont(ofSize:weight:)
+  preferredFont(forTextStyle:)
+  init(name:size:)
+  pointSize
+NSParagraphStyle = uikit/nsparagraphstyle
+  | public init() { fatalError() }
+NSTextStorage : NSMutableAttributedString
+  | public init() { fatalError() }
+  | public required init?(coder: NSCoder) { fatalError() }
+NSMutableParagraphStyle : NSParagraphStyle
+  lineSpacing
+  paragraphSpacing
+| extension NSAttributedString.Key { public static let font = Self(rawValue: "f"), foregroundColor = Self(rawValue: "c"), backgroundColor = Self(rawValue: "b"), paragraphStyle = Self(rawValue: "p") }
+| extension NSAttributedString { @MainActor public func draw(in rect: CGRect) {} }
+| extension AttributeContainer { public var font: UIFont? { get { nil } set { } } }
+UIFont.Weight
+  regular
+  medium
+  semibold
+  bold
+UIFont.TextStyle
+  caption2
+  body
+  headline
+  subheadline
+  footnote
+  caption1
+  title2
+  title3
+UIImage.Orientation
+UIImage.RenderingMode
+UIImage : NSObject
+  | public convenience init(cgImage: CGImage, scale: CGFloat, orientation: UIImage.Orientation) { fatalError() }
+  init(contentsOfFile:)
+  withTintColor(_:renderingMode:)
+  | public init() { fatalError() }
+  init(data:)
+  init(data:scale:)
+  init(systemName:)
+  init(cgImage:)
+  | public init?(systemName name: String, withConfiguration c: UIImage.Configuration?) { fatalError() }
+  size
+  scale
+  cgImage
+  draw(in:) @ uikit/uiimage/draw(in:)
+  pngData()
+  jpegData(compressionQuality:)
+  preparingThumbnail(of:)
+UIImage.Configuration
+UIImage.SymbolConfiguration : UIImage.Configuration
+  | public convenience init(pointSize: CGFloat) { fatalError() }
+UIBezierPath : NSObject
+  init()
+  init(cgPath:)
+  init(rect:)
+  init(roundedRect:cornerRadius:)
+  init(ovalIn:)
+  cgPath
+UIUserInterfaceStyle
+UIUserInterfaceSizeClass
+UITraitCollection : NSObject
+  init(userInterfaceStyle:)
+  performAsCurrent(_:)
+  userInterfaceStyle
+  displayScale
+  horizontalSizeClass
+UIInteraction
+  view
+  willMove(to:)
+  didMove(to:)
+UIAccessibilityTraits
+  button
+| public enum UIAccessibility { public struct Notification: Sendable { public static let announcement = Notification() }; @MainActor public static func post(notification: Notification, argument: Any?) {} }
+NSLayoutConstraint.Axis
+UIKeyModifierFlags
+  command
+  shift
+UIKeyboardHIDUsage
+UIKey
+  keyCode
+  modifierFlags
+UIPress
+  key
+UIPressesEvent : UIEvent
+UIEvent
+  coalescedTouches(for:)
+  allTouches
+UITouch
+  location(in:) @ uikit/uitouch/location(in:)-8rd36
+  preciseLocation(in:)
+  type
+  timestamp
+  view
+  force
+UITouch.TouchType
+UIResponder : NSObject
+  pressesBegan(_:with:)
+  pressesEnded(_:with:)
+  pressesCancelled(_:with:)
+  isFirstResponder
+  undoManager
+  becomeFirstResponder()
+  resignFirstResponder()
+  canBecomeFirstResponder
+  next
+  touchesBegan(_:with:)
+UIView.ContentMode
+UIView.AnimationOptions
+  curveEaseInOut
+  allowUserInteraction
+  beginFromCurrentState
+UIView.AutoresizingMask
+  flexibleWidth
+  flexibleHeight
+  flexibleTopMargin
+  flexibleLeftMargin
+UILayoutPriority
+  required
+  defaultHigh
+  defaultLow
+NSLayoutConstraint : NSObject
+  constant
+  isActive
+  priority
+  activate(_:)
+NSLayoutAnchor
+  constraint(equalTo:)
+  constraint(equalTo:constant:)
+  constraint(greaterThanOrEqualTo:constant:)
+  constraint(lessThanOrEqualTo:constant:)
+NSLayoutXAxisAnchor : NSLayoutAnchor<NSLayoutXAxisAnchor>
+NSLayoutYAxisAnchor : NSLayoutAnchor<NSLayoutYAxisAnchor>
+NSLayoutDimension : NSLayoutAnchor<NSLayoutDimension>
+  constraint(equalToConstant:)
+  constraint(equalTo:multiplier:)
+UILayoutGuide : NSObject
+  topAnchor
+  bottomAnchor
+  leadingAnchor
+  trailingAnchor
+  heightAnchor
+  widthAnchor
+UIModalPresentationStyle
+UIViewController : UIResponder
+  loadView()
+  viewDidDisappear(_:)
+  didReceiveMemoryWarning()
+  isViewLoaded
+  isBeingDismissed
+  navigationItem
+  navigationController
+  toolbarItems
+  preferredContentSize
+  sheetPresentationController
+  children
+  addChild(_:)
+  willMove(toParent:)
+  didMove(toParent:)
+  removeFromParent()
+  childForStatusBarHidden
+  init(nibName:bundle:)
+  | public convenience init() { self.init(nibName: nil, bundle: nil) }
+  view
+  viewDidLoad()
+  viewWillAppear(_:)
+  viewDidAppear(_:)
+  viewWillDisappear(_:)
+  viewDidLayoutSubviews()
+  title
+  | open func present(_ c: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {}
+  | open func dismiss(animated: Bool, completion: (() -> Void)? = nil) {}
+  presentedViewController
+  popoverPresentationController
+  modalPresentationStyle
+UIPresentationController
+UIPopoverPresentationController : UIPresentationController
+  sourceView
+  sourceRect
+UIActivity
+UIActivityViewController : UIViewController
+  init(activityItems:applicationActivities:)
+UIPrintInfo.OutputType = uikit/uiprintinfo/outputtype-swift.enum
+UIPrintInfo
+  printInfo()
+  jobName
+  outputType @ uikit/uiprintinfo/outputtype-swift.property
+UIPrintInteractionController
+  | public typealias CompletionHandler = (UIPrintInteractionController, Bool, (any Error)?) -> Void
+  shared
+  isPrintingAvailable
+  printInfo
+  printingItem
+  present(animated:completionHandler:)
+UIPasteboard
+  general
+  items
+  numberOfItems
+  changeCount
+  itemProviders
+UIWindow : UIView
+  init(windowScene:)
+  windowScene
+  makeKeyAndVisible()
+  rootViewController
+UIView : UIResponder
+  removeGestureRecognizer(_:)
+  accessibilityTraits @ objectivec/nsobject-swift.class/accessibilitytraits
+  accessibilityHint @ objectivec/nsobject-swift.class/accessibilityhint
+  accessibilityActivate() @ objectivec/nsobject-swift.class/accessibilityactivate()
+  init(frame:)
+  | public convenience init() { self.init(frame: .zero) }
+  | public required init?(coder: NSCoder) { fatalError() }
+  layerClass
+  layer
+  frame
+  bounds
+  center
+  transform
+  alpha
+  isHidden
+  isOpaque
+  clipsToBounds
+  backgroundColor
+  tintColor
+  contentMode
+  tag
+  isUserInteractionEnabled
+  isMultipleTouchEnabled
+  overrideUserInterfaceStyle @ uikit/uiview/overrideuserinterfacestyle
+  traitCollection @ uikit/uitraitenvironment/traitcollection
+  isAccessibilityElement @ objectivec/nsobject-swift.class/isaccessibilityelement
+  accessibilityLabel @ objectivec/nsobject-swift.class/accessibilitylabel
+  accessibilityValue @ objectivec/nsobject-swift.class/accessibilityvalue
+  superview
+  subviews
+  window
+  safeAreaInsets
+  safeAreaLayoutGuide
+  translatesAutoresizingMaskIntoConstraints
+  autoresizingMask
+  topAnchor
+  bottomAnchor
+  leadingAnchor
+  trailingAnchor
+  centerXAnchor
+  centerYAnchor
+  widthAnchor
+  heightAnchor
+  addSubview(_:)
+  insertSubview(_:at:)
+  insertSubview(_:belowSubview:)
+  insertSubview(_:aboveSubview:)
+  bringSubviewToFront(_:)
+  removeFromSuperview()
+  layoutSubviews()
+  setNeedsLayout()
+  layoutIfNeeded()
+  setNeedsDisplay()
+  draw(_:)
+  sizeThatFits(_:)
+  sizeToFit()
+  point(inside:with:)
+  hitTest(_:with:)
+  convert(_:to:) @ uikit/uiview/convert(_:to:)-1xizt
+  convert(_:to:) @ uikit/uiview/convert(_:to:)-2kf3d
+  addGestureRecognizer(_:)
+  addInteraction(_:)
+  snapshotView(afterScreenUpdates:)
+  setContentHuggingPriority(_:for:)
+  setContentCompressionResistancePriority(_:for:)
+  | public class func animate(withDuration d: TimeInterval, delay: TimeInterval = 0, options: UIView.AnimationOptions = [], animations: @escaping () -> Void, completion: ((Bool) -> Void)? = nil) {}
+UIScrollView.ContentInsetAdjustmentBehavior
+UIScrollView.KeyboardDismissMode
+UIScrollView.IndicatorStyle
+UIScrollViewDelegate
+  scrollViewDidScroll(_:)
+  scrollViewDidZoom(_:)
+  scrollViewWillBeginDragging(_:)
+  scrollViewWillBeginZooming(_:with:)
+  scrollViewDidEndDragging(_:willDecelerate:)
+  scrollViewDidEndDecelerating(_:)
+  scrollViewDidEndZooming(_:with:atScale:)
+  viewForZooming(in:)
+UIScrollView : UIView
+  setZoomScale(_:animated:)
+  delegate
+  contentOffset
+  contentSize
+  contentInset
+  setContentOffset(_:animated:)
+  zoomScale
+  minimumZoomScale
+  maximumZoomScale
+  isScrollEnabled
+  alwaysBounceVertical
+  showsVerticalScrollIndicator
+  showsHorizontalScrollIndicator
+  contentInsetAdjustmentBehavior
+  keyboardDismissMode
+  panGestureRecognizer
+  pinchGestureRecognizer
+  isTracking
+  isDragging
+  isDecelerating
+UIGestureRecognizer.State = uikit/uigesturerecognizer/state-swift.enum
+UIGestureRecognizerDelegate
+  gestureRecognizer(_:shouldRecognizeSimultaneouslyWith:)
+  gestureRecognizer(_:shouldReceive:) @ uikit/uigesturerecognizerdelegate/gesturerecognizer(_:shouldreceive:)-16fuh
+  gestureRecognizerShouldBegin(_:)
+UIGestureRecognizer : NSObject
+  | public init(target: Any?, action: Selector?) { fatalError() }
+  | public convenience init() { self.init(target: nil, action: nil) }
+  | // 本物では `import UIKit.UIGestureRecognizerSubclass` で書けるようになる
+  | open var state: UIGestureRecognizer.State { get { fatalError() } set { } }
+  view
+  delegate
+  isEnabled
+  allowedTouchTypes
+  cancelsTouchesInView
+  delaysTouchesBegan
+  delaysTouchesEnded
+  numberOfTouches
+  location(in:)
+  require(toFail:)
+  ignore(_:for:) @ uikit/uigesturerecognizer/ignore(_:for:)-5f685
+  touchesBegan(_:with:)
+  touchesMoved(_:with:)
+  touchesEnded(_:with:)
+  touchesCancelled(_:with:)
+  reset()
+  canPrevent(_:)
+  canBePrevented(by:)
+| public struct Selector: Sendable {}
+UITapGestureRecognizer : UIGestureRecognizer
+  numberOfTapsRequired
+  numberOfTouchesRequired
+UILongPressGestureRecognizer : UIGestureRecognizer
+  minimumPressDuration
+UIPanGestureRecognizer : UIGestureRecognizer
+  translation(in:)
+  setTranslation(_:in:)
+  velocity(in:)
+  maximumNumberOfTouches
+UIPinchGestureRecognizer : UIGestureRecognizer
+  scale
+UIImageView : UIView
+  init(image:)
+  image
+NSTextAlignment
+NSLineBreakMode
+UILabel : UIView
+  text
+  font
+  textColor
+  textAlignment
+  numberOfLines
+  lineBreakMode
+  adjustsFontSizeToFitWidth
+  minimumScaleFactor
+= uikit/uigraphicsgetcurrentcontext()
+UIGraphicsRendererContext
+  cgContext
+UIGraphicsImageRendererContext : UIGraphicsRendererContext
+UIGraphicsRendererFormat
+  preferred()
+UIGraphicsImageRendererFormat : UIGraphicsRendererFormat
+  scale
+  opaque
+UIGraphicsRenderer
+UIGraphicsImageRenderer : UIGraphicsRenderer
+  init(size:)
+  init(size:format:)
+  image(actions:)
+  pngData(actions:)
+UIFeedbackGenerator
+UIImpactFeedbackGenerator.FeedbackStyle
+UIImpactFeedbackGenerator : UIFeedbackGenerator
+  | public init(style: UIImpactFeedbackGenerator.FeedbackStyle) { fatalError() }
+  impactOccurred()
+= uikit/uigraphicspushcontext(_:)
+= uikit/uigraphicspopcontext()
+UITextViewDelegate : UIScrollViewDelegate
+  textView(_:editMenuForTextIn:suggestedActions:)
+  textViewDidChange(_:)
+  textViewDidEndEditing(_:)
+# 本物の delegate は UITextViewDelegate?。継いだ宣言（UIScrollViewDelegate?）で代わりにしている
+UITextView : UIScrollView
+  isEditable
+  textContainerInset
+  attributedText
+  textStorage
+  selectedRange
+  scrollRangeToVisible(_:)
+  text
+  font
+  textColor
+
+# --- アプリの画面で使うもの ---
+| extension IndexPath { public var section: Int { self[0] }; public var row: Int { self[1] } }
+NSDirectionalEdgeInsets
+  init(top:leading:bottom:trailing:)
+  zero
+NSDirectionalRectEdge
+  top
+  leading
+  bottom
+  trailing
+UIMenuElement.Attributes
+  destructive
+  disabled
+UIMenuElement.State
+UIMenuElement : NSObject
+UIAction.Identifier
+UIAction : UIMenuElement
+  | public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, identifier: UIAction.Identifier? = nil, attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping (UIAction) -> Void) { fatalError() }
+  sender
+UIMenu : UIMenuElement
+  | public convenience init(title: String = "", image: UIImage? = nil, children: [UIMenuElement] = []) { fatalError() }
+UIDeferredMenuElement : UIMenuElement
+  uncached(_:)
+UIControl.Event
+  valueChanged
+  touchUpInside
+  touchUpOutside
+UIControl : UIView
+  isEnabled
+  isSelected
+  | public func addAction(_ a: UIAction, for e: UIControl.Event) {}
+  showsMenuAsPrimaryAction
+UIConfigurationTextAttributesTransformer
+  init(_:)
+UIButton.Configuration = uikit/uibutton/configuration-swift.struct
+  plain()
+  filled()
+  contentInsets
+  title
+  titleLineBreakMode
+  titleTextAttributesTransformer
+  image
+  imagePlacement
+  imagePadding
+  cornerStyle @ uikit/uibutton/configuration-swift.struct/cornerstyle-swift.property
+UIButton.Configuration.CornerStyle = uikit/uibutton/configuration-swift.struct/cornerstyle-swift.enum
+UIButton : UIControl
+  | public convenience init(configuration: UIButton.Configuration, primaryAction: UIAction? = nil) { fatalError() }
+  configuration @ uikit/uibutton/configuration-5rlyb
+  menu
+UISwitch : UIControl
+  | public convenience init(frame: CGRect, primaryAction: UIAction?) { fatalError() }
+  isOn
+UISlider : UIControl
+  value
+  maximumValue
+UISegmentedControl : UIControl
+  init(items:)
+  selectedSegmentIndex
+UIProgressView.Style
+UIProgressView : UIView
+  init(progressViewStyle:)
+  progress
+UIActivityIndicatorView.Style
+UIActivityIndicatorView : UIView
+  init(style:)
+  startAnimating()
+  stopAnimating()
+UIVisualEffect : NSObject
+UIBlurEffect.Style
+UIBlurEffect : UIVisualEffect
+  | public convenience init(style: UIBlurEffect.Style) { fatalError() }
+UIVisualEffectView : UIView
+  init(effect:)
+UIAlertAction.Style
+UIAlertAction : NSObject
+  | public convenience init(title: String?, style: UIAlertAction.Style, handler: ((UIAlertAction) -> Void)? = nil) { fatalError() }
+  isEnabled
+UITextField : UIControl
+  text
+  placeholder
+UIAlertController.Style
+UIAlertController : UIViewController
+  | public convenience init(title: String?, message: String?, preferredStyle: UIAlertController.Style) { fatalError() }
+  addAction(_:)
+  actions
+  | public func addTextField(configurationHandler: ((UITextField) -> Void)? = nil) {}
+  textFields
+UIBarButtonItem.SystemItem
+UIBarItem : NSObject
+  isEnabled
+UIBarButtonItem : UIBarItem
+  | public convenience init(systemItem: UIBarButtonItem.SystemItem, primaryAction: UIAction? = nil, menu: UIMenu? = nil) { fatalError() }
+  | public convenience init(title: String? = nil, image: UIImage? = nil, primaryAction: UIAction? = nil, menu: UIMenu? = nil) { fatalError() }
+UISearchResultsUpdating
+  updateSearchResults(for:) @ uikit/uisearchresultsupdating/updatesearchresults(for:)
+UISearchBar : UIView
+  text
+UISearchController : UIViewController
+  init(searchResultsController:)
+  searchResultsUpdater
+  obscuresBackgroundDuringPresentation
+  searchBar
+UINavigationItem : NSObject
+  rightBarButtonItem
+  leftBarButtonItem
+  titleView
+  searchController
+  hidesSearchBarWhenScrolling
+UINavigationControllerDelegate
+UINavigationController : UIViewController
+  init(rootViewController:)
+  pushViewController(_:animated:)
+  popViewController(animated:)
+  popToViewController(_:animated:)
+  isToolbarHidden
+UISheetPresentationController.Detent.Identifier
+  medium
+  large
+UISheetPresentationController.Detent
+  medium()
+  large()
+UISheetPresentationController : UIPresentationController
+  detents
+  selectedDetentIdentifier
+  prefersGrabberVisible
+UISwipeGestureRecognizer.Direction
+  left
+  right
+UISwipeGestureRecognizer : UIGestureRecognizer
+  direction @ uikit/uiswipegesturerecognizer/direction-swift.property
+| public protocol UIContentConfiguration {}
+UIListContentConfiguration = uikit/uilistcontentconfiguration-swift.struct
+  text
+  secondaryText
+  textProperties @ uikit/uilistcontentconfiguration-swift.struct/textproperties-swift.property
+  secondaryTextProperties
+  image
+  imageProperties @ uikit/uilistcontentconfiguration-swift.struct/imageproperties-swift.property
+UIListContentConfiguration.TextProperties = uikit/uilistcontentconfiguration-swift.struct/textproperties-swift.struct
+  color
+  font
+UIListContentConfiguration.ImageProperties = uikit/uilistcontentconfiguration-swift.struct/imageproperties-swift.struct
+  maximumSize
+  cornerRadius
+| extension UIListContentConfiguration: UIContentConfiguration {}
+UITableViewCell.CellStyle
+UITableViewCell.AccessoryType
+UITableViewCell.SelectionStyle
+UITableViewCell : UIView
+  | public init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) { fatalError() }
+  defaultContentConfiguration()
+  contentConfiguration
+  accessoryView
+  accessoryType @ uikit/uitableviewcell/accessorytype-swift.property
+  selectionStyle @ uikit/uitableviewcell/selectionstyle-swift.property
+UIContextualAction.Style
+UIContextualAction : NSObject
+  | public typealias Handler = (UIContextualAction, UIView, @escaping (Bool) -> Void) -> Void
+  init(style:title:handler:)
+UISwipeActionsConfiguration : NSObject
+  init(actions:)
+UIContextMenuConfiguration : NSObject
+  | public convenience init(identifier: NSCopying?, previewProvider: (() -> UIViewController?)? = nil, actionProvider: (([UIMenuElement]) -> UIMenu?)? = nil) { fatalError() }
+UITableView.Style
+UITableViewDataSource
+  tableView(_:numberOfRowsInSection:)
+  tableView(_:cellForRowAt:)
+  numberOfSections(in:)
+  tableView(_:titleForHeaderInSection:)
+  tableView(_:titleForFooterInSection:)
+UITableViewDelegate : UIScrollViewDelegate
+  tableView(_:didSelectRowAt:)
+  tableView(_:trailingSwipeActionsConfigurationForRowAt:)
+  tableView(_:contextMenuConfigurationForRowAt:point:)
+UITableView : UIScrollView
+  init(frame:style:)
+  dataSource
+  reloadData()
+  dequeueReusableCell(withIdentifier:)
+  deselectRow(at:animated:)
+UIDragSession
+UIDragItem : NSObject
+  init(itemProvider:)
+  localObject
+  itemProvider
+UIDragInteractionDelegate
+  dragInteraction(_:itemsForBeginning:)
+UIDragInteraction : NSObject
+  init(delegate:)
+  isEnabled
+UIDragDropSession
+  items
+  location(in:)
+  hasItemsConforming(toTypeIdentifiers:)
+UIDropSession
+  localDragSession
+UIDropOperation
+UIDropProposal : NSObject
+  init(operation:)
+UIDropInteractionDelegate
+  dropInteraction(_:canHandle:)
+  dropInteraction(_:sessionDidUpdate:)
+  dropInteraction(_:performDrop:)
+UIDropInteraction : NSObject
+  init(delegate:)
+UIPencilPreferredAction
+UIPencilHoverPose
+  location
+UIPencilInteraction.Phase = uikit/uipencilinteraction/phase
+UIPencilInteraction.Tap = uikit/uipencilinteraction/tap
+  hoverPose
+UIPencilInteraction.Squeeze = uikit/uipencilinteraction/squeeze
+  phase @ uikit/uipencilinteraction/squeeze/phase
+  hoverPose
+UIPencilInteractionDelegate
+  pencilInteraction(_:didReceiveTap:)
+  pencilInteraction(_:didReceiveSqueeze:)
+UIPencilInteraction : NSObject
+  init(delegate:)
+  preferredTapAction
+  preferredSqueezeAction
+| extension UIDragInteraction: UIInteraction { public var view: UIView? { nil }; public func willMove(to view: UIView?) {}; public func didMove(to view: UIView?) {} }
+| extension UIDropInteraction: UIInteraction { public var view: UIView? { nil }; public func willMove(to view: UIView?) {}; public func didMove(to view: UIView?) {} }
+| extension UIPencilInteraction: UIInteraction { public var view: UIView? { nil }; public func willMove(to view: UIView?) {}; public func didMove(to view: UIView?) {} }
+UIImagePickerController.SourceType
+UIImagePickerController.InfoKey
+  originalImage
+UIImagePickerControllerDelegate
+  imagePickerController(_:didFinishPickingMediaWithInfo:)
+  imagePickerControllerDidCancel(_:)
+UIImagePickerController : UINavigationController
+  | public convenience init(_ none: Void = ()) { fatalError() }
+  | public weak var delegate: (any UIImagePickerControllerDelegate & UINavigationControllerDelegate)?
+  isSourceTypeAvailable(_:)
+  sourceType @ uikit/uiimagepickercontroller/sourcetype-swift.property
+UIBackgroundTaskIdentifier
+  invalid
+UIApplication.State
+UIApplication : UIResponder
+  shared
+  applicationState
+  endBackgroundTask(_:)
+  | public func beginBackgroundTask(withName: String?, expirationHandler: (@MainActor @Sendable () -> Void)? = nil) -> UIBackgroundTaskIdentifier { fatalError() }
+  | public func open(_ url: URL, options: [UIApplication.OpenExternalURLOptionsKey: Any] = [:], completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {}
+  | public func activateSceneSession(for: UISceneSessionActivationRequest, errorHandler: ((any Error) -> Void)? = nil) {}
+UIApplication.OpenExternalURLOptionsKey
+UISceneSession.Role
+  windowApplication
+UISceneSession : NSObject
+  role
+  stateRestorationActivity
+  configuration
+UIScene.ActivationRequestOptions : NSObject
+UIOpenURLContext : NSObject
+  url
+UIScene.ConnectionOptions : NSObject
+  userActivities
+  urlContexts
+UIScene.ActivationState = uikit/uiscene/activationstate-swift.enum
+UIScene : UIResponder
+  session
+  title
+  activationState
+UISceneSessionActivationRequest = uikit/uiscenesessionactivationrequest-swift.struct
+  | public init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions? = nil) { fatalError() }
+UIWindowScene : UIScene
+  windows
+UISceneDelegate
+  *
+UIWindowSceneDelegate : UISceneDelegate
+  window
+UISceneConfiguration : NSObject
+  init(name:sessionRole:)
+  delegateClass
+UIApplicationDelegate
+  application(_:didFinishLaunchingWithOptions:)
+  application(_:configurationForConnecting:options:)
+UIApplication.LaunchOptionsKey
+| extension UIApplicationDelegate { public static func main() {} }
+UIDocumentPickerDelegate = uikit/uidocumentpickerdelegate
+  documentPicker(_:didPickDocumentsAt:) @ uikit/uidocumentpickerdelegate/documentpicker(_:didpickdocumentsat:)
+UIDocumentPickerViewController : UIViewController = uikit/uidocumentpickerviewcontroller
+  | public init(forOpeningContentTypes: [UTType], asCopy: Bool = false) { fatalError() }
+  delegate
+
+@module PencilKit : Foundation UIKit
+PKContentVersion
+PKTool = pencilkit/pktool-swift.protocol
+PKInkingTool = pencilkit/pkinkingtool-swift.struct
+  init(_:color:width:) @ pencilkit/pkinkingtool-swift.struct/init(_:color:width:)-2l7v
+  ink
+  width
+PKInkingTool.InkType = pencilkit/pkinkingtool-swift.struct/inktype-swift.enum
+  validWidthRange
+  defaultWidth
+| extension PKInkingTool: PKTool {}
+PKInk = pencilkit/pkink-swift.struct
+  init(_:color:) @ pencilkit/pkink-swift.struct/init(_:color:)-2rx09
+  color
+  inkType @ pencilkit/pkink-swift.struct/inktype-swift.property
+  | public typealias InkType = PKInkingTool.InkType
+PKStrokePoint = pencilkit/pkstrokepoint-swift.struct
+  *
+PKStrokePath = pencilkit/pkstrokepath-swift.struct
+  init(controlPoints:creationDate:)
+  id
+  creationDate
+  bezierRepresentation
+| extension PKStrokePath: RandomAccessCollection { public var startIndex: Int { fatalError() }; public var endIndex: Int { fatalError() }; public subscript(i: Int) -> PKStrokePoint { fatalError() } }
+PKStroke = pencilkit/pkstroke-swift.struct
+  init(ink:path:transform:mask:) @ pencilkit/pkstroke-swift.struct/init(ink:path:transform:mask:)-1imp6
+  init(ink:path:transform:mask:randomSeed:id:renderGroupID:renderState:)
+  ink
+  mask @ pencilkit/pkstroke-swift.struct/mask-8g6sx
+  path
+  renderBounds
+  transform
+  randomSeed
+  id
+  substroke(range:)
+  renderGroupID
+  renderState @ pencilkit/pkstroke-swift.struct/renderstate-swift.property
+  requiredContentVersion
+PKStroke.RenderState = pencilkit/pkstroke-swift.struct/renderstate-swift.struct
+  init(grainOffset:)
+  grainOffset
+PKDrawing = pencilkit/pkdrawing-swift.struct
+  init(strokes:)
+  init(data:)
+  init()
+  bounds
+  image(from:scale:)
+  strokes
+  dataRepresentation()
+  erasingPath(_:mask:transform:)
+  draw(in:frame:from:darkUserInterfaceStyle:)
+PKCanvasViewDrawingPolicy
+PKCanvasViewDelegate
+  canvasViewDrawingDidChange(_:)
+  canvasViewDidFinishRendering(_:)
+  canvasViewSelectionDidChange(_:)
+  canvasViewDidBeginUsingTool(_:)
+  canvasViewDidEndUsingTool(_:)
+PKCanvasView : UIScrollView
+  tool @ pencilkit/pkcanvasview/tool-1kj57
+  isRulerActive
+  drawingPolicy
+  drawingGestureRecognizer
+  drawing
+  selection
+  isDrawingEnabled
+
+PKStrokeRecognizer
+  init(preferredLanguages:)
+  updateDrawing(_:)
+  recognizedText(strokeIDs:)
+  supportedLanguages
+
+@module CoreAudioTypes : Foundation DarwinFoundation
+| public typealias AudioFormatID = UInt32
+| public let kAudioFormatMPEG4AAC: AudioFormatID = 0
+
+@module CoreMedia : Foundation
+CMTime
+  | public var seconds: Double { fatalError() }
+CMTimeRange
+  | public var start: CMTime { fatalError() }
+  | public var end: CMTime { fatalError() }
+
+@module AVFAudio : Foundation CoreAudioTypes
+| public typealias AVAudioFrameCount = UInt32
+| public typealias AVAudioChannelCount = UInt32
+| public typealias AVAudioNodeBus = Int
+| public typealias AVAudioPacketCount = UInt32
+= avfaudio/avformatidkey
+= avfaudio/avsampleratekey
+= avfaudio/avnumberofchannelskey
+= avfaudio/avencoderbitratekey
+= avfaudio/avaudiosessioninterruptiontypekey
+= avfaudio/avaudiosessioninterruptionoptionkey
+AVAudioSession
+  sharedInstance()
+  setCategory(_:mode:options:)
+  setActive(_:options:)
+  interruptionNotification
+AVAudioSession.Category = avfaudio/avaudiosession/category-swift.struct
+  playback
+  playAndRecord
+AVAudioSession.Mode = avfaudio/avaudiosession/mode-swift.struct
+  default
+  measurement
+  spokenAudio
+AVAudioSession.CategoryOptions = avfaudio/avaudiosession/categoryoptions-swift.struct
+  duckOthers
+  defaultToSpeaker
+  allowBluetoothHFP
+AVAudioSession.SetActiveOptions
+  notifyOthersOnDeactivation
+AVAudioApplication
+  shared
+  recordPermission @ avfaudio/avaudioapplication/recordpermission-swift.property
+  requestRecordPermission(completionHandler:)
+  | public class func requestRecordPermission() async -> Bool { fatalError() }
+AVAudioApplication.recordPermission = avfaudio/avaudioapplication/recordpermission-swift.enum
+AVAudioCommonFormat
+AVAudioFormat
+  isEqual(_:)
+  sampleRate
+  channelCount
+  isInterleaved
+  commonFormat
+AVAudioBuffer
+  format
+AVAudioPCMBuffer : AVAudioBuffer
+  init(pcmFormat:frameCapacity:) @ avfaudio/avaudiopcmbuffer/init(pcmformat:framecapacity:)-5jhd5
+  init(copying:) @ avfaudio/avaudiopcmbuffer/init(copying:)-875xm
+  frameLength
+  frameCapacity
+  stride
+  floatChannelData
+  int16ChannelData
+  int32ChannelData
+AVReadOnlyAudioPCMBuffer
+  format
+  frameLength
+AVAudioTime
+AVAudioNode
+  outputFormat(forBus:)
+  installAudioTap(onBus:bufferSize:format:tapProvider:)
+  removeTap(onBus:)
+AVAudioIONode : AVAudioNode
+AVAudioInputNode : AVAudioIONode
+AVAudioEngine
+  init()
+  inputNode
+  prepare()
+  start()
+  stop()
+  isRunning
+AVAudioConverterInputStatus
+AVAudioConverterOutputStatus
+AVAudioConverterPrimeMethod
+AVAudioConverter
+  init(from:to:)
+  convert(to:error:withInputFrom:)
+  primeMethod
+| public typealias AVAudioConverterInputBlock = (AVAudioPacketCount, UnsafeMutablePointer<AVAudioConverterInputStatus>) -> AVAudioBuffer?
+| public typealias NSErrorPointer = UnsafeMutablePointer<NSError?>?
+AVAudioFile
+  init(forWriting:settings:commonFormat:interleaved:)
+  write(from:) @ avfaudio/avaudiofile/write(from:)-6qgec
+AVAudioPlayerDelegate
+  *
+AVAudioPlayer
+  init(contentsOf:)
+  prepareToPlay()
+  play()
+  pause()
+  stop()
+  isPlaying
+  enableRate
+  rate
+  currentTime
+  duration
+  delegate
+AVAudioRecorder
+  init(url:settings:) @ avfaudio/avaudiorecorder/init(url:settings:)-5whyq
+  record()
+  stop()
+  isRecording
+  isMeteringEnabled
+  updateMeters()
+  averagePower(forChannel:)
+  currentTime
+AVSpeechBoundary
+AVSpeechSynthesisVoiceQuality
+AVSpeechSynthesisVoice
+  init(identifier:)
+  init(language:)
+  speechVoices()
+  identifier
+  name
+  quality
+  language
+= avfaudio/avspeechutteranceminimumspeechrate
+= avfaudio/avspeechutterancemaximumspeechrate
+= avfaudio/avspeechutterancedefaultspeechrate
+AVSpeechUtterance
+  init(string:)
+  voice
+  rate
+  postUtteranceDelay
+AVSpeechSynthesisMarker
+AVSpeechSynthesizerDelegate
+  *
+AVSpeechSynthesizer
+  | public typealias BufferCallback = (AVAudioBuffer) -> Void
+  delegate
+  speak(_:)
+  pauseSpeaking(at:)
+  continueSpeaking()
+  stopSpeaking(at:)
+  isSpeaking
+  write(_:toBufferCallback:)
+
+@module Speech : Foundation AVFAudio CoreMedia
+SpeechModule
+AnalyzerInput
+  init(buffer:) @ speech/analyzerinput/init(buffer:)-2ysg3
+AnalysisContext
+  init()
+  contextualStrings
+AnalysisContext.ContextualStringsTag
+  general
+SpeechAnalyzer
+  init(modules:options:)
+  setContext(_:)
+  prepareToAnalyze(in:)
+  start(inputSequence:)
+  finalizeAndFinishThroughEndOfInput()
+  cancelAndFinishNow()
+  bestAvailableAudioFormat(compatibleWith:)
+SpeechAnalyzer.Options
+  init(priority:modelRetention:)
+SpeechAnalyzer.Options.ModelRetention = speech/speechanalyzer/options/modelretention-swift.enum
+DictationTranscriber
+  init(locale:contentHints:transcriptionOptions:reportingOptions:attributeOptions:)
+  supportedLocale(equivalentTo:)
+  | public var results: AsyncThrowingStream<Result, any Error> { fatalError() }
+DictationTranscriber.Preset
+  progressiveShortDictation
+  contentHints
+  transcriptionOptions
+  reportingOptions
+  attributeOptions
+DictationTranscriber.ContentHint
+DictationTranscriber.TranscriptionOption
+DictationTranscriber.ReportingOption
+DictationTranscriber.ResultAttributeOption
+DictationTranscriber.Result
+  text
+  range @ speech/speechmoduleresult/range
+  isFinal @ speech/speechmoduleresult/isfinal
+| extension DictationTranscriber: SpeechModule {}
+AssetInstallationRequest
+  downloadAndInstall()
+AssetInventory
+  status(forModules:)
+  assetInstallationRequest(supporting:)
+AssetInventory.Status
+| extension AttributedString.Runs.Run { public var transcriptionConfidence: Double? { fatalError() } }
+
+@module MediaPlayer : Foundation DarwinFoundation
+= mediaplayer/mpmediaitempropertytitle
+= mediaplayer/mpmediaitempropertyalbumtitle
+= mediaplayer/mpmediaitempropertyplaybackduration
+= mediaplayer/mpnowplayinginfopropertyelapsedplaybacktime
+= mediaplayer/mpnowplayinginfopropertyplaybackrate
+MPNowPlayingInfoCenter
+  default()
+  nowPlayingInfo
+MPRemoteCommandEvent
+MPChangePlaybackPositionCommandEvent : MPRemoteCommandEvent
+  positionTime
+MPRemoteCommandHandlerStatus
+MPRemoteCommand
+  addTarget(handler:)
+MPSkipIntervalCommand : MPRemoteCommand
+  preferredIntervals
+MPChangePlaybackPositionCommand : MPRemoteCommand
+MPRemoteCommandCenter
+  shared()
+  playCommand
+  pauseCommand
+  togglePlayPauseCommand
+  skipForwardCommand
+  skipBackwardCommand
+  changePlaybackPositionCommand
+
+@module ImageIO : Foundation CoreGraphics
+CGImageSource
+= imageio/cgimagesourcecreatewithurl(_:_:)
+= imageio/cgimagesourcecreatewithdata(_:_:)
+= imageio/cgimagesourcecreatethumbnailatindex(_:_:_:)
+= imageio/cgimagesourcecopypropertiesatindex(_:_:_:)
+= imageio/kcgimagesourceshouldcache
+= imageio/kcgimagesourceshouldcacheimmediately
+= imageio/kcgimagesourcecreatethumbnailfromimagealways
+= imageio/kcgimagesourcecreatethumbnailwithtransform
+= imageio/kcgimagesourcethumbnailmaxpixelsize
+= imageio/kcgimagepropertypixelwidth
+= imageio/kcgimagepropertypixelheight
+= imageio/kcgimagepropertyorientation
+
+@module PDFKit : Foundation UIKit
+PDFDisplayBox
+PDFDocumentAttribute
+  titleAttribute
+PDFAnnotation
+  url
+  destination
+PDFDestination
+  page
+PDFSelection
+  string
+  bounds(for:)
+PDFOutline
+  numberOfChildren
+  child(at:)
+  label
+  destination
+PDFPage
+  init(image:)
+  bounds(for:)
+  rotation
+  string
+  annotation(at:)
+  selection(for:) @ pdfkit/pdfpage/selection(for:)-2ckpi
+  selectionForWord(at:)
+  thumbnail(of:for:)
+PDFDocument
+  init()
+  init(url:) @ pdfkit/pdfdocument/init(url:)-98jte
+  init(data:)
+  pageCount
+  page(at:)
+  index(for:)
+  insert(_:at:)
+  outlineRoot
+  documentAttributes
+  isLocked
+  dataRepresentation()
+
+@module VisionKit : Foundation UIKit
+VNDocumentCameraScan
+  title
+  pageCount
+  imageOfPage(at:)
+VNDocumentCameraViewControllerDelegate
+  *
+VNDocumentCameraViewController : UIViewController
+  delegate
+  isSupported
+
+@module PhotosUI : Foundation UIKit
+PHPickerFilter
+  images
+  screenshots
+PHPickerConfiguration
+  init()
+  filter
+  selectionLimit
+PHPickerResult
+  itemProvider
+PHPickerViewControllerDelegate = photosui/phpickerviewcontrollerdelegate-5yntc
+  picker(_:didFinishPicking:)
+PHPickerViewController : UIViewController
+  init(configuration:)
+  delegate @ photosui/phpickerviewcontroller/delegate-3zqmt
+
+@module UserNotifications : Foundation DarwinFoundation
+UNAuthorizationOptions
+  alert
+  sound
+UNNotificationSound
+  default
+UNNotificationContent
+  userInfo
+UNMutableNotificationContent : UNNotificationContent
+  | public override init() { fatalError() }
+  body
+  sound
+  | public override var userInfo: [AnyHashable: Any] { get { fatalError() } set { } }
+UNNotificationTrigger
+UNNotificationRequest
+  init(identifier:content:trigger:)
+  content
+UNNotification
+  request
+UNNotificationResponse
+  notification
+UNUserNotificationCenterDelegate
+  | func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async
+UNUserNotificationCenter
+  current()
+  delegate
+  requestAuthorization(options:completionHandler:)
+  | public func requestAuthorization(options: UNAuthorizationOptions = []) async throws -> Bool { fatalError() }
+  | public func add(_ r: UNNotificationRequest, withCompletionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {}
+
+@module Network : Foundation
+| public final class NWPathMonitor: @unchecked Sendable { public init() {}; public var pathUpdateHandler: (@Sendable (NWPath) -> Void)?; public func start(queue: DispatchQueue) {} }
+NWPath.Status
+NWPath
+  status
+
+@module OSLog : Foundation
+OSSignpostIntervalState = os/ossignpostintervalstate
+OSSignposter = os/ossignposter
+  | public init(subsystem: String, category: String) { fatalError() }
+  | public func beginInterval(_ name: StaticString) -> OSSignpostIntervalState { fatalError() }
+  | public func endInterval(_ name: StaticString, _ s: OSSignpostIntervalState) {}
+  | public func emitEvent(_ name: StaticString) {}
+
+# アプリの殻（App/ReadingSheet）だけが使う。型の引数が多い所は、ドキュメントの宣言を手で写した。
+@module AppIntents : Foundation
+| public struct LocalizedStringResource: ExpressibleByStringInterpolation, Sendable { public init(stringLiteral value: String) {} }
+IntentAuthenticationPolicy
+IntentModes.ForegroundMode
+  immediate
+IntentModes
+  background
+  foreground(_:)
+IntentExecutionTargets
+  main
+IntentDescription
+  | public init(_ text: LocalizedStringResource, categoryName: LocalizedStringResource? = nil, searchKeywords: [LocalizedStringResource] = []) { fatalError() }
+IntentDialog
+  init(_:)
+| extension IntentDescription: ExpressibleByStringLiteral { public init(stringLiteral value: String) { fatalError() } }
+| extension IntentDialog: ExpressibleByStringLiteral { public init(stringLiteral value: String) { fatalError() } }
+| public protocol IntentResult: Sendable { associatedtype Dialog = Never }
+| public protocol ProvidesDialog: IntentResult where Dialog == IntentDialog {}
+| public struct PlainResult: IntentResult {}
+| public struct DialogResult: ProvidesDialog { public typealias Dialog = IntentDialog }
+| extension IntentResult where Self == PlainResult { public static func result() -> Self { fatalError() } }
+| extension IntentResult where Self == DialogResult { public static func result(dialog: IntentDialog) -> Self { fatalError() } }
+| public protocol AppIntent: Sendable { associatedtype PerformResult: IntentResult; init(); static var title: LocalizedStringResource { get }; static var description: IntentDescription? { get }; static var supportedModes: IntentModes { get }; static var authenticationPolicy: IntentAuthenticationPolicy { get }; static var allowedExecutionTargets: IntentExecutionTargets { get }; func perform() async throws -> PerformResult }
+| extension AppIntent { public static var description: IntentDescription? { nil }; public static var supportedModes: IntentModes { fatalError() }; public static var authenticationPolicy: IntentAuthenticationPolicy { fatalError() }; public static var allowedExecutionTargets: IntentExecutionTargets { fatalError() } }
+| public protocol SystemIntent: AppIntent {}
+| public protocol AudioPlaybackIntent: SystemIntent {}
+AppShortcutPhraseToken
+| public struct AppShortcutPhrase<Intent: AppIntent>: ExpressibleByStringInterpolation, Sendable { public struct StringInterpolation: StringInterpolationProtocol, Sendable { public init(literalCapacity: Int, interpolationCount: Int) {}; public mutating func appendLiteral(_ s: String) {}; public mutating func appendInterpolation(_ t: AppShortcutPhraseToken) {} }; public init(stringLiteral value: String) {}; public init(stringInterpolation: StringInterpolation) {} }
+| public struct AppShortcut: Sendable { public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], shortTitle: LocalizedStringResource, systemImageName: String) {} }
+| @resultBuilder public enum AppShortcutsBuilder { public static func buildBlock(_ x: AppShortcut...) -> [AppShortcut] { x } }
+| public protocol AppShortcutsProvider: Sendable { @AppShortcutsBuilder static var appShortcuts: [AppShortcut] { get } }
+
+@module SwiftUI : Foundation
+| @MainActor @preconcurrency public protocol View {}
+| public struct Label: View { public init(_ title: String, systemImage: String) {} }
+
+@module WidgetKit : Foundation SwiftUI AppIntents
+| @MainActor @preconcurrency public protocol ControlWidgetTemplate {}
+| @MainActor @preconcurrency public protocol ControlWidgetConfiguration {}
+| extension ControlWidgetConfiguration { public func displayName(_ x: LocalizedStringResource) -> some ControlWidgetConfiguration { self }; public func description(_ x: LocalizedStringResource) -> some ControlWidgetConfiguration { self } }
+| @MainActor @preconcurrency public protocol ControlWidget { associatedtype Body: ControlWidgetConfiguration; init(); var body: Body { get } }
+| public struct ControlWidgetButton<L: View, Action: AppIntent>: ControlWidgetTemplate { public init(action: Action, @ViewBuilder label: () -> L) {} }
+| public struct StaticControlConfiguration<Content: ControlWidgetTemplate>: ControlWidgetConfiguration { public init(kind: String, @ControlWidgetTemplateBuilder content: () -> Content) {} }
+| @resultBuilder public enum ViewBuilder { public static func buildBlock<V: View>(_ v: V) -> V { v } }
+| @resultBuilder public enum ControlWidgetTemplateBuilder { public static func buildBlock<V: ControlWidgetTemplate>(_ v: V) -> V { v } }
+| @MainActor @preconcurrency public protocol Widget {}
+| public struct Widgets: Widget {}
+| @resultBuilder public enum WidgetBundleBuilder { @MainActor public static func buildBlock(_ x: any ControlWidget...) -> Widgets { Widgets() } }
+| @MainActor @preconcurrency public protocol WidgetBundle { associatedtype Body: Widget; init(); @WidgetBundleBuilder var body: Body { get } }
+| extension WidgetBundle { public static func main() {} }

@@ -1,0 +1,4 @@
+.cache/
+.stubs/
+.modules/
+__pycache__/

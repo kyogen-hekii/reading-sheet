@@ -1,0 +1,32 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+// アプリの部品のうち、画面に触らない部分。Foundation だけに依存し、Linux でも試験できる。
+// UIKit を使う側は ../AppModules にある。
+let package = Package(
+    name: "AppCore",
+    platforms: [.iOS("27.0"), .macOS("26.0")],
+    products: [
+        .library(name: "RSCanvasCore", targets: ["RSCanvasCore"]),
+        .library(name: "RSObjectsCore", targets: ["RSObjectsCore"]),
+        .library(name: "RSSpeechCore", targets: ["RSSpeechCore"]),
+        .library(name: "RSAppCore", targets: ["RSAppCore"]),
+    ],
+    dependencies: [
+        .package(path: "../../Packages/RSFormat"),
+        .package(path: "../../Packages/RSFlow"),
+        .package(path: "../../Packages/RKTypeset"),
+    ],
+    targets: [
+        // コア層（ReadingKit を参照しない。DESIGN.md §3.2）
+        .target(name: "RSCanvasCore", dependencies: ["RSFormat"]),
+        .target(name: "RSObjectsCore", dependencies: ["RSFormat", "RSCanvasCore"]),
+        .target(name: "RSSpeechCore", dependencies: ["RSFormat"]),
+        // アプリ層
+        .target(name: "RSAppCore", dependencies: ["RSCanvasCore", "RSObjectsCore", "RSSpeechCore", "RSFormat", "RSFlow", "RKTypeset", .product(name: "RKBible", package: "RKTypeset")]),
+        .testTarget(name: "RSCanvasCoreTests", dependencies: ["RSCanvasCore"]),
+        .testTarget(name: "RSObjectsCoreTests", dependencies: ["RSObjectsCore"]),
+        .testTarget(name: "RSSpeechCoreTests", dependencies: ["RSSpeechCore"]),
+        .testTarget(name: "RSAppCoreTests", dependencies: ["RSAppCore"]),
+    ]
+)
