@@ -17,6 +17,8 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
     private var opening: Task<Void, Never>?
     private let first: Place?
     private lazy var notice = UILabel()
+    /// シートが開いたらすること
+    private var waiting: [@MainActor (SheetViewController) -> Void] = []
 
     /// - Parameter place: 新しい窓で開くもの。無ければ、前に見ていた所
     public convenience init() { self.init(place: nil) }
@@ -25,6 +27,7 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
 
     public override func viewDidLoad() {
         super.viewDidLoad()
+        AppActions.windows = AppActions.windows.filter { $0.root != nil } + [.init(root: self)]
         view.backgroundColor = services.settings.tone.paper.uiColor
         services.notifier.connect()
         services.notifier.onOpen = { [weak self] id in self?.arrive(at: id) }
@@ -124,6 +127,9 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
         if let rid = place.rid { next.go(to: rid, at: place.at, animated: false) }
         services.save(next.launchState)
         launchSignposter.emitEvent("ready")
+        let asked = waiting
+        waiting = []
+        for action in asked { action(next) }
     }
     private func embed(_ child: UIViewController) {
         addChild(child)
@@ -196,9 +202,29 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
         guard url.pathExtension.lowercased() == "pdf", let data = try? Data(contentsOf: url) else { return }
         importPDF(data, name: url.deletingPathExtension().lastPathComponent)
     }
-    /// 「拾う」「問う」（ショートカット、Siri、コントロールセンター）。
-    public func pickNow() { current?.pickNow() }
-    public func askNow() { current?.beginAsking() }
+    /// 起動の途中で頼まれたことは、シートが開いてからする。
+    fileprivate func whenReady(_ action: @escaping @MainActor (SheetViewController) -> Void) {
+        if let current { action(current) } else { waiting.append(action) }
+    }
+}
+
+/// アプリの外からの頼み（ショートカット、Siri、コントロールセンター。§5.5 (e)）。
+@MainActor public enum AppActions {
+    fileprivate struct Window { weak var root: RootViewController? }
+    fileprivate static var windows: [Window] = []
+    private static var roots: [RootViewController] { windows.compactMap(\.root) }
+
+    /// 聞いている文を拾う。画面を出さずに済ませる。返すのは、読み上げてよい短い文。
+    public static func pickNow() -> String {
+        guard AppServices.shared.player.playable != nil else { return "聞いているときに使えます" }
+        guard let sheet = roots.compactMap(\.current).first(where: \.isMine) else { return "この本のシートを開いてから使ってください" }
+        return sheet.pickNow() ? "拾いました" : "拾えませんでした"
+    }
+    /// 録音を始める。アプリが前に出てから呼ぶ。
+    public static func askNow() {
+        let front = roots.first { $0.view.window?.windowScene?.activationState == .foregroundActive } ?? roots.last
+        front?.whenReady { if !$0.isRecording { $0.beginAsking() } }
+    }
 }
 
 extension UIViewController {

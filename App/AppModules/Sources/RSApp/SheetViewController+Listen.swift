@@ -157,11 +157,12 @@ extension SheetViewController {
     // MARK: 拾う
 
     /// 取っ手の「拾う」。今の図が出たばかりなら、それも選べるようにする。
-    func pickNow() {
+    @discardableResult func pickNow() -> Bool {
         guard isMine, let draft = services.player.pick(.passage) else {
-            return toast("聞いているときに押すと、そのときの文を拾います")
+            toast("聞いているときに押すと、そのときの文を拾います")
+            return false
         }
-        picked(draft)
+        return picked(draft) != nil
     }
     @discardableResult func pick(_ kind: PickDraft.Kind, key: SpeechSegment.Key? = nil, text: String? = nil, figure: BookFigure? = nil, isQuiet: Bool = false) -> UUID? {
         guard let id = chapterID, let content = chapterContents[id] else { return nil }

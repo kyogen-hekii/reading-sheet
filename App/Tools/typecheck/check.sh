@@ -37,17 +37,22 @@ fi
 "$swift" build --build-system native --package-path "$app/AppCore" > "$logs/core.log" 2>&1 || { grep error: "$logs/core.log" | head; exit 1; }
 
 # 依存の順の段。同じ段の中は同時に検査する。
-levels=("RSCanvas RSSpeech" "RSObjects RSExport RSPDF RKListen" "RSApp")
-want=" ${*:-RSCanvas RSSpeech RSObjects RSExport RSPDF RKListen RSApp} "
+levels=("RSCanvas RSSpeech" "RSObjects RSExport RSPDF RKListen" "RSApp Controls" "ReadingSheet")
+want=" ${*:-RSCanvas RSSpeech RSObjects RSExport RSPDF RKListen RSApp ReadingSheet Controls} "
 one() {
-  files=$(find "$app/AppModules/Sources/$1" -name '*.swift')
+  case $1 in   # 殻の 2 つは、Shared を両方に入れる（project.pbxproj と同じ）
+    ReadingSheet) dirs="$app/ReadingSheet/App $app/ReadingSheet/Shared";;
+    Controls) dirs="$app/ReadingSheet/Controls $app/ReadingSheet/Shared";;
+    *) dirs=$app/AppModules/Sources/$1;;
+  esac
+  files=$(find $dirs -name '*.swift')
   [ -n "$files" ] || { echo "$1: まだ無い"; return 0; }
   if "$swiftc" "${flags[@]}" -typecheck -module-name "$1" $files > "$logs/$1.log" 2>&1; then
     "$swiftc" "${flags[@]}" -suppress-warnings -emit-module -experimental-skip-non-inlinable-function-bodies -emit-module-path "$mods/$1.swiftmodule" -module-name "$1" $files >> "$logs/$1.log" 2>&1 \
       && echo "$1: 通った（警告 $(grep -c 'warning:' "$logs/$1.log")）" && return 0
   fi
   echo "$1: 誤り $(grep -cE '^/.* error:' "$logs/$1.log")"
-  grep -E '^/.* error:' "$logs/$1.log" | sort -u | sed "s|$app/AppModules/Sources/||" | head -${RS_LINES:-40}
+  grep -E '^/.* error:' "$logs/$1.log" | sort -u | sed "s|$app/||; s|AppModules/Sources/||" | head -${RS_LINES:-40}
   return 1
 }
 code=0
@@ -55,4 +60,5 @@ for level in "${levels[@]}"; do
   jobs=(); for m in $level; do case "$want" in *" $m "*) one "$m" & jobs+=($!);; esac; done
   for j in "${jobs[@]:-}"; do [ -z "$j" ] || wait "$j" || code=1; done
 done
+[ $# -gt 0 ] || python3 "$here/pbxcheck.py" "$app/ReadingSheet/ReadingSheet.xcodeproj" || code=1
 exit $code

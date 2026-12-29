@@ -487,6 +487,8 @@ UIPasteboard
   changeCount
   itemProviders
 UIWindow : UIView
+  init(windowScene:)
+  windowScene
   makeKeyAndVisible()
   rootViewController
 UIView : UIResponder
@@ -941,9 +943,11 @@ UIOpenURLContext : NSObject
 UIScene.ConnectionOptions : NSObject
   userActivities
   urlContexts
+UIScene.ActivationState = uikit/uiscene/activationstate-swift.enum
 UIScene : UIResponder
   session
   title
+  activationState
 UISceneSessionActivationRequest = uikit/uiscenesessionactivationrequest-swift.struct
   | public init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions? = nil) { fatalError() }
 UIWindowScene : UIScene
@@ -959,6 +963,7 @@ UIApplicationDelegate
   application(_:didFinishLaunchingWithOptions:)
   application(_:configurationForConnecting:options:)
 UIApplication.LaunchOptionsKey
+| extension UIApplicationDelegate { public static func main() {} }
 UIDocumentPickerDelegate = uikit/uidocumentpickerdelegate
   documentPicker(_:didPickDocumentsAt:) @ uikit/uidocumentpickerdelegate/documentpicker(_:didpickdocumentsat:)
 UIDocumentPickerViewController : UIViewController = uikit/uidocumentpickerviewcontroller
@@ -1377,3 +1382,55 @@ OSSignposter = os/ossignposter
   | public func beginInterval(_ name: StaticString) -> OSSignpostIntervalState { fatalError() }
   | public func endInterval(_ name: StaticString, _ s: OSSignpostIntervalState) {}
   | public func emitEvent(_ name: StaticString) {}
+
+# アプリの殻（App/ReadingSheet）だけが使う。型の引数が多い所は、ドキュメントの宣言を手で写した。
+@module AppIntents : Foundation
+| public struct LocalizedStringResource: ExpressibleByStringInterpolation, Sendable { public init(stringLiteral value: String) {} }
+IntentAuthenticationPolicy
+IntentModes.ForegroundMode
+  immediate
+IntentModes
+  background
+  foreground(_:)
+IntentExecutionTargets
+  main
+IntentDescription
+  | public init(_ text: LocalizedStringResource, categoryName: LocalizedStringResource? = nil, searchKeywords: [LocalizedStringResource] = []) { fatalError() }
+IntentDialog
+  init(_:)
+| extension IntentDescription: ExpressibleByStringLiteral { public init(stringLiteral value: String) { fatalError() } }
+| extension IntentDialog: ExpressibleByStringLiteral { public init(stringLiteral value: String) { fatalError() } }
+| public protocol IntentResult: Sendable { associatedtype Dialog = Never }
+| public protocol ProvidesDialog: IntentResult where Dialog == IntentDialog {}
+| public struct PlainResult: IntentResult {}
+| public struct DialogResult: ProvidesDialog { public typealias Dialog = IntentDialog }
+| extension IntentResult where Self == PlainResult { public static func result() -> Self { fatalError() } }
+| extension IntentResult where Self == DialogResult { public static func result(dialog: IntentDialog) -> Self { fatalError() } }
+| public protocol AppIntent: Sendable { associatedtype PerformResult: IntentResult; init(); static var title: LocalizedStringResource { get }; static var description: IntentDescription? { get }; static var supportedModes: IntentModes { get }; static var authenticationPolicy: IntentAuthenticationPolicy { get }; static var allowedExecutionTargets: IntentExecutionTargets { get }; func perform() async throws -> PerformResult }
+| extension AppIntent { public static var description: IntentDescription? { nil }; public static var supportedModes: IntentModes { fatalError() }; public static var authenticationPolicy: IntentAuthenticationPolicy { fatalError() }; public static var allowedExecutionTargets: IntentExecutionTargets { fatalError() } }
+| public protocol SystemIntent: AppIntent {}
+| public protocol AudioPlaybackIntent: SystemIntent {}
+AppShortcutPhraseToken
+| public struct AppShortcutPhrase<Intent: AppIntent>: ExpressibleByStringInterpolation, Sendable { public struct StringInterpolation: StringInterpolationProtocol, Sendable { public init(literalCapacity: Int, interpolationCount: Int) {}; public mutating func appendLiteral(_ s: String) {}; public mutating func appendInterpolation(_ t: AppShortcutPhraseToken) {} }; public init(stringLiteral value: String) {}; public init(stringInterpolation: StringInterpolation) {} }
+| public struct AppShortcut: Sendable { public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], shortTitle: LocalizedStringResource, systemImageName: String) {} }
+| @resultBuilder public enum AppShortcutsBuilder { public static func buildBlock(_ x: AppShortcut...) -> [AppShortcut] { x } }
+| public protocol AppShortcutsProvider: Sendable { @AppShortcutsBuilder static var appShortcuts: [AppShortcut] { get } }
+
+@module SwiftUI : Foundation
+| @MainActor @preconcurrency public protocol View {}
+| public struct Label: View { public init(_ title: String, systemImage: String) {} }
+
+@module WidgetKit : Foundation SwiftUI AppIntents
+| @MainActor @preconcurrency public protocol ControlWidgetTemplate {}
+| @MainActor @preconcurrency public protocol ControlWidgetConfiguration {}
+| extension ControlWidgetConfiguration { public func displayName(_ x: LocalizedStringResource) -> some ControlWidgetConfiguration { self }; public func description(_ x: LocalizedStringResource) -> some ControlWidgetConfiguration { self } }
+| @MainActor @preconcurrency public protocol ControlWidget { associatedtype Body: ControlWidgetConfiguration; init(); var body: Body { get } }
+| public struct ControlWidgetButton<L: View, Action: AppIntent>: ControlWidgetTemplate { public init(action: Action, @ViewBuilder label: () -> L) {} }
+| public struct StaticControlConfiguration<Content: ControlWidgetTemplate>: ControlWidgetConfiguration { public init(kind: String, @ControlWidgetTemplateBuilder content: () -> Content) {} }
+| @resultBuilder public enum ViewBuilder { public static func buildBlock<V: View>(_ v: V) -> V { v } }
+| @resultBuilder public enum ControlWidgetTemplateBuilder { public static func buildBlock<V: ControlWidgetTemplate>(_ v: V) -> V { v } }
+| @MainActor @preconcurrency public protocol Widget {}
+| public struct Widgets: Widget {}
+| @resultBuilder public enum WidgetBundleBuilder { @MainActor public static func buildBlock(_ x: any ControlWidget...) -> Widgets { Widgets() } }
+| @MainActor @preconcurrency public protocol WidgetBundle { associatedtype Body: Widget; init(); @WidgetBundleBuilder var body: Body { get } }
+| extension WidgetBundle { public static func main() {} }
