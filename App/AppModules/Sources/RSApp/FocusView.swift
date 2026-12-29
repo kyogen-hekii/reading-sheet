@@ -85,7 +85,7 @@ extension SheetViewController {
             guard let self, !query.isEmpty else { return [] }
             let hits = SheetSearch.find(query, in: self.document)
             var out = [RowSection("\(hits.count) 件", hits.prefix(200).map { hit in
-                Row(hit.snippet, "\(self.document.region(hit.rid)?.title ?? "")・\(hit.kind)") { [weak self] in
+                Row(hit.snippet, [self.document.region(hit.rid)?.title ?? "", hit.kind].filter { !$0.isEmpty }.joined(separator: "・")) { [weak self] in
                     self?.dismiss(animated: true)
                     self?.go(to: hit.frame, in: hit.rid)
                 }

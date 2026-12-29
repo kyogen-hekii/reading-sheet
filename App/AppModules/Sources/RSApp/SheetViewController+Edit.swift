@@ -183,7 +183,9 @@ extension SheetViewController {
         }
         if !s.strokeIDs.isEmpty {
             out.append(Command("色", "paintpalette", tool.presets.enumerated().map { n, p in
-                Command("ペン \(n + 1) の色", "circle.fill") { [weak self] in self?.document.recolor(s, p.color) }
+                var c = Command("ペン \(n + 1) の色", "circle.fill") { [weak self] in self?.document.recolor(s, p.color) }
+                if p.color.count > 2 { c.tint = UIColor(red: p.color[0], green: p.color[1], blue: p.color[2], alpha: 1) }
+                return c
             }))
         }
         out += [

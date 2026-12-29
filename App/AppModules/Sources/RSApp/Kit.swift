@@ -6,6 +6,8 @@ import UIKit
 @MainActor struct Command {
     var title: String
     var symbol: String?
+    /// 記号に付ける色。nil なら、メニューの文字と同じ色
+    var tint: UIColor?
     var isOn = false
     var isDestructive = false
     var isEnabled = true
@@ -18,7 +20,8 @@ import UIKit
     init(_ title: String, _ symbol: String? = nil, _ children: [Command]) { self.title = title; self.symbol = symbol; self.children = children }
 
     var element: UIMenuElement {
-        let image = symbol.flatMap { UIImage(systemName: $0) }
+        var image = symbol.flatMap { UIImage(systemName: $0) }
+        if let tint { image = image?.withTintColor(tint, renderingMode: .alwaysOriginal) }
         if !children.isEmpty { return UIMenu(title: title, image: image, children: children.map(\.element)) }
         var attributes: UIMenuElement.Attributes = []
         if isDestructive { attributes.insert(.destructive) }
