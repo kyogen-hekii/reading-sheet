@@ -1,0 +1,63 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "h",
+   "num": "0",
+   "num_style": "boxed",
+   "text": "〈A〉と〈B〉"
+  },
+  {
+   "k": "h",
+   "num": "⓪",
+   "num_style": "circled",
+   "text": "（再確認）〈前提〉"
+  },
+  {
+   "k": "fig",
+   "ref": "〈前提の模式図〉",
+   "size": "S",
+   "side": "right",
+   "wrap": true
+  },
+  {
+   "k": "fig",
+   "ref": "〈A の模式図〉",
+   "size": "S",
+   "side": "right",
+   "wrap": true
+  },
+  {
+   "k": "fig",
+   "ref": "〈B の模式図〉",
+   "size": "S",
+   "side": "right",
+   "wrap": true
+  },
+  {
+   "k": "p",
+   "smd": "〈説明〉{{v:〈語り〉}}"
+  },
+  {
+   "k": "h",
+   "num": "①",
+   "num_style": "circled",
+   "text": "〈A〉"
+  },
+  {
+   "k": "lead",
+   "sym": "➡",
+   "smd": "〈該当例〉"
+  },
+  {
+   "k": "h",
+   "num": "②",
+   "num_style": "circled",
+   "text": "〈B〉"
+  },
+  {
+   "k": "p",
+   "smd": "〈説明〉"
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "h",
+   "num": "②",
+   "num_style": "circled",
+   "text": "〈方法〉の利点"
+  },
+  {
+   "k": "list",
+   "items": [
+    {
+     "smd": "〈利点〉"
+    }
+   ],
+   "repeat": "items"
+  },
+  {
+   "k": "p",
+   "smd": "{{v:（〈間違えやすい所〉）}}"
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "title",
+   "text": "〈単元の題〉"
+  },
+  {
+   "k": "h",
+   "num": "1",
+   "num_style": "boxed",
+   "text": "〈節の題〉"
+  },
+  {
+   "k": "h",
+   "num": "⓪",
+   "num_style": "circled",
+   "text": "〈問い〉"
+  },
+  {
+   "k": "p",
+   "smd": "〈説明〉"
+  }
+ ]
+}

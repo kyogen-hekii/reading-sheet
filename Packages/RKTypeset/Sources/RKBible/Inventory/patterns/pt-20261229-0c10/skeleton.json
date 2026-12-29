@@ -1,0 +1,27 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "linked",
+   "a": {
+    "fig": "〈グラフ A〉",
+    "bid": "b1"
+   },
+   "b": {
+    "fig": "〈グラフ B〉"
+   },
+   "link": {
+    "kind": "dashed"
+   }
+  },
+  {
+   "k": "callout",
+   "smd": "〈対応の注記〉",
+   "leader_to": "b1"
+  },
+  {
+   "k": "space",
+   "h": 120
+  }
+ ]
+}

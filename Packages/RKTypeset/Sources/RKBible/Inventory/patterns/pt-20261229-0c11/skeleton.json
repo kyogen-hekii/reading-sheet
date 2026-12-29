@@ -1,0 +1,16 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "lead",
+   "sym": "☞",
+   "smd": "〈判断の指示〉"
+  },
+  {
+   "k": "figslot",
+   "w": 200,
+   "h": 120,
+   "hint": "〈包含関係〉"
+  }
+ ]
+}

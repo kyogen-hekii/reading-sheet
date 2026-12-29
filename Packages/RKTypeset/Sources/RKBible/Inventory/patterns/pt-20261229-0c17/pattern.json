@@ -1,0 +1,49 @@
+{
+ "format": "rs-pattern/1",
+ "id": "pt-20261229-0c17",
+ "name": "問題点 → 由来 → 新しい公式",
+ "level": "region",
+ "rev": 1,
+ "status": "candidate",
+ "origin": {
+  "kind": "handout",
+  "doc": "handout2-juku.pdf",
+  "page": 2,
+  "uri": "rs://origin/handout2-juku.pdf#page=2",
+  "candidate_id": "C17"
+ },
+ "description": "h(問題点) → lead(➡) → h(由来) → p(語り) → h(新しい公式) → h(⓪ 背景) → lead(⇨) → formula(枠)",
+ "elements": [
+  "E1",
+  "E2",
+  "E6",
+  "E7",
+  "E8"
+ ],
+ "skeleton": "skeleton.json",
+ "when": {
+  "book_types": [],
+  "lap_kinds": [
+   "reharvest"
+  ],
+  "signals": [
+   "既存の説明の限界から新しい扱い方へ進むとき"
+  ],
+  "note": "出所は高校化学の受験向け解説プリント。H2 p.2「③ Henry's lawの問題点」→ p.3「Henryは…モル（物質量）と言う概念を知らなかった。」→ p.5「2 Tokoro's equation」「⓪ 背景」"
+ },
+ "stats": {
+  "offered": 0,
+  "used": 0,
+  "adopted": 0,
+  "akapen_marks": 0
+ },
+ "parents": [],
+ "changelog": [
+  {
+   "rev": 1,
+   "at": "2026-12-29T00:00:00+09:00",
+   "by": "inventory",
+   "reason": "DESIGN.md §7.3 の表から起こした候補。骨格は構成の要約からの下書きで、M6 の pattern_extract が実物から作り直す"
+  }
+ ]
+}

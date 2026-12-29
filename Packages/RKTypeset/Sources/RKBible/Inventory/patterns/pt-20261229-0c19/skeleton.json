@@ -1,0 +1,26 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "h",
+   "num": "③",
+   "num_style": "circled",
+   "text": "〈問題の種類〉の解き方"
+  },
+  {
+   "k": "steps",
+   "items": [
+    {
+     "label": "(1)",
+     "smd": "〈手順〉{{v:〈語り〉}}"
+    }
+   ],
+   "repeat": "items"
+  },
+  {
+   "k": "lead",
+   "sym": "⇨",
+   "smd": "〈手順の理由〉"
+  }
+ ]
+}
