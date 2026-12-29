@@ -1,0 +1,24 @@
+{
+ "format":"rs-flow/1",
+ "id":"wf-20261229-0007",
+ "key":"WS7",
+ "slot":"promotion",
+ "name":"指名・整え・改訂案・ふりかえり",
+ "rev":1,
+ "status":"active",
+ "requires":{"vocab":"rs-flow-vocab/1"},
+ "origin":{"kind":"seed","source":"DESIGN.md §15.5","refs":["A7 L3","A7 L6","A7 L7","A7 L8","A9 L10"],"registered_at":"2026-12-29T09:00:00+09:00","registered_by":"app"},
+ "description":"型の指名を記録し、オフラインで指名したものは後で整え、改訂案とふりかえりを出す",
+ "params":{},
+ "steps":[
+  {"sid":"P1","title":"型に指名する","actor":"user","on":{"event":"pattern.nominated"},"confirm":"none","repeat":"per_event","origin":{"kind":"requirement","refs":["A7 L3","A7 L6"]}},
+  {"sid":"P2","title":"指名した型を整える","actor":"llm","on":{"event":"pattern.nominated"},"if":{"eq":["$event.tidy_pending",true]},"do":[{"action":"pattern.tidy","args":{"pattern_id":"$event.pattern_id"}}],"confirm":"auto","repeat":"per_event","origin":{"kind":"requirement","refs":["§7.5"]}},
+  {"sid":"P3","title":"赤ペンからの改訂案を見る","actor":"user","on":{"event":"proposal.created"},"if":{"eq":["$event.source","akapen"]},"do":[{"action":"proposal.show","args":{"id":"$event.proposal_id"}}],"confirm":"chip","offer":{"text":"型の改訂案","place":"region_header","ttl_h":168},"repeat":"per_event","origin":{"kind":"requirement","refs":["§7.8"]}},
+  {"sid":"P4","title":"周回をふりかえる","actor":"user","on":{"event":"lap.ended"},"do":[{"action":"digest.show","args":{"lap":"$event.lap"}}],"confirm":"chip","offer":{"text":"この周回のふりかえり","place":"lap_mark","ttl_h":168},"repeat":"per_lap","origin":{"kind":"proposal","refs":["§15.3.4"],"note":"指名の機会を見落とさないため（§15.3.4）"}},
+  {"sid":"P5","title":"採用率を集計する","actor":"app","on":{"event":"lap.ended"},"do":[{"action":"pattern.review","args":{"lap":"$event.lap"}}],"confirm":"auto","repeat":"per_lap","origin":{"kind":"requirement","refs":["§7.9"]}},
+  {"sid":"P6","title":"条件の見直し案を見る","actor":"user","on":{"event":"proposal.created"},"if":{"eq":["$event.source","adoption"]},"do":[{"action":"proposal.show","args":{"id":"$event.proposal_id"}}],"confirm":"chip","offer":{"text":"型の条件の見直し","place":"lap_mark","ttl_h":168},"repeat":"per_event","origin":{"kind":"requirement","refs":["§7.9"]}}
+ ],
+ "changelog":[{"rev":1,"at":"2026-12-29T09:00:00+09:00","by":"app","reason":"初期在庫として登録","from":"seed"}],
+ "parents":[],
+ "superseded_by":null
+}

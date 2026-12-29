@@ -1,0 +1,20 @@
+{
+ "format":"rs-flow/1",
+ "id":"wf-20261229-0006",
+ "key":"WS6",
+ "slot":"landing",
+ "name":"結論は確かめてから置く",
+ "rev":1,
+ "status":"candidate",
+ "requires":{"vocab":"rs-flow-vocab/1"},
+ "origin":{"kind":"seed","source":"DESIGN.md §15.5","refs":[],"registered_at":"2026-12-29T09:00:00+09:00","registered_by":"app"},
+ "description":"会話の結論を薄い表示で出し、「置く」を押したときだけ置く",
+ "params":{"idle_s":90,"join_s":120,"min_turns":2,"min_confidence":0.6},
+ "steps":[
+  {"sid":"D1","title":"会話の結論を取り出す","actor":"llm","on":{"event":"thread.closed"},"if":{"any":[{"gte":["$event.turns","$params.min_turns"]},{"gte":["$event.targets",2]}]},"do":[{"action":"conclude.run","args":{"thread":"$event.thread"}}],"confirm":"auto","repeat":"per_thread","origin":{"kind":"requirement","refs":["A9 L9","A9 L13"]}},
+  {"sid":"D2","title":"結論を薄く出して確かめる","actor":"app","on":{"event":"step.ended","where":{"sid":"D1","state":"done"}},"do":[{"action":"conclusion.place","args":{"thread":"$event.thread","mode":"ghost"}}],"confirm":"auto","repeat":"per_thread","origin":{"kind":"proposal","refs":["§15.5"],"note":"自動の配置が合わない場合の選択肢（§15.5）"}}
+ ],
+ "changelog":[{"rev":1,"at":"2026-12-29T09:00:00+09:00","by":"app","reason":"初期在庫として登録","from":"seed"}],
+ "parents":[],
+ "superseded_by":null
+}
