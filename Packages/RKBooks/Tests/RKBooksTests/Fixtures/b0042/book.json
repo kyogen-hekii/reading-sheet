@@ -1,0 +1,55 @@
+{
+ "format": "kocr-note/1",
+ "book_id": "b0042",
+ "title": "気体と溶液の基礎",
+ "authors": [
+  "試験 太郎"
+ ],
+ "source_type": "kindle_reflow",
+ "lang": "ja",
+ "capture": {
+  "first_seq": 1,
+  "last_seq": 9
+ },
+ "chapters": [
+  {
+   "chapter_id": "ch01",
+   "index": 1,
+   "title": "飽和蒸気圧",
+   "seq_start": 3,
+   "seq_end": 5,
+   "md": "chapters/ch01.md",
+   "audio": "audio/ch01.m4a",
+   "timing": "timing/ch01.json"
+  },
+  {
+   "chapter_id": "ch02",
+   "index": 2,
+   "title": "気体の溶解度",
+   "seq_start": 8,
+   "seq_end": 8,
+   "md": "chapters/ch02.md"
+  }
+ ],
+ "figures": [
+  {
+   "fig_id": "f0004-1",
+   "seq": 4,
+   "order": 1,
+   "chapter_id": "ch01",
+   "caption": "体積を変えたときの容器の様子",
+   "internal_text": "気体／液体 小 大",
+   "file": "figures/f0004-1.png",
+   "w": 12,
+   "h": 8,
+   "anchor": {
+    "seq": 4,
+    "idx": 1
+   }
+  }
+ ],
+ "tts": {
+  "figure": "skip",
+  "note": "chapter_end"
+ }
+}

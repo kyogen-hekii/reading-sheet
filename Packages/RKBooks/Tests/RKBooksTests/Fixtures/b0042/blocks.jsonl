@@ -1,0 +1,12 @@
+{"seq":1,"idx":0,"type":"toc","chapter_id":null,"text":"第1章 蒸気圧 …… 3\n第2章 気体の溶解度 …… 8","sha256":"c3a58552e1070a7baaa271b2a8fcc57799ed7d8a452cbc6056a0a1dd18894797","printed_page":null,"fig_id":null,"cont":[]}
+{"seq":3,"idx":0,"type":"h","level":1,"chapter_id":"ch01","text":"第1章 ｜飽和《ほうわ》蒸気圧","sha256":"1e35c1e9e27d300f9f9fb072a80058a75795244734218bdaa23b902a00d0fb90","printed_page":"1","fig_id":null,"cont":[]}
+{"seq":3,"idx":1,"type":"p","chapter_id":"ch01","text":"密閉した容器の中で、液体が蒸発できる圧力には限界がある。","sha256":"d6c2aaf863897fb97b539107fd4865cf70195d9052c7f7d5cac97075255de2bb","printed_page":"1","fig_id":null,"cont":[]}
+{"seq":3,"idx":2,"type":"p","chapter_id":"ch01","text":"この限界圧力を｜飽和《ほうわ》蒸気圧と言い、温度だけで決ま","sha256":"84e6335ea11fc14f4480b2a41d75f8f1f2f6f6a91b74ce86d8d24792efdd9855","printed_page":"1","fig_id":null,"cont":[{"seq":4,"idx":0}]}
+{"seq":4,"idx":0,"type":"p","chapter_id":"ch01","text":"る。容器の体積には関係しない。","sha256":"1b2be6da49cc73cc6f39448b1964731918587d0b50446bfd256491e4298f9cc1","printed_page":"2","fig_id":null,"cont":[]}
+{"seq":4,"idx":1,"type":"fig","chapter_id":"ch01","text":"","sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","printed_page":"2","fig_id":"f0004-1","cont":[]}
+{"seq":4,"idx":2,"type":"math","chapter_id":"ch01","text":"p_v=\\frac{n_vRT}{V}","sha256":"09bbbf16f15b4edc5dc97cc1259be66fbfc76ca246b13f4541760aa4d429be0d","printed_page":"2","fig_id":null,"cont":[]}
+{"seq":5,"idx":0,"type":"note","chapter_id":"ch01","text":"気体の状態方程式については〔判読不能〕を見よ。","sha256":"624b59a2b24bf0e46338502fb0109158d421deb220c745225c4ed984a479513c","printed_page":"3","fig_id":null,"cont":[]}
+{"seq":8,"idx":0,"type":"h","level":1,"chapter_id":"ch02","text":"第2章 気体の溶解度","sha256":"ca0df5b6b23fbee95812e90128d440cc844aa3508840f221c24e5840149fe345","printed_page":"6","fig_id":null,"cont":[]}
+{"seq":8,"idx":1,"type":"p","chapter_id":"ch02","text":"Henryの法則によれば、溶解量は気体の分圧に比例する。","sha256":"6c2e111fc912844a66a8b4de3e951ad98574565a98fe5336c42d5f3de9a0e2eb","printed_page":"6","fig_id":null,"cont":[]}
+{"seq":8,"idx":2,"type":"list","chapter_id":"ch02","text":"計算が速い\n単位を間違えにくい","sha256":"3c840a0725aa07c6b7978f6c178f8affd629c2b9fd04087f69de171e6bd9c49f","printed_page":"6","fig_id":null,"cont":[]}
+{"seq":9,"idx":0,"type":"index","chapter_id":null,"text":"蒸気圧 1\n溶解度 6","sha256":"2ad84be1303020bfcd889c3e3eb0b574cfd698c73ad4fd8f798306c3c4319931","printed_page":null,"fig_id":null,"cont":[]}

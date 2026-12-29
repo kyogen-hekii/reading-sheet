@@ -1,0 +1,2 @@
+# 目録のハッシュと合わなくなるので、改行を変換しない
+Tests/RKBooksTests/Fixtures/** -text
