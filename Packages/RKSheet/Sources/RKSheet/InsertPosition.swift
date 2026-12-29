@@ -146,12 +146,16 @@ extension SheetModel {
             lap: state.currentLap?.number, insertion: insertion)
     }
 
+    /// これに満たない確度の場所には、結論を置かない（§15.3.3 の提案値）。
+    static let enoughConfidence = 0.6
+
     /// 会話の結論を置く所（§15.3.3 の「落とす場所の決め方」）。
     /// - Parameters:
     ///   - target: LLM が候補の中から選んだ場所。候補に無かったものは、先に捨てておくこと
     ///   - confidence: 0.6 に満たなければ使わず、スレッドのカードの直後に置く
+    ///   - region: `target` の属するリージョン（`Candidate.rid`）。会話をした章とは違うことがある
     public func conclusionPosition(target: SourceRef?, confidence: Double, thread: String, in region: String) -> InsertPosition {
-        if let target, confidence >= 0.6 { return insertPosition(for: [target], in: region) }
+        if let target, confidence >= Self.enoughConfidence { return insertPosition(for: [target], in: region) }
         guard let card = state.objects.last(where: { $0.kind == "qa" && $0.props["thread"]?.stringValue == thread }) else { return end(of: region) }
         return insertPosition(for: [.object(card.oid)], in: region)
     }

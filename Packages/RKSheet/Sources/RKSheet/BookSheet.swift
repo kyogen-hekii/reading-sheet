@@ -92,13 +92,6 @@ public final class BookSheet: Sendable {
         let model = model()
         return model.placement(at: model.insertPosition(for: targets, in: rid), geometry: session.manifest.geometry)
     }
-
-    /// 会話の結論を置く所（§15.3.3）。
-    public func conclusionPlacement(target: SourceRef?, confidence: Double, thread: String, in rid: String) -> CardPlacement {
-        let model = model()
-        return model.placement(
-            at: model.conclusionPosition(target: target, confidence: confidence, thread: thread, in: rid), geometry: session.manifest.geometry)
-    }
 }
 
 extension SheetState {

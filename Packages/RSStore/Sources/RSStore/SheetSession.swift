@@ -166,8 +166,11 @@ public final class SheetSession: @unchecked Sendable {
 
     // MARK: 書く
 
-    /// ユーザーの 1 回の行為を始める。`perform` を何度かに分けるときに使う。
-    public func beginGroup() -> String { lock.withLock { author.beginGroup() } }
+    /// 1 回の行為を始める。`perform` を何度かに分けるときに使う。
+    /// - Parameter automatic: アプリが自動で行うもの（待ち行列からの送り直しなど）。undo のスタックに積まない
+    public func beginGroup(automatic: Bool = false) -> String {
+        lock.withLock { automatic ? author.beginAutomaticGroup() : author.beginGroup() }
+    }
 
     /// op に ID・時刻・グループ・周回を振る。`append` に渡すまでは、どこにも残らない。
     public func stamp(_ bodies: [OpBody], _ grouping: Grouping = .user, lap: Int? = nil) -> [Op] {

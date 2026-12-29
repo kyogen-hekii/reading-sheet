@@ -32,6 +32,8 @@ public protocol BookSource: Sendable {
     func figure(_ ref: SourceRef) -> BookFigure?
     func passages(inChapter id: String) -> [BookPassage]
     func figures(inChapter id: String) -> [BookFigure]
+    /// ブロックか図のある章
+    func chapterID(of ref: SourceRef) -> String?
     /// - Parameter chapter: nil なら本の全体
     func search(_ query: String, chapter: String?, limit: Int) throws -> [BookPassage]
 }

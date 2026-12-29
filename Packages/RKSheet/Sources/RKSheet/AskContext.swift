@@ -255,7 +255,8 @@ public struct AskContextBuilder: Sendable {
     /// 章の本文（`seq-idx` 付き）と図の一覧。同じ章なら、いつもバイト単位で同じになる（キャッシュが効く）。
     private func chapterPack(_ chapter: BookOutline.Chapter) -> String {
         var lines = ["# \(chapter.title)（\(chapter.id)）"]
-        for passage in book.passages(inChapter: chapter.id) {
+        // 図だけのブロックには文が無い。図は下の一覧に出す。
+        for passage in book.passages(inChapter: chapter.id) where !passage.text.isEmpty {
             if case .block(_, let key) = passage.ref { lines.append("[\(key)] \(passage.text)") }
         }
         let figures = book.figures(inChapter: chapter.id)
@@ -343,6 +344,8 @@ public struct AskContextBuilder: Sendable {
         /// `block`（印刷）/ `book`（本文）/ `figure` / `pick` など
         public var kind: String
         public var text: String
+        /// 属するリージョン。結論を置くときに `ConclusionDraft.rid` に入れる
+        public var rid: String?
     }
 
     /// スレッドの対象 → その前後 → 問答に出てきた拾った用語の初出 → 検索の上位、の順に、最大 12 件。
@@ -352,7 +355,14 @@ public struct AskContextBuilder: Sendable {
         guard !cards.isEmpty else { return [] }
         var out: [Candidate] = [], seen: Set<SourceRef> = []
         func add(_ ref: SourceRef, _ kind: String, _ text: String) {
-            if !text.isEmpty, out.count < 12, seen.insert(ref).inserted { out.append(Candidate(ref: ref, kind: kind, text: text)) }
+            guard !text.isEmpty, out.count < 12, seen.insert(ref).inserted else { return }
+            let rid: String? =
+                switch ref {
+                case .printed(_, let rid, _, _): rid
+                case .object(let oid): model.state.effectiveAnchor(ofObject: oid)?.rid
+                default: book.chapterID(of: ref).map { RSID.region(chapterID: $0) }
+                }
+            out.append(Candidate(ref: ref, kind: kind, text: text, rid: rid))
         }
         let targets = cards.flatMap(\.targets).map { resolve(ContextTarget($0), model) }
         for target in targets {

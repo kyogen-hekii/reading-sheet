@@ -54,6 +54,8 @@ public struct SheetModel: Sendable {
     }
 
     /// すべてのリージョンの中身を 1 回で仕分ける。
+    ///
+    /// ストロークの数に比例する（開発機の release で 1 万本 約 40ms）。開いたときと合流したときに、画面の外で呼ぶこと。
     public func contents() -> [String: RegionContent] {
         var out = Dictionary(uniqueKeysWithValues: state.regions.map { ($0.rid, RegionContent(region: $0)) })
         var laps: [String: Set<Int>] = [:]
@@ -137,7 +139,8 @@ public struct SheetModel: Sendable {
                 let item = StripItem(kind: .card, lap: card.lap, object: card), thread = card.props["thread"]?.stringValue
                 var hook = Self.pick(for: card.targets, in: base.map(\.object))
                 // 落とす場所の決まらなかった結論は、スレッドのカードに続ける（§15.3.3）。
-                if hook == nil, card.kind == "concl", (card.props["conf"]?.doubleValue ?? 0) < 0.6, let thread, let known = home[thread] { hook = known }
+                let isUnplaced = card.kind == "concl" && card.props["placed"] != "user" && (card.props["conf"]?.doubleValue ?? 0) < Self.enoughConfidence
+                if hook == nil, isUnplaced, let thread, let known = home[thread] { hook = known }
                 if let hook { after[hook, default: []].append(item) } else { tail.append(item) }
                 if let thread, card.kind == "qa", home[thread] == nil { home[thread] = .some(hook) }
             }

@@ -61,6 +61,9 @@ struct SampleBook: BookSource {
         return [BookFigure(
             fig("f00\(n)1-1"), caption: "図\(n) 容器", internalText: "気体", place: at("\(n)1-5"), image: URL(filePath: "/books/f00\(n)1-1.png"))]
     }
+    func chapterID(of ref: SourceRef) -> String? {
+        outline.chapters.first { c in passages(inChapter: c.id).contains { $0.ref == ref } || figures(inChapter: c.id).contains { $0.ref == ref } }?.id
+    }
     func search(_ query: String, chapter: String?, limit: Int) throws -> [BookPassage] {
         Array(outline.chapters.filter { chapter == nil || $0.id == chapter }.flatMap { passages(inChapter: $0.id) }.filter { $0.text.contains(query) }.prefix(limit))
     }

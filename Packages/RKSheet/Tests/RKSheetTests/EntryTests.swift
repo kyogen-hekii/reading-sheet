@@ -46,6 +46,28 @@ import Testing
         #expect(sheet.session.state.regions.count == count)
     }
 
+    /// 新しいアプリの op を含むシートには書けない（§4.18）。失敗しても、開いたままにしない。
+    @Test func 書けないシートに章が増えたら投げてシートを閉じる() throws {
+        let room = try Room()
+        try room.deliver()
+        let ref = try ReadingEntry(store: room.store).onDelivery(try #require(try room.store.scan().newDeliveries.first))
+        room.scheduler.settle()
+        let ops = room.vault.appending(path: "library/定量分析 [b0042].sheet/ops/mac-0badc0de")
+        try FileManager.default.createDirectory(at: ops, withIntermediateDirectories: true)
+        let line = #"{"v":9,"id":"mac-0badc0de.20261230T100000-aaaa.1","hlc":"2026-12-30T00:00:01.000Z~0000~mac-0badc0de","op":"future.thing"}"#
+        try Data((line + "\n").utf8).write(to: ops.appending(path: "20261230T100000-aaaa.jsonl"))
+        let session = try room.store.openSheet(ref)
+        if let plan = try session.refresh() { session.applyMerge(plan) }
+        #expect(session.isReadOnly)
+        try room.deliver(version: 2, chapters: [1, 2, 3, 4])
+        let notice = try #require(try room.store.scan().newDeliveries.first)
+        #expect(throws: (any Error).self) { try ReadingEntry(store: room.store).onDelivery(notice) }
+        // 開いていた画面の分だけが残る
+        #expect(room.store.openedSheet(ref.sheetID) === session)
+        try room.store.close(session)
+        #expect(room.store.openedSheet(ref.sheetID) == nil)
+    }
+
     @Test func 本の中身が違えばシートを作らない() throws {
         let room = try Room(), entry = ReadingEntry(store: room.store)
         try room.deliver()
