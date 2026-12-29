@@ -12,6 +12,11 @@ final class InkCanvasView: PKCanvasView {
     }()
     override var undoManager: UndoManager? { silent }
 
+    /// 拡大はステージが受け持つ。`minimumZoomScale` などを変えるとピンチの認識器がまた有効になり（iOS 27.3 で確認）、ステージのピンチを横取りするので、始めさせない。
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        g !== pinchGestureRecognizer && super.gestureRecognizerShouldBegin(g)
+    }
+
     /// Pencil を受ける範囲（ビューポートの座標）。2 枚が重なっているので、リージョンごとに分ける。
     var catchArea = CGRect.infinite
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
@@ -80,6 +85,7 @@ struct WrittenStroke {
         view.backgroundColor = .clear
         // 指での移動はステージが受け持つ。キャンバス自身は動かさない。
         view.isScrollEnabled = false
+        view.scrollsToTop = false
         view.panGestureRecognizer.isEnabled = false
         view.pinchGestureRecognizer?.isEnabled = false
         view.contentInsetAdjustmentBehavior = .never

@@ -31,6 +31,8 @@ import UIKit
 
     let scroller = UIScrollView()
     private let sizer = UIView()
+    /// 時刻の表示のタップを受ける役。システムは、触れられるスクロールビューにしか知らせない（`scroller` は触れられない）
+    private let topCatcher = UIScrollView()
     let under = Host(), markerCopies = Host(), glyph = Host(), penCopies = Host(), overlay = Host()
     let markerCanvases = Tray(), penCanvases = Tray()
     /// 選択の枠、レーザー、指さし（画面の座標）
@@ -49,6 +51,10 @@ import UIKit
     public var onDrag: () -> Void = {}
     public let tap = UITapGestureRecognizer(), doubleTap = UITapGestureRecognizer()
     public let undoTap = UITapGestureRecognizer(), redoTap = UITapGestureRecognizer(), press = UILongPressGestureRecognizer()
+    /// 時刻の表示の所をタップした。先頭へ跳ぶ代わりに、上のバーを戻すのに使う
+    public var onTopTap: () -> Void = {}
+    /// 指が触れたときの見えている範囲。動かしたのか、タップなのかを見分ける
+    private var touched = StageViewport()
     let tracker = PencilTracker()
 
     public override init(frame: CGRect) {
@@ -61,13 +67,16 @@ import UIKit
         scroller.addSubview(sizer)
         // scroller は位置を持つだけで、何も描かず、触れもしない。認識器だけをステージに移す。
         scroller.isUserInteractionEnabled = false
-        for v in [scroller, under, markerCopies, markerCanvases, glyph, penCopies, penCanvases, overlay, tools] { addSubview(v) }
+        scroller.scrollsToTop = false
+        topCatcher.delegate = self
+        topCatcher.contentInsetAdjustmentBehavior = .never
+        topCatcher.showsVerticalScrollIndicator = false
+        for v in [topCatcher, scroller, under, markerCopies, markerCanvases, glyph, penCopies, penCanvases, overlay, tools] { addSubview(v) }
         tools.isUserInteractionEnabled = true
 
-        let finger = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+        let finger = Self.finger
         scroller.panGestureRecognizer.allowedTouchTypes = finger
         addGestureRecognizer(scroller.panGestureRecognizer)
-        if let pinch = scroller.pinchGestureRecognizer { pinch.allowedTouchTypes = finger; addGestureRecognizer(pinch) }
 
         doubleTap.numberOfTapsRequired = 2
         undoTap.numberOfTouchesRequired = 2; redoTap.numberOfTouchesRequired = 3
@@ -87,6 +96,11 @@ import UIKit
     public override func layoutSubviews() {
         super.layoutSubviews()
         for v in [scroller, markerCanvases, penCanvases, tools] where v.frame != bounds { v.frame = bounds }
+        if topCatcher.frame != bounds {
+            topCatcher.frame = bounds
+            // 先頭にいると知らせが来ないので、少しだけ送っておく。
+            topCatcher.contentSize = CGSize(width: bounds.width, height: bounds.height + 10); topCatcher.contentOffset.y = 10
+        }
         guard bounds.width > 0, zoom.viewWidth != Double(bounds.width) || zoom.viewHeight != Double(bounds.height) else { return }
         let wasFitting = abs(viewport.scale / zoom.fit - 1) < 0.01, center = viewport.visible.center
         zoom.viewWidth = Double(bounds.width); zoom.viewHeight = Double(bounds.height)
@@ -96,8 +110,12 @@ import UIKit
         read()
     }
 
+    private static let finger = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+
     private func applyLimits() {
         scroller.minimumZoomScale = CGFloat(zoom.minimum); scroller.maximumZoomScale = CGFloat(zoom.maximum)
+        // ピンチの認識器は、拡大できる範囲を決めて初めて作られる（iOS 27.3 で確認）。できたらステージに移す。
+        if let pinch = scroller.pinchGestureRecognizer, pinch.view !== self { pinch.allowedTouchTypes = Self.finger; addGestureRecognizer(pinch) }
     }
 
     /// シートの大きさが変わった。`keeping` のリージョンの、画面の上での位置を保つ（§4.16 の 4）。
@@ -166,7 +184,8 @@ import UIKit
     }
 
     public func viewForZooming(in scrollView: UIScrollView) -> UIView? { sizer }
-    public func scrollViewDidScroll(_ scrollView: UIScrollView) { read() }
+    public func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool { onTopTap(); return false }
+    public func scrollViewDidScroll(_ scrollView: UIScrollView) { if scrollView === scroller { read() } }
     public func scrollViewDidZoom(_ scrollView: UIScrollView) { centerNarrowSheet(); read() }
     public func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { onDrag(); onMotion(true) }
     public func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { onDrag(); onMotion(true) }
@@ -183,8 +202,14 @@ import UIKit
         // 2 本指・3 本指のタップは、ピンチの始まりと同時に見ておく。
         g === undoTap || g === redoTap || other === undoTap || other === redoTap
     }
+    /// 複数の指のタップは、指の真ん中が動かなければ成り立つので、短いピンチも「取り消す」になってしまう。紙が動いていたら、タップにしない。
+    public override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard g === undoTap || g === redoTap else { return super.gestureRecognizerShouldBegin(g) }
+        return abs(viewport.scale / touched.scale - 1) < 0.02 && viewport.offset.distance(to: touched.offset) * viewport.scale < 12
+    }
     /// 上に載っているもの（選択のハンドル、カードのボタン）に触れたら、紙のタップにはしない。
     public func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if g === undoTap, undoTap.numberOfTouches == 0 { touched = viewport }
         guard let view = touch.view else { return true }
         // キャンバスは、触れた所を中の部品で受けることがある（描けなくしてあるとき）。
         return view === self || view === tools || view.isDescendant(of: penCanvases) || view.isDescendant(of: markerCanvases)

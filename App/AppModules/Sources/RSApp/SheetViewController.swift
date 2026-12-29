@@ -214,6 +214,7 @@ struct Place {
 
     private func connectChrome() {
         topEdge.accessibilityLabel = "上のバーを出す"
+        stage.onTopTap = { [weak self] in self?.bar.tapped(atTop: true); self?.showBar() }
         topEdge.addAction(UIAction { [weak self] _ in self?.bar.tapped(atTop: true); self?.showBar() }, for: .touchUpInside)
         topBar.onLibrary = { [weak self] in self?.router?.openLibrary() }
         topBar.onTitle = { [weak self] in self?.open(panel: .contents) }
