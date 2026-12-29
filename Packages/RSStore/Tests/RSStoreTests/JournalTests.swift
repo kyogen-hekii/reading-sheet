@@ -159,6 +159,19 @@ import Testing
         #expect(try ops(w.journal(store)).count == 2)
     }
 
+    @Test func 二か所で開いたシートは両方が閉じるまで書ける() throws {
+        let w = try World(), (store, sheet) = try w.start()
+        #expect(try store.openSheet(sheet.ref) === sheet)
+        try sheet.draw()
+        try store.close(sheet)
+        #expect(try ops(w.journal(store)).count == 1)
+        try sheet.draw()
+        try store.close(sheet)
+        #expect(throws: StoreError.closed) { try sheet.draw() }
+        try store.close(sheet)
+        #expect(store.openedSheet(w.sheetID) == nil && store.hasSheet(w.sheetID) && !store.hasSheet(UUID()))
+    }
+
     @Test func 別の書き手のopは積めない() throws {
         let w = try World(), (_, sheet) = try w.start()
         let foreign = Writer().op(addText(UUID()))

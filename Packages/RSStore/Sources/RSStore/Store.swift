@@ -40,9 +40,9 @@ public final class Store: @unchecked Sendable {
         let paths: JournalPaths
         let index: PackageIndex
         let scanner: Scanner
-        let system: SystemFiles
+        let system: SystemFileStore
         let transfer: VaultTransfer
-        init(vaultID: UUID, paths: JournalPaths, index: PackageIndex, scanner: Scanner, system: SystemFiles, transfer: VaultTransfer) {
+        init(vaultID: UUID, paths: JournalPaths, index: PackageIndex, scanner: Scanner, system: SystemFileStore, transfer: VaultTransfer) {
             self.vaultID = vaultID; self.paths = paths; self.index = index
             self.scanner = scanner; self.system = system; self.transfer = transfer
         }
@@ -62,6 +62,8 @@ public final class Store: @unchecked Sendable {
     private var bound: Bound?
     private var vault: Vault?
     private var sessions: [UUID: SheetSession] = [:]
+    /// 開いている数（同じシートを別のウィンドウでも開ける。§5.9）
+    private var holders: [UUID: Int] = [:]
     /// Vault に置いた最後のチェックポイントの量（シートごと）
     private var checkpointed: [UUID: Checkpoint.Volume] = [:]
     /// 開く・閉じるを 1 つずつにする。`lock` より先に取る。
@@ -157,7 +159,7 @@ public final class Store: @unchecked Sendable {
         let transfer = VaultTransfer(
             scheduler: scheduler, tuning: tuning, lastSuccess: Files.decode(TransferMemory.self, from: paths.status)?.lastSuccessAt,
             work: { [weak self] in self?.moveAll(shouldStop: $0) ?? .init() }, finished: { [weak self] in self?.maintain($0) })
-        let system = SystemFiles(
+        let system = SystemFileStore(
             paths: paths, copies: cache.appending(path: "system"), coordinator: coordinator, tuning: tuning, now: { scheduler.nowMS },
             openFile: openFile, journalChanged: { [weak transfer] in transfer?.journalChanged($0) },
             didWrite: { [weak self, scanner] path, hash in
@@ -192,7 +194,7 @@ public final class Store: @unchecked Sendable {
 
     /// まだ場所を選んでいなければ `StoreError.needsPick`。
     public func transfer() throws -> VaultTransfer { try requireBound().transfer }
-    public func system() throws -> SystemFiles { try requireBound().system }
+    public func system() throws -> SystemFileStore { try requireBound().system }
 
     // MARK: シート
 
@@ -232,11 +234,19 @@ public final class Store: @unchecked Sendable {
         return out.sorted { $0.bookID.utf8.lexicographicallyPrecedes($1.bookID.utf8) }
     }
 
+    /// この端末にあるシートか。Vault が開いていなくても分かる。
+    public func hasSheet(_ sheetID: UUID) -> Bool {
+        lock.withLock { bound }.map { Files.exists($0.paths.sheet(sheetID).appending(path: "sheet.json")) } ?? false
+    }
+
+    /// いま開いているシート。
+    public func openedSheet(_ sheetID: UUID) -> SheetSession? { lock.withLock { sessions[sheetID] } }
+
     public func cache(_ sheetID: UUID) throws -> SheetCache {
         SheetCache(root: home.cache.appending(path: try requireBound().vaultID.rsString + "/" + sheetID.rsString))
     }
 
-    /// シートを開く（§3.4）。もう開いていれば同じものを返す。
+    /// シートを開く（§3.4）。もう開いていれば同じものを返す。開いた回数だけ `close` を呼ぶこと。
     ///
     /// 端末の中のチェックポイントがあれば、Vault に触らずにすぐ返る。その後の変更と残りの履歴は裏で読み、
     /// `SheetSession.pendingMerge` に届く。チェックポイントが無いか壊れていれば、ログから作り直す（「履歴から復元中」）。
@@ -246,7 +256,12 @@ public final class Store: @unchecked Sendable {
     public func openSheet(_ ref: SheetRef, progress: (@Sendable (LoadProgress) -> Void)? = nil) throws -> SheetSession {
         opening.lock()
         defer { opening.unlock() }
-        if let session = lock.withLock({ sessions[ref.sheetID] }) { return session }
+        let opened = lock.withLock { () -> SheetSession? in
+            guard let session = sessions[ref.sheetID] else { return nil }
+            holders[ref.sheetID, default: 0] += 1
+            return session
+        }
+        if let opened { return opened }
         let bound = try requireBound()
         let journal = bound.paths.sheet(ref.sheetID)
         if !Files.exists(journal.appending(path: "sheet.json")) {
@@ -277,7 +292,10 @@ public final class Store: @unchecked Sendable {
                 device: device, journal: journal, clock: clock, tuning: tuning, scheduler: scheduler, coordinator: coordinator,
                 openFile: openFile, vaultPackage: locate, journalChanged: { [weak transfer = bound.transfer] in transfer?.journalChanged($0) }),
             loaded: loaded)
-        lock.withLock { sessions[ref.sheetID] = session }
+        lock.withLock {
+            sessions[ref.sheetID] = session
+            holders[ref.sheetID] = 1
+        }
         refreshLater(session)
         return session
     }
@@ -294,12 +312,22 @@ public final class Store: @unchecked Sendable {
         scheduler.background { [weak session] in _ = try? session?.refresh() }
     }
 
-    /// 残りを書いて閉じ、すぐに移し替える。書けなければ投げ、開いたままにする。
+    /// 残りを書いて閉じ、すぐに移し替える。ほかでも開いていれば、書くだけで閉じない。書けなければ投げ、開いたままにする。
     public func close(_ session: SheetSession) throws {
         opening.lock()
         defer { opening.unlock() }
+        let id = session.ref.sheetID
+        guard lock.withLock({ sessions[id] }) === session else { return }
+        if lock.withLock({ holders[id] ?? 1 }) > 1 {
+            try session.flush()
+            lock.withLock { holders[id]! -= 1 }
+            return
+        }
         try session.close()
-        lock.withLock { if sessions[session.ref.sheetID] === session { sessions[session.ref.sheetID] = nil } }
+        lock.withLock {
+            sessions[id] = nil
+            holders[id] = nil
+        }
         try transfer().request(.close)
     }
 

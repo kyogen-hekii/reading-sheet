@@ -6,7 +6,7 @@ import RSFormat
 /// - **上書きするファイル**はまれにしか書かないので、ジャーナルを通さずに直接 Vault へ書く。書けないときだけ手元に置いて待ち、
 ///   書く直前に `expectedHash` を確かめ直す。読むときは、待っている新しい値をすぐに返す。
 /// - **端末ごとの追記ログ**（割り当て・型の適用・計測）は、op と同じくジャーナルに書いてから移す。
-public final class SystemFiles: @unchecked Sendable {
+public final class SystemFileStore: @unchecked Sendable {
     public enum WriteResult: Equatable, Sendable {
         case written
         /// Vault に書けないので、手元に置いて待っている。

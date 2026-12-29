@@ -145,6 +145,9 @@ public final class SheetSession: @unchecked Sendable {
 
     // MARK: 見る
 
+    /// この端末の ID（op の書き手）
+    public var device: String { env.device }
+
     public var state: SheetState { lock.withLock { view.state } }
     /// 状態を写さずに見る。長く持たないこと（書き込みが待つ）。
     public func withState<T>(_ body: (SheetState) throws -> T) rethrows -> T { try lock.withLock { try body(view.state) } }
