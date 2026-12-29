@@ -1,0 +1,17 @@
+{
+  "format": "rs-routing/1",
+  "roles": {
+    "ask": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 4000, "effort": "high", "cache_ttl": "1h", "tools": ["search_book", "get_blocks", "get_figure"]},
+    "ask.deep": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 16000, "effort": "high", "cache_ttl": "1h"},
+    "typeset": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 32000, "effort": "high", "cache_ttl": "1h", "path": "api"},
+    "akapen": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 16000, "effort": "high"},
+    "nominate": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 2000, "effort": "high"},
+    "pattern_extract": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 32000, "effort": "high"},
+    "mindmap": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 8000, "effort": "high"},
+    "commentary": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 8000, "effort": "high"},
+    "transcribe": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 2000, "effort": "high"},
+    "conclude": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 3000, "effort": "high"},
+    "flow_edit": {"provider": "anthropic", "model": "claude-fable-5-2", "max_tokens": 3000, "effort": "high"}
+  },
+  "fallbacks": {"ask": ["claude-opus-5-5"], "typeset": ["claude-opus-5-5"]}
+}
