@@ -95,6 +95,27 @@ import Testing
         #expect(s.state.objects.isEmpty)
     }
 
+    @Test func 触った所と囲んだ所が_指すもの() async throws {
+        let (s, d) = try await open(); defer { ended() }
+        #expect(d.target(rid: "r-ch01", at: Point2D(100, 60)) == .region(rid: "r-ch01"))
+        let e = try edition("e-20270101-000000-ch01-bbbb", [("b1", "液体が蒸発できる圧力には限界がある。"), ("b2", "温度だけで決まる。")], sheet: s.manifest.sheetID)
+        try d.adopt(e)
+        let scene = try #require(d.region("r-ch01")?.scene), b1 = try #require(scene.block("b1")).frame, b2 = try #require(scene.block("b2")).frame
+        let uri = "rs://sheet/\(s.manifest.sheetID.rsString)/r/r-ch01/b/b1"
+        let first = AskCard.Target.block(rid: "r-ch01", bid: "b1", uri: uri)
+        #expect(d.target(rid: "r-ch01", at: b1.center) == first && d.frame(of: first) == b1)
+        let circle = [b1.origin, Point2D(b1.maxX, b1.y), Point2D(b1.maxX, b1.maxY), Point2D(b1.x, b1.maxY)]
+        #expect(d.target(rid: "r-ch01", circle: circle) == first)
+        // 節と、余白を開く所
+        #expect(d.section(rid: "r-ch01", at: b2.center) == "s1" && d.section(rid: "r-ch02", at: .zero) == nil)
+        d.openSpace(rid: "r-ch01", at: Point2D(100, b2.y - 1))
+        #expect(d.region("r-ch01")?.scene.block("b1")?.frame == b1)
+        #expect(try #require(d.region("r-ch01")?.scene.block("b2")).frame.y >= b2.y + 48)
+        // 読む幅
+        let narrow = try #require(d.reading(rid: "r-ch01", sid: "s1", width: 360))
+        #expect(narrow.height > 0 && !narrow.planes.glyph.isEmpty && d.reading(rid: "r-ch01", sid: "無い", width: 360) == nil)
+    }
+
     @Test func 設定は_足りない項目や壊れた値があっても読める() throws {
         let file = LocalFile<AppSettings>(store.root.appending(path: "settings.json")); defer { ended() }
         #expect(file.load() == nil)
