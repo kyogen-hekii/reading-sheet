@@ -50,6 +50,9 @@ struct Place {
     lazy var flow = FlowHost(self)
 
     let topBar = TopBar(), minimap = MinimapView(), mic = MicButton(), panel = PanelView(), transcript = TranscriptView()
+    /// バーを戻すタップを受ける、画面の上端（指でも書く設定のとき）
+    private let topEdge = UIButton(type: .custom)
+    private static let edgeHeight: CGFloat = 24
     let toaster = Toaster(), commandBar = CommandBar(), jobBar = JobBar(), placeLabel = PlaceLabel()
     var focusView: FocusView?
     var editor: UIView?
@@ -140,7 +143,7 @@ struct Place {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        for v in [stage, placeLabel, minimap, commandBar, jobBar, transcript, toaster, mic, panel, topBar] { view.addSubview(v) }
+        for v in [stage, topEdge, placeLabel, minimap, commandBar, jobBar, transcript, toaster, mic, panel, topBar] { view.addSubview(v) }
         connectCanvas()
         connectChrome()
         connectAsking()
@@ -210,6 +213,8 @@ struct Place {
     }
 
     private func connectChrome() {
+        topEdge.accessibilityLabel = "上のバーを出す"
+        topEdge.addAction(UIAction { [weak self] _ in self?.bar.tapped(atTop: true); self?.showBar() }, for: .touchUpInside)
         topBar.onLibrary = { [weak self] in self?.router?.openLibrary() }
         topBar.onTitle = { [weak self] in self?.open(panel: .contents) }
         topBar.onUndo = { [weak self] in self?.undo() }
@@ -259,6 +264,9 @@ struct Place {
         let barHeight = safe.top + CGFloat(Chrome.barHeight)
         stage.topInset = barHeight
         topBar.frame = CGRect(x: stage.frame.minX, y: bar.isVisible ? 0 : -barHeight - 4, width: stage.frame.width, height: barHeight)
+        // 指でも書く設定では、上端のタップも「書く」に取られる。バーを隠している間だけ、上端を空けておく。
+        topEdge.frame = CGRect(x: stage.frame.minX, y: 0, width: stage.frame.width, height: safe.top + Self.edgeHeight)
+        topEdge.isHidden = bar.isVisible || !services.settings.allowsFinger
         placeLabel.sizeToFit()
         placeLabel.bounds.size = CGSize(width: placeLabel.bounds.width + 24, height: 24)
         placeLabel.center = CGPoint(x: stage.frame.midX, y: (bar.isVisible ? barHeight : safe.top) + 20)
@@ -471,7 +479,7 @@ struct Place {
     private func tapped(_ rid: String, _ p: Point2D) {
         let top = document.composed.scene.top(of: rid) ?? 0, sheet = Point2D(p.x, p.y + top), at = stage.viewport.toView(sheet)
         // 上端のタップはバーを戻すだけなので、次に置く場所にはしない。
-        let isTopEdge = at.y < Double(view.safeAreaInsets.top) + 24
+        let isTopEdge = at.y < Double(view.safeAreaInsets.top + Self.edgeHeight)
         if !isTopEdge { lastTouch = sheet }
         palette?.removeFromSuperview()
         if let editor { return finishEditing(editor) }
