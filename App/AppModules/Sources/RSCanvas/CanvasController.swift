@@ -107,7 +107,9 @@ public struct CanvasPlan: Sendable {
         c.view.isHidden = true
         c.onWrite = { [weak self] canvas, strokes in self?.written(strokes, on: canvas) ?? [] }
         c.onRestore = { [weak self] canvas in if let rid = canvas.rid { self?.fill(canvas, rid) } }
-        c.onTouch = { [weak self] canvas, isDown in self?.touched(canvas, isDown) }
+        c.onTouch = { [weak self] _, isDown in self?.onPencil(isDown) }
+        // 書いている間は、線の下のキャンバスが入れ替わらないようにしている。済んだら、割り当てを決め直す。
+        c.onSettled = { [weak self] _ in self?.refresh() }
         let watch = PencilTracker()
         watch.isPassive = true
         watch.onBegin = { [weak self, weak c] s in if let c { self?.holdBegan(c, s) } }
@@ -180,7 +182,7 @@ public struct CanvasPlan: Sendable {
     private func refresh() {
         let v = stage.viewport
         guard v.width > 0 else { return }
-        let touching = Set((pens + markers).filter(\.isTouching).compactMap(\.rid))
+        let touching = Set((pens + markers).filter(\.isBusy).compactMap(\.rid))
         residency = RegionVirtualizer(limits: plan.limits).plan(scene, viewport: v.visible, current: pens.compactMap(\.rid), pinned: touching)
         setActive(residency.active)
 
@@ -201,7 +203,7 @@ public struct CanvasPlan: Sendable {
     }
 
     private func assign(_ canvases: inout [RegionCanvas], _ rids: [String]) {
-        for c in canvases where !c.isTouching { if let rid = c.rid, !rids.contains(rid) { c.release() } }
+        for c in canvases where !c.isBusy { if let rid = c.rid, !rids.contains(rid) { c.release() } }
         for rid in rids.prefix(canvases.count) where !canvases.contains(where: { $0.rid == rid }) {
             guard let free = canvases.first(where: { $0.rid == nil }) else { break }
             free.view.tool = pencilTool
@@ -266,7 +268,7 @@ public struct CanvasPlan: Sendable {
 
     private func redrawPlanes() {
         stage.setTone(renderer.tone)
-        for rid in planes.keys { showPlanes(rid) }
+        for rid in planes.keys { showPlanes(rid); showCopies(rid) }
         for c in pens + markers { c.view.overrideUserInterfaceStyle = renderer.tone == .dark ? .dark : .light }
     }
 
@@ -291,7 +293,7 @@ public struct CanvasPlan: Sendable {
             // 倍率は 1.25 倍刻みに丸める。ピンチのたびに作り直さないため。
             let scale = Int((pow(1.25, (log(stage.viewport.scale * Double(stage.traitCollection.displayScale)) / log(1.25)).rounded(.up)) * 100).rounded())
             for row in rows {
-                let image = snapshots.image(.init(rid: rid, isMarker: isMarker, row: row, scale: scale), width: region.scene.width, drawing: { [weak self] in
+                let image = snapshots.image(.init(rid: rid, isMarker: isMarker, row: row, scale: scale, isDark: renderer.tone == .dark), width: region.scene.width, drawing: { [weak self] in
                     PKDrawing(strokes: strokes.compactMap { s in self?.record(s.sid).map { StrokeBridge.stroke($0, s) } })
                 }, ready: { [weak self] in self?.showCopies(rid) })
                 let tile = view.subviews.compactMap { $0 as? UIImageView }.first { $0.tag == row } ?? {
@@ -337,20 +339,17 @@ public struct CanvasPlan: Sendable {
         }
     }
 
-    private func touched(_ c: RegionCanvas, _ isDown: Bool) {
-        // 書いている間に、線の下のキャンバスが入れ替わらないようにする。
-        if !isDown { refresh() }
-        onPencil(isDown)
-    }
-
     // MARK: 書いた線 → op（§3.6 の差分の検出、§4.8 の付き先）
 
     func written(_ strokes: [PKStroke], on c: RegionCanvas) -> [WrittenStroke] {
         guard let rid = c.rid, let canvasTop = scene.top(of: rid) else { return [] }
         var bodies: [OpBody] = [], records: [StrokeRecord] = [], out: [WrittenStroke] = []
-        for stroke in strokes {
-            let w = add(stroke, from: canvasTop, tags: tool.mode == .akapen ? ["akapen"] : [], dash: tool.inking?.dash)
-            bodies += w.bodies; records.append(w.record); out.append(WrittenStroke(sid: w.record.sid, placed: w.placed, dash: w.record.dash))
+        for written in strokes {
+            let fit = tool.mode == .shape ? shape(of: written) : nil
+            let stroke = fit?.stroke ?? written
+            var w = add(stroke, from: canvasTop, tags: tool.mode == .akapen ? ["akapen"] : fit == nil ? [] : ["shape"], dash: tool.inking?.dash)
+            if let fit { w.bodies.append(.inkTag(sids: [w.record.sid], add: [], remove: [], shape: PlacedShape.json(fit.fit))) }
+            bodies += w.bodies; records.append(w.record); out.append(WrittenStroke(sid: w.record.sid, placed: w.placed, dash: w.record.dash, shape: fit?.stroke))
         }
         if !bodies.isEmpty {
             // 呼ばれた先で組み直しが起きるので、控えに写し終えてから知らせる。
@@ -414,16 +413,22 @@ public struct CanvasPlan: Sendable {
     }
     private func holdEnded() {
         holdTimer?.cancel(); holdTimer = nil
-        // 図形モードでは、止めなくても補正する。書いた線はもう届いているので、差し替える形にはせず、次の線から効かせる。
         holdPoints = []
+    }
+
+    /// 図形モードでは、止めなくても補正する。形に見えない線は、書いたまま残す。
+    private func shape(of stroke: PKStroke) -> (fit: ShapeFit, stroke: PKStroke)? {
+        guard let preset = tool.inking else { return nil }
+        let points = stroke.path.interpolatedPoints(by: .distance(2)).map { $0.location.applying(stroke.transform).core }
+        return ShapeRecognizer.recognize(points).map { ($0, PlacedShape.stroke($0, preset: preset)) }
     }
 
     private func snap(_ c: RegionCanvas) {
         holdTimer?.cancel(); holdTimer = nil
         guard let rid = c.rid, let top = scene.top(of: rid), let preset = tool.inking, tool.mode != .akapen else { return }
-        // `holdPoints` はキャンバスのビューの座標（スクロールの分を含む）。リージョンの座標に直す。
+        // `holdPoints` はキャンバスのビューの座標（スクロールと余白の分を含む）。リージョンの座標に直す。
         let k = stage.viewport.scale
-        let local = holdPoints.map { Point2D($0.x / k, $0.y / k) }
+        let local = holdPoints.map { Point2D($0.x / k - RegionCanvas.margin, $0.y / k - RegionCanvas.margin) }
         guard let fit = ShapeRecognizer.recognize(local) else { return }
         c.cancelStroke()
         let shape = PlacedShape.stroke(fit, preset: preset)

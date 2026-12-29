@@ -5,7 +5,7 @@ import UIKit
 
 /// キャンバスを割り当てていないリージョンのインクの「写し」（§3.6）。横長の帯に分けた画像で持つ。
 @MainActor final class InkSnapshots {
-    struct Key: Hashable { var rid: String; var isMarker: Bool; var row: Int; var scale: Int }
+    struct Key: Hashable { var rid: String; var isMarker: Bool; var row: Int; var scale: Int; var isDark: Bool }
     /// 帯 1 本の高さ（シートの pt）
     static let rowHeight = 512.0
     private let cache = NSCache<NSString, UIImage>()
@@ -23,15 +23,15 @@ import UIKit
 
     /// 画像があれば返し、無ければ裏で作って `ready` で知らせる。
     func image(_ key: Key, width: Double, drawing: @escaping @MainActor () -> PKDrawing, ready: @escaping @MainActor () -> Void) -> UIImage? {
-        let name = "\(key.rid)|\(key.isMarker)|\(key.row)|\(key.scale)|\(versions[key.rid] ?? 0)" as NSString
+        let name = "\(key.rid)|\(key.isMarker)|\(key.row)|\(key.scale)|\(key.isDark)|\(versions[key.rid] ?? 0)" as NSString
         if let hit = cache.object(forKey: name) { return hit }
         guard jobs[key] == nil else { return nil }
         let ink = drawing(), rect = CGRect(x: 0, y: Double(key.row) * Self.rowHeight, width: width, height: Self.rowHeight), scale = CGFloat(key.scale) / 100
         jobs[key] = Task { [weak self] in
             let image = await Task.detached(priority: .utility) { () -> UIImage in
-                // 画面の外観が暗くても、インクの色は変えない。
+                // インクの色は、システムの外観ではなく、紙の明るさに合わせる（キャンバスと同じ見え方にする）。
                 var out = UIImage()
-                UITraitCollection(userInterfaceStyle: .light).performAsCurrent { out = ink.image(from: rect, scale: scale) }
+                UITraitCollection(userInterfaceStyle: key.isDark ? .dark : .light).performAsCurrent { out = ink.image(from: rect, scale: scale) }
                 return out
             }.value
             guard let self, !Task.isCancelled else { return }

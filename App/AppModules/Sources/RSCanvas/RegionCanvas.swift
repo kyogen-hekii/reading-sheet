@@ -24,10 +24,29 @@ struct WrittenStroke {
     var sid: UUID
     var placed: PlacedStroke
     var dash: InkDash?
+    /// 図形モードで、書いた線の代わりに置く形
+    var shape: PKStroke?
 }
 
 /// キャンバス 1 枚と、それが受け持つリージョン（§3.6 の「割り当て中」）。
+///
+/// PencilKit は、中身の範囲（0 から `contentSize` まで）の外では、線を受けず、描きもしない（iOS 27.3 で確認）。
+/// 題名の横のような、リージョンの上端より上や左の外にも書けるように、キャンバスの中では全部を `margin` だけ右下にずらす。
+/// ずれを知っているのは、このクラスと `inside`・`outside` を呼ぶ所だけで、外に出す線はリージョンのローカル座標に戻す。
 @MainActor final class RegionCanvas: NSObject, PKCanvasViewDelegate {
+    /// リージョンの原点の、キャンバスの中での位置
+    nonisolated static let margin = 4096.0
+    /// キャンバスの中身の一辺（拡縮の前）。いちばん長い章と、その下の余白が入る大きさ
+    private static let extent = CGSize(width: 16_384, height: 65_536)
+    /// リージョンの座標の線を、キャンバスの中の座標にする。
+    static func inside(_ s: PKStroke) -> PKStroke { moved(s, margin) }
+    /// キャンバスの中の線を、リージョンの座標にする。
+    static func outside(_ s: PKStroke) -> PKStroke { moved(s, -margin) }
+    private static func moved(_ s: PKStroke, _ by: Double) -> PKStroke {
+        var out = s
+        out.transform = s.transform.concatenating(CGAffineTransform(translationX: by, y: by))
+        return out
+    }
     let view = InkCanvasView()
     let isMarker: Bool
     private(set) var rid: String?
@@ -41,10 +60,14 @@ struct WrittenStroke {
     private var isReplacing = false
     /// 書き終えたが、まだ実線のままの破線・点線（U-28）。PencilKit の道具は線種を持てないので、書いている間は実線で見える
     private var solid: [UUID: InkDash] = [:]
+    /// 書いたままの線で見えている、図形に替えるもの
+    private var shapes: [UUID: PKStroke] = [:]
 
     /// 新しく書かれた線（キャンバスの中の PKStroke）。戻り値は、付けた sid と、入れ直した後の姿と、線種。
     var onWrite: (RegionCanvas, [PKStroke]) -> [WrittenStroke] = { _, _ in [] }
     var onTouch: (RegionCanvas, Bool) -> Void = { _, _ in }
+    /// 離れて、書いた線も届いた。受け持ちを替えてよい
+    var onSettled: (RegionCanvas) -> Void = { _ in }
     var onSelection: (RegionCanvas, Set<UUID>) -> Void = { _, _ in }
 
     init(isMarker: Bool, identity: StrokeIdentity) {
@@ -69,15 +92,16 @@ struct WrittenStroke {
 
     // MARK: 中身
 
-    /// リージョンの線を入れる。Pencil が触れている間は、離れるまで待つ。
+    /// リージョンの線を入れる。書いている間は、書いた線が届くまで待つ。
     func show(_ strokes: [PlacedStroke], rid: String, record: @escaping (UUID) -> StrokeRecord?) {
-        if isTouching { waiting = (rid, strokes, record); return }
+        if isBusy { waiting = (rid, strokes, record); return }
+        waiting = nil
         guard self.rid != rid || !Self.isSame(shown, strokes) else { shown = strokes; return }
         // 変わっていない線は、入っているものを使い回す（鉛筆などの、保存できない描画の状態も保てる）。
         var kept: [UUID: PKStroke] = [:]
         if self.rid == rid {
             let now = view.drawing.strokes
-            for (n, entry) in ledger.entries.enumerated() where n < now.count && solid[entry.sid] == nil { kept[entry.sid] = now[n] }
+            for (n, entry) in ledger.entries.enumerated() where n < now.count && solid[entry.sid] == nil && shapes[entry.sid] == nil { kept[entry.sid] = Self.outside(now[n]) }
         }
         let old = Dictionary(shown.map { ($0.sid, $0) }, uniquingKeysWith: { a, _ in a })
         var made: [PKStroke] = [], placed: [PlacedStroke] = []
@@ -97,27 +121,34 @@ struct WrittenStroke {
     }
 
     /// 中身を丸ごと入れ替える。この間の変化の知らせは、書かれた・消されたとはみなさない。
-    func replace(rid: String?, _ strokes: [PKStroke], _ placed: [PlacedStroke]) {
+    /// - Parameter local: リージョンのローカル座標の線
+    func replace(rid: String?, _ local: [PKStroke], _ placed: [PlacedStroke]) {
         isReplacing = true
+        let strokes = local.map(Self.inside)
         // PKCanvasView は、同じ ID の線を入れ直しても描き直さない（iOS 27.3 で確認）。置き場所や色が変わった線があるときは、いったん空にする。
         let before = Dictionary(view.drawing.strokes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         if strokes.contains(where: { s in before[s.id].map { !Self.looksSame($0, s) } ?? false }) { view.drawing = PKDrawing() }
-        self.rid = rid; shown = placed; solid = [:]
+        self.rid = rid; shown = placed; solid = [:]; shapes = [:]
         view.drawing = PKDrawing(strokes: strokes)
         ledger.reset(zip(placed, strokes).map { .init(sid: $0.sid, face: StrokeBridge.face($1)) })
         isReplacing = false
     }
 
     private static func looksSame(_ a: PKStroke, _ b: PKStroke) -> Bool {
-        a.transform == b.transform && a.ink.inkType == b.ink.inkType && a.ink.color == b.ink.color && a.mask?.cgPath == b.mask?.cgPath
+        isClose(a.transform, b.transform) && a.ink.inkType == b.ink.inkType && a.ink.color == b.ink.color && a.mask?.cgPath == b.mask?.cgPath
     }
 
-    /// 書き終えた線を、破線・点線に替える。Pencil が触れている間は `drawing` を差し替えないので（§3.6）、続けて書いた分は離れたときにまとめて替わる。
+    /// `margin` を足し引きしたときの丸めだけの違いは、動いたとみなさない。
+    private static func isClose(_ a: CGAffineTransform, _ b: CGAffineTransform) -> Bool {
+        zip([a.a, a.b, a.c, a.d, a.tx, a.ty], [b.a, b.b, b.c, b.d, b.tx, b.ty]).allSatisfy { abs($0 - $1) < 1e-6 }
+    }
+
+    /// 書き終えた線を、破線・点線・図形に替える。Pencil が触れている間は `drawing` を差し替えないので（§3.6）、続けて書いた分は離れたときにまとめて替わる。
     /// 要Mac確認 S1 (c): 替わる瞬間にちらつかないか。
     private func dashWritten() {
         let strokes = view.drawing.strokes
-        guard !solid.isEmpty, !isTouching, strokes.count == shown.count else { return }
-        replace(rid: rid, zip(shown, strokes).map { StrokeBridge.dashed($1, solid[$0.sid]) }, shown)
+        guard !solid.isEmpty || !shapes.isEmpty, !isBusy, strokes.count == shown.count else { return }
+        replace(rid: rid, zip(shown, strokes).map { StrokeBridge.dashed(shapes[$0.sid] ?? Self.outside($1), solid[$0.sid]) }, shown)
     }
 
     func release() { waiting = nil; replace(rid: nil, [], []); view.isHidden = true }
@@ -129,13 +160,13 @@ struct WrittenStroke {
         }
     }
 
-    /// 入っている PKStroke。消しゴムが使う。
-    var contents: [(sid: UUID, stroke: PKStroke)] { zip(ledger.entries, view.drawing.strokes).map { ($0.sid, $1) } }
+    /// 入っている PKStroke（リージョンのローカル座標）。消しゴムが使う。
+    var contents: [(sid: UUID, stroke: PKStroke)] { zip(ledger.entries, view.drawing.strokes).map { ($0.sid, Self.outside($1)) } }
 
     /// 動かしている間だけ隠す線。op は生まない。
     func hide(_ sids: Set<UUID>) {
         let rest = zip(shown, view.drawing.strokes).filter { !sids.contains($0.0.sid) }
-        replace(rid: rid, rest.map(\.1), rest.map(\.0))
+        replace(rid: rid, rest.map { Self.outside($0.1) }, rest.map(\.0))
     }
 
     // MARK: ステージに合わせる
@@ -143,11 +174,10 @@ struct WrittenStroke {
     /// - Parameter top: リージョンの上端（シートの座標）
     func follow(_ v: StageViewport, top: Double) {
         let scale = CGFloat(v.scale)
-        view.contentSize = CGSize(width: v.width * 2, height: v.height * 2)
-        // リージョンの外（負の位置）にも動けるようにしておく。
-        view.contentInset = UIEdgeInsets(top: 100_000, left: 100_000, bottom: 1_000_000, right: 100_000)
         if view.zoomScale != scale { view.zoomScale = scale }  // 要Mac確認 S2: 中身を引き伸ばさず、この倍率で描くか
-        let offset = CGPoint(x: v.offset.x * v.scale, y: (v.offset.y - top) * v.scale)
+        let size = CGSize(width: Self.extent.width * scale, height: Self.extent.height * scale)
+        if view.contentSize != size { view.contentSize = size }
+        let offset = CGPoint(x: (v.offset.x + Self.margin) * v.scale, y: (v.offset.y - top + Self.margin) * v.scale)
         if view.contentOffset != offset { view.contentOffset = offset }
     }
 
@@ -160,11 +190,12 @@ struct WrittenStroke {
         // 消しゴムと投げ縄はステージが受けるので、キャンバスの中で線が減ることは無い。減っていたら、状態から描き直す（§3.6）。
         let delta = ledger.diff(strokes.map(StrokeBridge.face), isErasing: false)
         if !delta.added.isEmpty {
-            let written = onWrite(self, delta.added.map { strokes[$0] })
+            let written = onWrite(self, delta.added.map { Self.outside(strokes[$0]) })
             for (n, w) in zip(delta.added, written) {
                 ledger.add(.init(sid: w.sid, face: StrokeBridge.face(strokes[n])))
                 shown.append(w.placed)
                 solid[w.sid] = w.dash
+                shapes[w.sid] = w.shape
             }
         }
         if delta.needsRestore { restore() } else { dashWritten() }
@@ -175,29 +206,38 @@ struct WrittenStroke {
 
     /// 離れたが、書いた線がまだ `drawing` に入っていない
     private var awaitsStroke = false
+    /// 書いているか、書いた線がまだ届いていない。この間に中身や受け持ちを替えると、その線が消えるので、替えずに待つ。
+    var isBusy: Bool { isTouching || awaitsStroke }
+    /// 離れた回数。続けて書いたとき、前の回の後始末が次の線を待たずに走らないようにする
+    private var lifts = 0
+    private var isCancelling = false
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) { isTouching = true; awaitsStroke = false; onTouch(self, true) }
-    func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) { ended() }
+    func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) { if isTouching { ended(expectsStroke: !isCancelling) } }
 
-    func ended() {
+    private func ended(expectsStroke: Bool) {
         isTouching = false
-        awaitsStroke = true
+        awaitsStroke = expectsStroke
+        lifts += 1
         onTouch(self, false)
-        // 書いた線の知らせ（drawingDidChange）は、離れた後に来る。来る前に中身を入れ替えると、その線が消える。
+        // 書いた線の知らせ（drawingDidChange）は、離れた後に来る。触れただけで線にならなかったときは来ないので、待つのは 0.3 秒まで。
+        let mine = lifts
         Task { [weak self] in
-            for _ in 0..<10 where self?.awaitsStroke == true { try? await Task.sleep(for: .milliseconds(10)) }
-            guard let self, !self.isTouching else { return }
+            for _ in 0..<30 where self?.awaitsStroke == true && self?.lifts == mine { try? await Task.sleep(for: .milliseconds(10)) }
+            guard let self, !self.isTouching, self.lifts == mine else { return }
+            self.awaitsStroke = false
             self.dashWritten()
-            guard let w = self.waiting else { return }
-            self.waiting = nil
-            self.show(w.strokes, rid: w.rid, record: w.record)
+            if let w = self.waiting { self.show(w.strokes, rid: w.rid, record: w.record) }
+            self.onSettled(self)
         }
     }
     func canvasViewSelectionDidChange(_ canvasView: PKCanvasView) { onSelection(self, view.selection) }
 
     /// 書いている途中の線を捨てる（図形補正で、描いた線の代わりに形を置くとき）。
     func cancelStroke() {
-        view.drawingGestureRecognizer.isEnabled = false  // 要Mac確認 S1: 途中の線が残らないこと
+        isCancelling = true
+        view.drawingGestureRecognizer.isEnabled = false  // 途中の線は残らない（iOS 27.3 で確認）
         view.drawingGestureRecognizer.isEnabled = true
-        ended()
+        isCancelling = false
+        if isTouching { ended(expectsStroke: false) }
     }
 }

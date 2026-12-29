@@ -34,7 +34,7 @@ import UIKit
         view.delegate = self
         view.overrideUserInterfaceStyle = tone == .dark ? .dark : .light
         view.drawingPolicy = allowsFinger ? .anyInput : .pencilOnly
-        view.drawing = loaded.drawing
+        view.drawing = PKDrawing(strokes: loaded.drawing.strokes.map(RegionCanvas.inside))
         view.tool = StrokeBridge.tool(pen)
         view.isDrawingEnabled = tool.inking != nil
         addSubview(view)
@@ -48,7 +48,7 @@ import UIKit
     }
 
     /// ここで書かれた線。座標は `meta.rid` のリージョンの中のもの。
-    public var written: [PKStroke] { canvas.view.drawing.strokes.filter { !known.contains($0.id) } }
+    public var written: [PKStroke] { canvas.view.drawing.strokes.filter { !known.contains($0.id) }.map(RegionCanvas.outside) }
 
     public func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) { isBusy = true; stroke += 1 }
     public func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
