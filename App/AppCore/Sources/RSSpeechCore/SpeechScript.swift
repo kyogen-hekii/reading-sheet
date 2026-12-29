@@ -78,7 +78,11 @@ public enum SpeechScript {
     }
 
     /// SMD（§4.10）の記号を落とす。ルビは読みを使い、式は「式」と読み、〔判読不能〕と出典は読まない。
-    public static func plain(_ smd: String) -> String {
+    public static func plain(_ smd: String) -> String { strip(smd, isSpoken: true) }
+    /// 画面に出す文。記号は落とし、ルビは元の字を、式は式のまま残す。
+    public static func shown(_ smd: String) -> String { strip(smd, isSpoken: false).trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private static func strip(_ smd: String, isSpoken: Bool) -> String {
         let s = Array(smd)
         var out = "", i = 0
         /// `from` から後で、逃がされていない `mark` が始まる位置。
@@ -98,17 +102,18 @@ public enum SpeechScript {
         }
         while i < s.count {
             if s[i] == "\\", i + 1 < s.count { out.append(s[i + 1]); i += 2; continue }
-            if starts("〔判読不能〕") { i += 6; continue }
+            if isSpoken, starts("〔判読不能〕") { i += 6; continue }
             if starts("[^"), let end = find("]", from: i) { i = end + 1; continue }
-            if starts("[[box:"), let end = find("]]", from: i) { out += plain(String(s[(i + 6)..<end])); i = end + 2; continue }
-            if starts("{{v:"), let end = find("}}", from: i) { out += plain(String(s[(i + 4)..<end])); i = end + 2; continue }
+            if starts("[[box:"), let end = find("]]", from: i) { out += strip(String(s[(i + 6)..<end]), isSpoken: isSpoken); i = end + 2; continue }
+            if starts("{{v:"), let end = find("}}", from: i) { out += strip(String(s[(i + 4)..<end]), isSpoken: isSpoken); i = end + 2; continue }
             if starts("**") || starts("__") { i += 2; continue }
-            if s[i] == "$", let end = find("$", from: i + 1) { out += "式"; i = end + 1; continue }
+            if s[i] == "$", let end = find("$", from: i + 1) { out += isSpoken ? "式" : String(s[(i + 1)..<end]); i = end + 1; continue }
             if s[i] == "｜", let open = find("《", from: i), let close = find("》", from: open) {
-                out += String(s[(open + 1)..<close]); i = close + 1; continue
+                out += String(isSpoken ? s[(open + 1)..<close] : s[(i + 1)..<open]); i = close + 1; continue
             }
             // ｜の無いルビは、直前の漢字の並びに付く。
             if s[i] == "《", let close = find("》", from: i), let last = out.last, isKanji(last) {
+                if !isSpoken { i = close + 1; continue }
                 while let c = out.last, isKanji(c) { out.removeLast() }
                 out += String(s[(i + 1)..<close]); i = close + 1; continue
             }

@@ -23,7 +23,7 @@ let package = Package(
         .target(name: "RSObjectsCore", dependencies: ["RSFormat", "RSCanvasCore"]),
         .target(name: "RSSpeechCore", dependencies: ["RSFormat"]),
         // アプリ層
-        .target(name: "RSAppCore", dependencies: ["RSCanvasCore", "RSObjectsCore", "RSSpeechCore", "RSFormat", "RSFlow", "RKTypeset"]),
+        .target(name: "RSAppCore", dependencies: ["RSCanvasCore", "RSObjectsCore", "RSSpeechCore", "RSFormat", "RSFlow", "RKTypeset", .product(name: "RKBible", package: "RKTypeset")]),
         .testTarget(name: "RSCanvasCoreTests", dependencies: ["RSCanvasCore"]),
         .testTarget(name: "RSObjectsCoreTests", dependencies: ["RSObjectsCore"]),
         .testTarget(name: "RSSpeechCoreTests", dependencies: ["RSSpeechCore"]),
