@@ -4,6 +4,7 @@ import Foundation
 public struct Stamp: Hashable, Sendable {
     public let hlc: HLCTime
     public let opID: String
+    public init(hlc: HLCTime, opID: String) { self.hlc = hlc; self.opID = opID }
 }
 
 extension Stamp: Comparable {
