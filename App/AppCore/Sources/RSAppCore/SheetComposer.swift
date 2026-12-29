@@ -4,46 +4,6 @@ import RSCanvasCore
 import RSFormat
 import RSObjectsCore
 
-/// ストロークの、置くのと当たり判定に要る部分だけ（点列は持たない）。
-public struct InkFacts: Equatable, Sendable {
-    public var inkType: String
-    /// 書いたときのローカル変形 `xf`
-    public var xf: Linear2D
-    /// 点列（ローカル座標）の大きさ
-    public var width: Double
-    public var height: Double
-    /// 書き始めと書き終わり（UNIX 秒）
-    public var start: Double
-    public var end: Double
-
-    public init(inkType: String, xf: Linear2D, width: Double, height: Double, start: Double, end: Double) {
-        self.inkType = inkType; self.xf = xf; self.width = width; self.height = height; self.start = start; self.end = end
-    }
-    public init(_ r: StrokeRecord) {
-        self.init(inkType: r.inkType, xf: r.xf, width: Double(r.x.max() ?? 0), height: Double(r.y.max() ?? 0), start: r.createdAt,
-                  end: r.createdAt + Double(r.time.last ?? 0))
-    }
-}
-
-/// 置き場所の決まったストローク。
-public struct PlacedStroke: Equatable, Sendable {
-    public var sid: UUID
-    public var inkType: String
-    /// `ink.style` の色。無ければ inkc の色
-    public var color: [Double]?
-    /// 有効なアンカー。余白置き場に出しているもの（付き先が解けない）は nil
-    public var anchor: RSFormat.Anchor?
-    public var placed: Placed
-    public var m: Linear2D
-    /// リージョンのローカル座標での外接矩形
-    public var bounds: Rect2D
-    public var tags: Set<String>
-    public var createdAt: HLCTime
-    public var isMarker: Bool { inkType == "marker" }
-    /// PKStroke の `transform`
-    public var transform: Affine2D { placed.transform(m) }
-}
-
 /// 組み終えたリージョン。
 public struct ComposedRegion: Equatable, Sendable {
     public var scene: RegionScene
@@ -58,6 +18,9 @@ public struct ComposedRegion: Equatable, Sendable {
     public var derived: [OpBody]
     public var title: String
     public var issues: [String]
+
+    /// RSCanvas に渡す形
+    public var stage: StageRegion { StageRegion(scene: scene, planes: planes, strokes: strokes) }
 
     public struct Spot: Equatable, Sendable {
         public var oid: UUID

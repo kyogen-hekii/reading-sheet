@@ -65,6 +65,21 @@ private func run(_ events: [ScreenEvent], from start: SheetScreen = .write) -> S
         #expect(p.height(draggedBy: 5, velocity: 900) == .middle && p.height(draggedBy: -90, velocity: 0) == .large)
     }
 
+    @Test func 起動すると前と同じ所を開く() {
+        func region(_ rid: String, _ h: Double) -> RegionScene { RegionScene(rid: rid, eid: nil, width: 595, height: h, bands: [.picks: Rect2D(0, 100, 595, 50)], blocks: [], objects: []) }
+        let zoom = ZoomModel(viewWidth: 744, viewHeight: 1133), scene = SheetScene(regions: [region("a", 900), region("b", 2000)])
+        var launch = LaunchState()
+        launch.rid = "b"; launch.offsetInRegion = 300; launch.scale = 2
+        #expect(LaunchTarget.restore(launch, scene: scene, zoom: zoom).offset == Point2D(0, 924 + 300))
+        // 前のリージョンが伸びていても、b の同じ所
+        #expect(LaunchTarget.restore(launch, scene: SheetScene(regions: [region("a", 1500), region("b", 2000)]), zoom: zoom).offset.y == 1524 + 300)
+        launch.rid = "x"
+        #expect(LaunchTarget.restore(launch, scene: scene, zoom: zoom).offset == .zero && LaunchTarget.restore(launch, scene: scene, zoom: zoom).rid == "a")
+        #expect(LaunchTarget.offset(rid: "b", at: .pickStrip, scene: scene, zoom: zoom, scale: 2, visibleHeight: 1133) == Point2D(0, 924 + 84))
+        // 下の端より先へは行かない
+        #expect(LaunchTarget.offset(rid: "b", at: .end, scene: scene, zoom: zoom, scale: 2, visibleHeight: 100)?.y == scene.height - 1133 / 2)
+    }
+
     @Test func 答えに追従する移動は最小限() {
         let view = Rect2D(0, 100, 300, 400)
         #expect(LaunchTarget.follow(answer: Rect2D(0, 200, 300, 50), target: nil, viewport: view) == 0)

@@ -12,8 +12,8 @@ public struct LaunchTarget: Equatable, Sendable {
     /// 前に見ていた所。リージョンの高さが変わっていても、同じリージョンの同じ所を出す。
     public static func restore(_ launch: LaunchState, scene: SheetScene, zoom: ZoomModel) -> LaunchTarget {
         let scale = min(zoom.maximum, max(zoom.minimum, launch.scale))
-        let top = launch.rid.flatMap(scene.top) ?? 0
-        let p = zoom.clamped(Point2D(launch.offsetX, top + (launch.rid.flatMap(scene.top) == nil ? 0 : launch.offsetInRegion)), scale: scale, contentHeight: scene.height)
+        let top = launch.rid.flatMap(scene.top)
+        let p = clamped(Point2D(launch.offsetX, top.map { $0 + launch.offsetInRegion } ?? 0), scene, zoom, scale)
         return LaunchTarget(rid: launch.rid.flatMap { scene.region($0) == nil ? nil : $0 } ?? scene.regions.first?.rid, offset: p, scale: scale)
     }
 
@@ -32,7 +32,12 @@ public struct LaunchTarget: Equatable, Sendable {
         case .pickStrip: top + (region.bands[.picks]?.y ?? 0) - 16
         case .end: top + region.height - visibleHeight / scale
         }
-        return zoom.clamped(Point2D(0, max(0, y)), scale: scale, contentHeight: scene.height)
+        return clamped(Point2D(0, y), scene, zoom, scale)
+    }
+
+    /// 端からはみ出さない位置（シートの座標のまま）。
+    private static func clamped(_ p: Point2D, _ scene: SheetScene, _ zoom: ZoomModel, _ scale: Double) -> Point2D {
+        zoom.clamped(p * scale, scale: scale, contentHeight: scene.height) * (1 / scale)
     }
 
     /// 動くものを画面に入れるのに要る、最小の移動（答えに追従する。§5.1.3）。`target` と `answer` の両方が入らなければ、答えの下の端を優先する。

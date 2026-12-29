@@ -27,6 +27,7 @@ public struct RegionVirtualizer: Sendable {
         public var standby: Set<String> = []
         /// 今見えているもの（上から）
         public var visible: [String] = []
+        public init() {}
         public func residency(of rid: String) -> Residency? { active.contains(rid) ? .active : standby.contains(rid) ? .standby : nil }
     }
 

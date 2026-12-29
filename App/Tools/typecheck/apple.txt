@@ -1,0 +1,559 @@
+# アプリが使っている Apple の API。ここに無いものを使うと、型の検査で「無い」と言われる。
+# 書き方は stubgen.py の先頭。`|` の行は手で書いた写しで、ドキュメントとの照合はされない。
+
+@module CoreGraphics : Foundation
+| // CF の型は、Linux では橋渡しが無いので Swift の型の別名にする
+| public typealias CFString = String
+| public typealias CFDictionary = [AnyHashable: Any]
+| public typealias CFData = Data
+| public typealias CFURL = URL
+| public typealias CFArray = [Any]
+| public typealias CFTypeRef = AnyObject
+| public typealias CFTimeInterval = Double
+| public final class CFAllocator {}
+| public final class CFAttributedString {}
+| public func CFAttributedStringCreate(_ a: CFAllocator?, _ s: CFString?, _ d: CFDictionary?) -> CFAttributedString? { nil }
+CGAffineTransform = corefoundation/cgaffinetransform
+  init(scaleX:y:)
+  init(translationX:y:)
+  init(rotationAngle:)
+  concatenating(_:)
+  scaledBy(x:y:)
+  translatedBy(x:y:)
+  rotated(by:)
+  inverted()
+  | public var a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat
+  | public init(a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat) { fatalError() }
+  | public static let identity = CGAffineTransform(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)
+| extension CGPoint { public func applying(_ t: CGAffineTransform) -> CGPoint { self } }
+| extension CGRect { public func applying(_ t: CGAffineTransform) -> CGRect { self } }
+CGColor
+  init(srgbRed:green:blue:alpha:)
+  init(gray:alpha:)
+  components
+CGPath
+  init(rect:transform:)
+  init(roundedRect:cornerWidth:cornerHeight:transform:)
+  init(ellipseIn:transform:)
+  applyWithBlock(_:)
+  boundingBox
+CGMutablePath : CGPath
+  init()
+  | public func move(to p: CGPoint, transform: CGAffineTransform = .identity) {}
+  | public func addLine(to p: CGPoint, transform: CGAffineTransform = .identity) {}
+  | public func addQuadCurve(to p: CGPoint, control: CGPoint, transform: CGAffineTransform = .identity) {}
+  | public func addCurve(to p: CGPoint, control1: CGPoint, control2: CGPoint, transform: CGAffineTransform = .identity) {}
+  | public func closeSubpath() {}
+CGPathElementType
+CGPathElement
+  points
+  type
+CGInterpolationQuality
+CGImage
+  width
+  height
+  cropping(to:)
+CGPDFBox
+CGPDFDocument
+  init(_:) @ coregraphics/cgpdfdocument/init(_:)-2gtsd
+  numberOfPages
+  page(at:)
+CGPDFPage
+  getDrawingTransform(_:rect:rotate:preserveAspectRatio:)
+  getBoxRect(_:)
+  rotationAngle
+CGLineCap
+CGLineJoin
+CGPathFillRule
+CGBlendMode
+CGContext
+  saveGState()
+  restoreGState()
+  addPath(_:)
+  setFillColor(_:)
+  setStrokeColor(_:)
+  setLineWidth(_:)
+  setLineCap(_:)
+  setLineJoin(_:)
+  setLineDash(phase:lengths:)
+  move(to:)
+  addLine(to:)
+  fill(_:)
+  strokeEllipse(in:)
+  fillEllipse(in:)
+  translateBy(x:y:)
+  scaleBy(x:y:)
+  rotate(by:)
+  concatenate(_:)
+  clip(to:) @ coregraphics/cgcontext/clip(to:)-7cbwq
+  ctm
+  boundingBoxOfClipPath
+  textMatrix
+  textPosition
+  interpolationQuality
+  setAlpha(_:)
+  setBlendMode(_:)
+  drawPDFPage(_:)
+  makeImage()
+  | public func fillPath(using rule: CGPathFillRule = .winding) {}
+  | public func strokePath() {}
+  | public func draw(_ image: CGImage, in rect: CGRect, byTiling: Bool = false) {}
+
+@module CoreText : Foundation CoreGraphics
+CTFont
+CTLine
+= coretext/ctfontcreatewithname(_:_:_:)
+= coretext/ctfontgetascent(_:)
+= coretext/ctfontgetdescent(_:)
+= coretext/ctlinecreatewithattributedstring(_:)
+= coretext/ctlinegettypographicbounds(_:_:_:_:)
+= coretext/ctlinedraw(_:_:)
+= coretext/kctfontattributename
+= coretext/kctforegroundcolorattributename
+
+@module QuartzCore : Foundation CoreGraphics
+CALayer
+  init()
+  init(layer:)
+  | public required init?(coder: NSCoder) { fatalError() }
+  anchorPoint
+  bounds
+  position
+  frame
+  contentsScale
+  isOpaque
+  opacity
+  cornerRadius
+  borderColor
+  borderWidth
+  masksToBounds
+  backgroundColor
+  contents
+  isHidden
+  shadowOpacity
+  shadowRadius
+  shadowOffset
+  addSublayer(_:)
+  removeFromSuperlayer()
+  setNeedsDisplay()
+  draw(in:)
+  add(_:forKey:)
+  removeAllAnimations()
+CATiledLayer : CALayer
+  fadeDuration()
+  levelsOfDetail
+  levelsOfDetailBias
+  tileSize
+CAShapeLayer : CALayer
+  path
+  fillColor
+  strokeColor
+  lineWidth
+  lineCap
+  lineJoin
+  lineDashPattern
+CAShapeLayerLineCap
+  round
+CAShapeLayerLineJoin
+  round
+CAMediaTimingFillMode
+  backwards
+  forwards
+CAAnimation
+  beginTime @ quartzcore/camediatiming/begintime
+  duration @ quartzcore/camediatiming/duration
+  fillMode @ quartzcore/camediatiming/fillmode
+CAPropertyAnimation : CAAnimation
+  | public convenience init(keyPath: String?) { fatalError() }
+CABasicAnimation : CAPropertyAnimation
+  fromValue
+  toValue
+CATransaction
+  begin()
+  commit()
+  setDisableActions(_:)
+= quartzcore/cacurrentmediatime()
+
+@module UIKit : Foundation CoreGraphics QuartzCore
+| public typealias CGFloat = Foundation.CGFloat
+UndoManager = foundation/undomanager
+  disableUndoRegistration()
+UIEdgeInsets
+  init()
+  init(top:left:bottom:right:)
+  zero
+  top
+  left
+  bottom
+  right
+UIColor : NSObject
+  | public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { fatalError() }
+  | public init(white: CGFloat, alpha: CGFloat) { fatalError() }
+  getRed(_:green:blue:alpha:)
+  withAlphaComponent(_:)
+  cgColor
+  clear
+  white
+  black
+  systemBlue
+  systemRed
+  systemGreen
+  systemOrange
+  systemYellow
+  label
+  secondaryLabel
+  tertiaryLabel
+  separator
+  systemBackground
+  secondarySystemBackground
+  systemGray4
+  systemGray5
+  systemGray6
+UIFont : NSObject
+  systemFont(ofSize:)
+  systemFont(ofSize:weight:)
+  boldSystemFont(ofSize:)
+  monospacedDigitSystemFont(ofSize:weight:)
+  preferredFont(forTextStyle:)
+  init(name:size:)
+  pointSize
+UIFont.Weight
+  regular
+  medium
+  semibold
+  bold
+UIFont.TextStyle
+  body
+  headline
+  subheadline
+  footnote
+  caption1
+  title2
+  title3
+UIImage : NSObject
+  | public init() { fatalError() }
+  init(data:)
+  init(data:scale:)
+  init(systemName:)
+  init(cgImage:)
+  | public init?(systemName name: String, withConfiguration c: UIImage.Configuration?) { fatalError() }
+  size
+  scale
+  cgImage
+  draw(in:) @ uikit/uiimage/draw(in:)
+  pngData()
+  jpegData(compressionQuality:)
+  preparingThumbnail(of:)
+UIImage.Configuration
+UIImage.SymbolConfiguration : UIImage.Configuration
+  | public convenience init(pointSize: CGFloat) { fatalError() }
+UIBezierPath : NSObject
+  init()
+  init(cgPath:)
+  init(rect:)
+  init(roundedRect:cornerRadius:)
+  init(ovalIn:)
+  cgPath
+UIUserInterfaceStyle
+UIUserInterfaceSizeClass
+UITraitCollection : NSObject
+  init(userInterfaceStyle:)
+  performAsCurrent(_:)
+  userInterfaceStyle
+  displayScale
+  horizontalSizeClass
+UIInteraction
+NSLayoutConstraint.Axis
+UIEvent
+  coalescedTouches(for:)
+  allTouches
+UITouch
+  location(in:) @ uikit/uitouch/location(in:)-8rd36
+  preciseLocation(in:)
+  type
+  timestamp
+  view
+  force
+UITouch.TouchType
+UIResponder : NSObject
+  undoManager
+  becomeFirstResponder()
+  resignFirstResponder()
+  canBecomeFirstResponder
+  next
+  touchesBegan(_:with:)
+UIView.ContentMode
+UIView.AnimationOptions
+  curveEaseInOut
+  allowUserInteraction
+  beginFromCurrentState
+UIView.AutoresizingMask
+  flexibleWidth
+  flexibleHeight
+  flexibleTopMargin
+  flexibleLeftMargin
+UILayoutPriority
+  required
+  defaultHigh
+  defaultLow
+NSLayoutConstraint : NSObject
+  constant
+  isActive
+  priority
+  activate(_:)
+NSLayoutAnchor
+  constraint(equalTo:)
+  constraint(equalTo:constant:)
+  constraint(greaterThanOrEqualTo:constant:)
+  constraint(lessThanOrEqualTo:constant:)
+NSLayoutXAxisAnchor : NSLayoutAnchor<NSLayoutXAxisAnchor>
+NSLayoutYAxisAnchor : NSLayoutAnchor<NSLayoutYAxisAnchor>
+NSLayoutDimension : NSLayoutAnchor<NSLayoutDimension>
+  constraint(equalToConstant:)
+  constraint(equalTo:multiplier:)
+UILayoutGuide : NSObject
+  topAnchor
+  bottomAnchor
+  leadingAnchor
+  trailingAnchor
+  heightAnchor
+  widthAnchor
+UIViewController : UIResponder
+UIWindow : UIView
+  makeKeyAndVisible()
+  rootViewController
+UIView : UIResponder
+  init(frame:)
+  | public convenience init() { self.init(frame: .zero) }
+  | public required init?(coder: NSCoder) { fatalError() }
+  layerClass
+  layer
+  frame
+  bounds
+  center
+  transform
+  alpha
+  isHidden
+  isOpaque
+  clipsToBounds
+  backgroundColor
+  tintColor
+  contentMode
+  tag
+  isUserInteractionEnabled
+  isMultipleTouchEnabled
+  overrideUserInterfaceStyle @ uikit/uiview/overrideuserinterfacestyle
+  traitCollection @ uikit/uitraitenvironment/traitcollection
+  isAccessibilityElement @ objectivec/nsobject-swift.class/isaccessibilityelement
+  accessibilityLabel @ objectivec/nsobject-swift.class/accessibilitylabel
+  accessibilityValue @ objectivec/nsobject-swift.class/accessibilityvalue
+  superview
+  subviews
+  window
+  safeAreaInsets
+  safeAreaLayoutGuide
+  translatesAutoresizingMaskIntoConstraints
+  autoresizingMask
+  topAnchor
+  bottomAnchor
+  leadingAnchor
+  trailingAnchor
+  centerXAnchor
+  centerYAnchor
+  widthAnchor
+  heightAnchor
+  addSubview(_:)
+  insertSubview(_:at:)
+  insertSubview(_:belowSubview:)
+  insertSubview(_:aboveSubview:)
+  bringSubviewToFront(_:)
+  removeFromSuperview()
+  layoutSubviews()
+  setNeedsLayout()
+  layoutIfNeeded()
+  setNeedsDisplay()
+  draw(_:)
+  sizeThatFits(_:)
+  sizeToFit()
+  point(inside:with:)
+  hitTest(_:with:)
+  convert(_:to:) @ uikit/uiview/convert(_:to:)-1xizt
+  convert(_:to:) @ uikit/uiview/convert(_:to:)-2kf3d
+  addGestureRecognizer(_:)
+  addInteraction(_:)
+  snapshotView(afterScreenUpdates:)
+  setContentHuggingPriority(_:for:)
+  setContentCompressionResistancePriority(_:for:)
+  | public class func animate(withDuration d: TimeInterval, delay: TimeInterval = 0, options: UIView.AnimationOptions = [], animations: @escaping () -> Void, completion: ((Bool) -> Void)? = nil) {}
+UIScrollView.ContentInsetAdjustmentBehavior
+UIScrollView.KeyboardDismissMode
+UIScrollView.IndicatorStyle
+UIScrollViewDelegate
+  scrollViewDidScroll(_:)
+  scrollViewDidZoom(_:)
+  scrollViewWillBeginDragging(_:)
+  scrollViewWillBeginZooming(_:with:)
+  scrollViewDidEndDragging(_:willDecelerate:)
+  scrollViewDidEndDecelerating(_:)
+  scrollViewDidEndZooming(_:with:atScale:)
+  viewForZooming(in:)
+UIScrollView : UIView
+  delegate
+  contentOffset
+  contentSize
+  contentInset
+  setContentOffset(_:animated:)
+  zoomScale
+  minimumZoomScale
+  maximumZoomScale
+  isScrollEnabled
+  alwaysBounceVertical
+  showsVerticalScrollIndicator
+  showsHorizontalScrollIndicator
+  contentInsetAdjustmentBehavior
+  keyboardDismissMode
+  panGestureRecognizer
+  pinchGestureRecognizer
+  isTracking
+  isDragging
+  isDecelerating
+UIGestureRecognizer.State = uikit/uigesturerecognizer/state-swift.enum
+UIGestureRecognizerDelegate
+  gestureRecognizer(_:shouldRecognizeSimultaneouslyWith:)
+  gestureRecognizer(_:shouldReceive:) @ uikit/uigesturerecognizerdelegate/gesturerecognizer(_:shouldreceive:)-16fuh
+  gestureRecognizerShouldBegin(_:)
+UIGestureRecognizer : NSObject
+  | public init(target: Any?, action: Selector?) { fatalError() }
+  | public convenience init() { self.init(target: nil, action: nil) }
+  | // 本物では `import UIKit.UIGestureRecognizerSubclass` で書けるようになる
+  | open var state: UIGestureRecognizer.State { get { fatalError() } set { } }
+  view
+  delegate
+  isEnabled
+  allowedTouchTypes
+  cancelsTouchesInView
+  delaysTouchesBegan
+  delaysTouchesEnded
+  numberOfTouches
+  location(in:)
+  require(toFail:)
+  ignore(_:for:) @ uikit/uigesturerecognizer/ignore(_:for:)-5f685
+  touchesBegan(_:with:)
+  touchesMoved(_:with:)
+  touchesEnded(_:with:)
+  touchesCancelled(_:with:)
+  reset()
+  canPrevent(_:)
+  canBePrevented(by:)
+| public struct Selector: Sendable {}
+UITapGestureRecognizer : UIGestureRecognizer
+  numberOfTapsRequired
+  numberOfTouchesRequired
+UILongPressGestureRecognizer : UIGestureRecognizer
+  minimumPressDuration
+UIPanGestureRecognizer : UIGestureRecognizer
+  translation(in:)
+  velocity(in:)
+  maximumNumberOfTouches
+UIPinchGestureRecognizer : UIGestureRecognizer
+  scale
+UIImageView : UIView
+  init(image:)
+  image
+NSTextAlignment
+NSLineBreakMode
+UILabel : UIView
+  text
+  font
+  textColor
+  textAlignment
+  numberOfLines
+  lineBreakMode
+  adjustsFontSizeToFitWidth
+  minimumScaleFactor
+UIGraphicsRendererContext
+  cgContext
+UIGraphicsImageRendererContext : UIGraphicsRendererContext
+UIGraphicsRendererFormat
+  preferred()
+UIGraphicsImageRendererFormat : UIGraphicsRendererFormat
+  scale
+  opaque
+UIGraphicsRenderer
+UIGraphicsImageRenderer : UIGraphicsRenderer
+  init(size:)
+  init(size:format:)
+  image(actions:)
+  pngData(actions:)
+UIFeedbackGenerator
+UIImpactFeedbackGenerator.FeedbackStyle
+UIImpactFeedbackGenerator : UIFeedbackGenerator
+  | public init(style: UIImpactFeedbackGenerator.FeedbackStyle) { fatalError() }
+  impactOccurred()
+
+@module PencilKit : Foundation UIKit
+PKContentVersion
+PKTool = pencilkit/pktool-swift.protocol
+PKInkingTool = pencilkit/pkinkingtool-swift.struct
+  init(_:color:width:) @ pencilkit/pkinkingtool-swift.struct/init(_:color:width:)-2l7v
+  ink
+  width
+PKInkingTool.InkType = pencilkit/pkinkingtool-swift.struct/inktype-swift.enum
+  validWidthRange
+  defaultWidth
+| extension PKInkingTool: PKTool {}
+PKInk = pencilkit/pkink-swift.struct
+  init(_:color:) @ pencilkit/pkink-swift.struct/init(_:color:)-2rx09
+  color
+  inkType @ pencilkit/pkink-swift.struct/inktype-swift.property
+  | public typealias InkType = PKInkingTool.InkType
+PKStrokePoint = pencilkit/pkstrokepoint-swift.struct
+  *
+PKStrokePath = pencilkit/pkstrokepath-swift.struct
+  init(controlPoints:creationDate:)
+  id
+  creationDate
+  bezierRepresentation
+| extension PKStrokePath: RandomAccessCollection { public var startIndex: Int { fatalError() }; public var endIndex: Int { fatalError() }; public subscript(i: Int) -> PKStrokePoint { fatalError() } }
+PKStroke = pencilkit/pkstroke-swift.struct
+  init(ink:path:transform:mask:) @ pencilkit/pkstroke-swift.struct/init(ink:path:transform:mask:)-1imp6
+  init(ink:path:transform:mask:randomSeed:id:renderGroupID:renderState:)
+  ink
+  mask @ pencilkit/pkstroke-swift.struct/mask-8g6sx
+  path
+  renderBounds
+  transform
+  randomSeed
+  id
+  substroke(range:)
+  renderGroupID
+  renderState @ pencilkit/pkstroke-swift.struct/renderstate-swift.property
+  requiredContentVersion
+PKStroke.RenderState = pencilkit/pkstroke-swift.struct/renderstate-swift.struct
+  init(grainOffset:)
+  grainOffset
+PKDrawing = pencilkit/pkdrawing-swift.struct
+  init(strokes:)
+  init(data:)
+  init()
+  bounds
+  image(from:scale:)
+  strokes
+  dataRepresentation()
+  erasingPath(_:mask:transform:)
+  draw(in:frame:from:darkUserInterfaceStyle:)
+PKCanvasViewDrawingPolicy
+PKCanvasViewDelegate
+  canvasViewDrawingDidChange(_:)
+  canvasViewDidFinishRendering(_:)
+  canvasViewSelectionDidChange(_:)
+  canvasViewDidBeginUsingTool(_:)
+  canvasViewDidEndUsingTool(_:)
+PKCanvasView : UIScrollView
+  tool @ pencilkit/pkcanvasview/tool-1kj57
+  isRulerActive
+  drawingPolicy
+  drawingGestureRecognizer
+  drawing
+  selection
+  isDrawingEnabled
