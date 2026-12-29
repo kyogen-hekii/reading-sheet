@@ -1,0 +1,103 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c08",
+  "name": "仮想的に分ける 3 コマ",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout1-juku.pdf",
+   "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+   "page": 4,
+   "bbox": [6, 464, 630, 287],
+   "uri": "rs://origin/handout1-juku.pdf#page=4&bbox=6,464,630,287",
+   "candidate_id": "C08",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h",
+   "more": [
+    {
+     "relation": "instance",
+     "doc": "handout1-juku.pdf",
+     "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+     "page": 5,
+     "bbox": [88, 443, 628, 170],
+     "uri": "rs://origin/handout1-juku.pdf#page=5&bbox=88,443,628,170"
+    },
+    {
+     "relation": "instance",
+     "doc": "handout1-juku.pdf",
+     "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+     "page": 5,
+     "bbox": [92, 689, 621, 169],
+     "uri": "rs://origin/handout1-juku.pdf#page=5&bbox=92,689,621,169"
+    }
+   ]
+  },
+  "description": "lead(➡ …を分ける) → strip(全体／A だけ／B だけ。矢印「…を仮想的に分ける」) → lead(➡ 計算の仕方)",
+  "elements": [
+   "E9",
+   "E6"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "混ざったものを成分に分けて考えるとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H1 p.4〜5"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた。骨格を印字に合わせて直した: 「…を仮想的に分ける」は図の矢印の中にあり、前の行の行頭記号は ○ ではなく ➡"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "lead",
+    "sym": "➡",
+    "smd": "〈一定の条件〉で〈混ざったもの〉を分ける"
+   },
+   {
+    "k": "strip",
+    "frames": [
+     {
+      "fig": "〈全体の図〉",
+      "caption_smd": "〈全体〉"
+     },
+     {
+      "fig": "〈A だけの図〉",
+      "caption_smd": "〈A だけ〉"
+     },
+     {
+      "fig": "〈B だけの図〉",
+      "caption_smd": "〈B だけ〉"
+     }
+    ],
+    "arrow": {
+     "text": "〈一定の条件〉で、〈A〉、〈B〉を仮想的に分ける"
+    }
+   },
+   {
+    "k": "lead",
+    "sym": "➡",
+    "smd": "〈計算の仕方〉"
+   }
+  ]
+ }
+}

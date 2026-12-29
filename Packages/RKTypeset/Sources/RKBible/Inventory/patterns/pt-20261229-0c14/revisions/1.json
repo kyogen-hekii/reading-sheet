@@ -1,0 +1,78 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c14",
+  "name": "式変形の連鎖",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout2-juku.pdf",
+   "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+   "page": 2,
+   "bbox": [0, 62, 596, 463],
+   "uri": "rs://origin/handout2-juku.pdf#page=2&bbox=0,62,596,463",
+   "candidate_id": "C14",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h"
+  },
+  "description": "formula を番号付きで並べ、式の間を p(変形の理由)でつなぐ",
+  "elements": [
+   "E8",
+   "E6"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "式を段階的に導くとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H2 p.2 の (I)〜(V)"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた。骨格を印字に合わせて直した: 式をつなぐ文に行頭記号は無く、最後の式も枠で囲まれていない"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "formula",
+    "tex": "〈出発の式〉",
+    "label": "(I)"
+   },
+   {
+    "k": "p",
+    "smd": "〈変形の理由〉"
+   },
+   {
+    "k": "formula",
+    "tex": "〈次の式〉",
+    "label": "(II)"
+   },
+   {
+    "k": "p",
+    "smd": "〈変形の理由〉"
+   },
+   {
+    "k": "formula",
+    "tex": "〈結論の式〉",
+    "label": "(III)"
+   }
+  ]
+ }
+}

@@ -1,0 +1,101 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c02",
+  "name": "what で定義する",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout1-juku.pdf",
+   "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+   "page": 1,
+   "bbox": [65, 146, 612, 308],
+   "uri": "rs://origin/handout1-juku.pdf#page=1&bbox=65,146,612,308",
+   "candidate_id": "C02",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h"
+  },
+  "description": "h(⓪ what) → p(定義。重要語を囲む) → lead(➡ 命名) → p(（観察）身近な観察) → formula(枠) → lead(⇨ 結論)。右に 2 コマの fig",
+  "elements": [
+   "E1",
+   "E3",
+   "E6",
+   "E8",
+   "E4"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "新しい概念を定義するとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H1 p.1 上半分"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた。骨格を印字に合わせて直した: 2 コマの図を、印字どおり命名の後（観察の横）に移した"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "h",
+    "num": "⓪",
+    "num_style": "circled",
+    "text": "what"
+   },
+   {
+    "k": "p",
+    "smd": "〈定義。重要語を[[box:囲む]]〉"
+   },
+   {
+    "k": "lead",
+    "sym": "➡",
+    "smd": "〈命名〉"
+   },
+   {
+    "k": "fig",
+    "ref": "〈前の状態の図〉",
+    "size": "S",
+    "side": "right",
+    "wrap": true
+   },
+   {
+    "k": "fig",
+    "ref": "〈後の状態の図〉",
+    "size": "S",
+    "side": "right",
+    "wrap": true
+   },
+   {
+    "k": "p",
+    "smd": "（観察）〈身近な観察〉"
+   },
+   {
+    "k": "formula",
+    "tex": "〈式〉",
+    "boxed": true
+   },
+   {
+    "k": "lead",
+    "sym": "⇨",
+    "smd": "〈結論〉"
+   }
+  ]
+ }
+}

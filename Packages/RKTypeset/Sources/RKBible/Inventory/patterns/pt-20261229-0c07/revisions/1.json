@@ -1,0 +1,60 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c07",
+  "name": "ツボ",
+  "level": "block",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout1-juku.pdf",
+   "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+   "page": 3,
+   "bbox": [262, 648, 424, 31],
+   "uri": "rs://origin/handout1-juku.pdf#page=3&bbox=262,648,424,31",
+   "candidate_id": "C07",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h"
+  },
+  "description": "callout(ツボ)",
+  "elements": [
+   "E2",
+   "E8"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "判断の着眼点を一言で示すとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H1 p.3「（ツボ!）液体が蒸発できる空間があるかないかに注目、場合分けする。」"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "callout",
+    "smd": "〈着眼点〉",
+    "label": "ツボ"
+   }
+  ]
+ }
+}

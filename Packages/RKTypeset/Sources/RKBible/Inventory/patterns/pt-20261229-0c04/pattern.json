@@ -4,13 +4,27 @@
  "name": "参考の証明",
  "level": "block",
  "rev": 1,
- "status": "candidate",
+ "status": "active",
  "origin": {
   "kind": "handout",
   "doc": "handout1-juku.pdf",
+  "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
   "page": 1,
-  "uri": "rs://origin/handout1-juku.pdf#page=1",
-  "candidate_id": "C04"
+  "bbox": [62, 804, 516, 143],
+  "uri": "rs://origin/handout1-juku.pdf#page=1&bbox=62,804,516,143",
+  "candidate_id": "C04",
+  "registered_at": "2026-12-29T13:56:02+09:00",
+  "registered_by": "lane-h",
+  "more": [
+   {
+    "relation": "continuation",
+    "doc": "handout1-juku.pdf",
+    "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+    "page": 2,
+    "bbox": [40, 62, 616, 262],
+    "uri": "rs://origin/handout1-juku.pdf#page=2&bbox=40,62,616,262"
+   }
+  ]
  },
  "description": "ref(参考:…を用いた証明){p、formula、lead(⇨ 含意)}",
  "elements": [
@@ -36,9 +50,9 @@
  "changelog": [
   {
    "rev": 1,
-   "at": "2026-12-29T00:00:00+09:00",
+   "at": "2026-12-29T13:56:02+09:00",
    "by": "inventory",
-   "reason": "DESIGN.md §7.3 の表から起こした候補。骨格は構成の要約からの下書きで、M6 の pattern_extract が実物から作り直す"
+   "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
   }
  ]
 }

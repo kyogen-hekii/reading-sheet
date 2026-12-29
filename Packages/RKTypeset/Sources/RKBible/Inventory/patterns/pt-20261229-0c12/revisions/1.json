@@ -1,0 +1,115 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c12",
+  "name": "2 つに分けて対比し、右カラムに模式図",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout2-juku.pdf",
+   "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+   "page": 1,
+   "bbox": [55, 78, 624, 669],
+   "uri": "rs://origin/handout2-juku.pdf#page=1&bbox=55,78,624,669",
+   "candidate_id": "C12",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h"
+  },
+  "description": "h(0 …と…) → h(⓪ 再確認) → p(語りを含む) → h(① …) → lead(➡ 該当例) → h(② …) ＋ 右カラムに fig ×3",
+  "elements": [
+   "E1",
+   "E2",
+   "E4",
+   "E7"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "似た概念を 2 つに分けて比べるとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H2 p.1"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "h",
+    "num": "0",
+    "num_style": "boxed",
+    "text": "〈A〉と〈B〉"
+   },
+   {
+    "k": "h",
+    "num": "⓪",
+    "num_style": "circled",
+    "text": "（再確認）〈前提〉"
+   },
+   {
+    "k": "fig",
+    "ref": "〈前提の模式図〉",
+    "size": "S",
+    "side": "right",
+    "wrap": true
+   },
+   {
+    "k": "fig",
+    "ref": "〈A の模式図〉",
+    "size": "S",
+    "side": "right",
+    "wrap": true
+   },
+   {
+    "k": "fig",
+    "ref": "〈B の模式図〉",
+    "size": "S",
+    "side": "right",
+    "wrap": true
+   },
+   {
+    "k": "p",
+    "smd": "〈説明〉{{v:〈語り〉}}"
+   },
+   {
+    "k": "h",
+    "num": "①",
+    "num_style": "circled",
+    "text": "〈A〉"
+   },
+   {
+    "k": "lead",
+    "sym": "➡",
+    "smd": "〈該当例〉"
+   },
+   {
+    "k": "h",
+    "num": "②",
+    "num_style": "circled",
+    "text": "〈B〉"
+   },
+   {
+    "k": "p",
+    "smd": "〈説明〉"
+   }
+  ]
+ }
+}

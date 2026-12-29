@@ -1,0 +1,66 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c15",
+  "name": "日常の例＋グラフ",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout2-juku.pdf",
+   "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+   "page": 2,
+   "bbox": [2, 525, 668, 205],
+   "uri": "rs://origin/handout2-juku.pdf#page=2&bbox=2,525,668,205",
+   "candidate_id": "C15",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h"
+  },
+  "description": "p(（例）…) ＋ fig(右、グラフ)",
+  "elements": [
+   "E4",
+   "E2"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "抽象的な関係を身近な例で示すとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H2 p.2「（例） 金魚の水槽を日のあたるところに置くと…」と溶解度と水温のグラフ"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "fig",
+    "ref": "〈グラフ〉",
+    "size": "S",
+    "side": "right",
+    "wrap": true
+   },
+   {
+    "k": "p",
+    "smd": "（例）〈身近な例〉"
+   }
+  ]
+ }
+}

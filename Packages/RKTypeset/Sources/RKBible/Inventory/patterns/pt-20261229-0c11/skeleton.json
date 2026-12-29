@@ -2,8 +2,7 @@
  "format": "rs-skeleton/1",
  "blocks": [
   {
-   "k": "lead",
-   "sym": "☞",
+   "k": "p",
    "smd": "〈判断の指示〉"
   },
   {

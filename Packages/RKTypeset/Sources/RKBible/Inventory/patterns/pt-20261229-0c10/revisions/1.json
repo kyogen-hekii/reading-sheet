@@ -1,0 +1,78 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c10",
+  "name": "2 つのグラフを破線でつなぐ",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout1-juku.pdf",
+   "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+   "page": 8,
+   "bbox": [0, 30, 630, 960],
+   "uri": "rs://origin/handout1-juku.pdf#page=8&bbox=0,30,630,960",
+   "candidate_id": "C10",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h"
+  },
+  "description": "linked(a: 状態図、b: p−V グラフ、破線) ＋ callout(枠の注記、引出線で a を指す) ＋ space",
+  "elements": [
+   "E9",
+   "E8",
+   "E11"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "2 つの表し方の対応を示すとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H1 p.8"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "linked",
+    "a": {
+     "fig": "〈グラフ A〉",
+     "bid": "b1"
+    },
+    "b": {
+     "fig": "〈グラフ B〉"
+    },
+    "link": {
+     "kind": "dashed"
+    }
+   },
+   {
+    "k": "callout",
+    "smd": "〈対応の注記〉",
+    "leader_to": "b1"
+   },
+   {
+    "k": "space",
+    "h": 120
+   }
+  ]
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c16",
+  "name": "2 図の対照と括弧の結論",
+  "level": "block",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout2-juku.pdf",
+   "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+   "page": 2,
+   "bbox": [334, 738, 304, 222],
+   "uri": "rs://origin/handout2-juku.pdf#page=2&bbox=334,738,304,222",
+   "candidate_id": "C16",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h",
+   "more": [
+    {
+     "relation": "instance",
+     "doc": "handout2-juku.pdf",
+     "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+     "page": 3,
+     "bbox": [108, 545, 574, 392],
+     "uri": "rs://origin/handout2-juku.pdf#page=3&bbox=108,545,574,392"
+    },
+    {
+     "relation": "instance",
+     "doc": "handout2-juku.pdf",
+     "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+     "page": 4,
+     "bbox": [8, 520, 655, 418],
+     "uri": "rs://origin/handout2-juku.pdf#page=4&bbox=8,520,655,418"
+    }
+   ]
+  },
+  "description": "pair(左右の図、下に括弧で結論)",
+  "elements": [
+   "E9"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "条件を 1 つだけ変えた比較を示すとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H2 p.2、p.3、p.4"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "pair",
+    "left": {
+     "head": "〈条件〉",
+     "fig": "〈図〉"
+    },
+    "right": {
+     "head": "〈1 つだけ変えた条件〉",
+     "fig": "〈図〉"
+    },
+    "bracket_smd": "〈結論〉"
+   }
+  ]
+ }
+}

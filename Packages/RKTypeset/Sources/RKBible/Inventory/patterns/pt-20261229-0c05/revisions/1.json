@@ -1,0 +1,72 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c05",
+  "name": "全体図から取り出して拡大",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout1-juku.pdf",
+   "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+   "page": 2,
+   "bbox": [14, 410, 642, 294],
+   "uri": "rs://origin/handout1-juku.pdf#page=2&bbox=14,410,642,294",
+   "candidate_id": "C05",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h"
+  },
+  "description": "linked(a: 全体の図、b: 取り出した図、大矢印「…を取り出したのが…」) ＋ callout(注記)",
+  "elements": [
+   "E9",
+   "E4"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "全体の一部を詳しく見るとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H1 p.2"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "linked",
+    "a": {
+     "fig": "〈全体の図〉"
+    },
+    "b": {
+     "fig": "〈取り出した図〉"
+    },
+    "link": {
+     "kind": "arrow",
+     "label_smd": "〈部分〉を取り出したのが〈取り出した図の名前〉"
+    }
+   },
+   {
+    "k": "callout",
+    "smd": "〈注記〉"
+   }
+  ]
+ }
+}
