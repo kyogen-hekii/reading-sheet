@@ -17,6 +17,17 @@ final class InkCanvasView: PKCanvasView {
         g !== pinchGestureRecognizer && super.gestureRecognizerShouldBegin(g)
     }
 
+    /// PencilKit は、指のタップや長押しで自分の選択とメニュー（すべてを選択・空白を挿入）を出す（iOS 27.3 で確認）。
+    /// 選択はステージの投げ縄が受け持ち、線を動かすのは op だけなので（§3.6）、描く認識器を残して止める。
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { silenceSelection(in: self) }
+    }
+    private func silenceSelection(in view: UIView) {
+        for g in view.gestureRecognizers ?? [] where g.name?.hasPrefix("com.apple.PencilKit.") == true && type(of: g) != type(of: drawingGestureRecognizer) { g.isEnabled = false }
+        for v in view.subviews { silenceSelection(in: v) }
+    }
+
     /// Pencil を受ける範囲（ビューポートの座標）。2 枚が重なっているので、リージョンごとに分ける。
     var catchArea = CGRect.infinite
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {

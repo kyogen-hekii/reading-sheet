@@ -350,7 +350,6 @@ struct Place {
 
     func apply(_ settings: AppSettings) {
         if canvas.renderer.tone != settings.tone { canvas.renderer = services.renderer }
-        canvas.allowsFingerDrawing = settings.allowsFinger
         stage.writeScale = settings.writeScale
         if document.composer.showsCost != settings.showsCost { document.composer.showsCost = settings.showsCost }
         showScreen()
@@ -371,6 +370,9 @@ struct Place {
         mic.look = isRecording ? .recording : screen == .ask(.sending) ? .sending : isArmed ? .armed : .idle
         transcript.isHidden = !isRecording
         canvas.isReadOnly = !isRecording && (services.settings.isReadOnly || !screen.allowsInk)
+        // 全体を見ているときの指のタップは、そこへ寄るのに使う（§5.1）。書くのは Pencil だけにする。
+        let fingerWrites = services.settings.allowsFinger && screen != .overview
+        if canvas.allowsFingerDrawing != fingerWrites { canvas.allowsFingerDrawing = fingerWrites }
         setTool(tool)
         if let job { jobBar.show(job.kind, job.state) }
         jobBar.isHidden = job == nil
