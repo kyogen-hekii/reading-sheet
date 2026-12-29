@@ -1,0 +1,19 @@
+[project]
+name = "notectl"
+version = "0.1.0"
+description = "ReadingSheet の Vault を Windows から検証・編集する CLI（DESIGN.md §4.19）"
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+notectl = "notectl.cli:entry"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=9.2.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

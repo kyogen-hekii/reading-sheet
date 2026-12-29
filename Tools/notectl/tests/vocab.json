@@ -1,0 +1,445 @@
+{
+  "format": "rs-flow-vocab/1",
+  "events": [
+    {
+      "name": "book.delivered",
+      "from": "RKBooks",
+      "args": {
+        "book_id": "string"
+      }
+    },
+    {
+      "name": "sheet.opened",
+      "from": "RKSheet",
+      "args": {
+        "sheet_id": "string"
+      }
+    },
+    {
+      "name": "chapter.play.started",
+      "from": "RKListen",
+      "args": {
+        "chapter_id": "string",
+        "rid": "string",
+        "index": "int",
+        "is_last": "bool",
+        "next_chapter_id": {
+          "nullable": "string"
+        },
+        "next_rid": {
+          "nullable": "string"
+        }
+      }
+    },
+    {
+      "name": "chapter.play.near_end",
+      "from": "RKListen",
+      "args": {
+        "chapter_id": "string",
+        "rid": "string",
+        "index": "int",
+        "is_last": "bool",
+        "next_chapter_id": {
+          "nullable": "string"
+        },
+        "next_rid": {
+          "nullable": "string"
+        }
+      }
+    },
+    {
+      "name": "chapter.play.ended",
+      "from": "RKListen",
+      "args": {
+        "chapter_id": "string",
+        "rid": "string",
+        "index": "int",
+        "is_last": "bool",
+        "next_chapter_id": {
+          "nullable": "string"
+        },
+        "next_rid": {
+          "nullable": "string"
+        }
+      }
+    },
+    {
+      "name": "region.entered",
+      "from": "RKSheet",
+      "args": {
+        "rid": "string",
+        "index": "int",
+        "from_index": {
+          "nullable": "int"
+        }
+      }
+    },
+    {
+      "name": "pick.added",
+      "from": "RKListen・RKSheet",
+      "args": {
+        "oid": "string",
+        "rid": "string",
+        "pk": ["term","passage","figure"]
+      }
+    },
+    {
+      "name": "ask.done",
+      "from": "RSLLM",
+      "args": {
+        "oid": "string",
+        "rid": "string",
+        "thread": "string"
+      }
+    },
+    {
+      "name": "thread.closed",
+      "from": "RKSheet",
+      "args": {
+        "thread": "string",
+        "turns": "int",
+        "targets": "int"
+      }
+    },
+    {
+      "name": "region.material.changed",
+      "from": "RKSheet",
+      "args": {
+        "rid": "string",
+        "picks": "int",
+        "qas": "int",
+        "concls": "int"
+      }
+    },
+    {
+      "name": "job.preview.ready",
+      "from": "RKTypeset",
+      "args": {
+        "job": "string",
+        "rid": "string",
+        "eid": "string",
+        "first": "bool",
+        "reason": ["typeset","akapen","pattern_apply","manual","restore"]
+      }
+    },
+    {
+      "name": "edition.adopted",
+      "from": "RKTypeset",
+      "args": {
+        "job": "string",
+        "rid": "string",
+        "eid": "string",
+        "first": "bool",
+        "reason": ["typeset","akapen","pattern_apply","manual","restore"]
+      }
+    },
+    {
+      "name": "sheet.first_complete",
+      "from": "RKSheet",
+      "args": {}
+    },
+    {
+      "name": "akapen.pending",
+      "from": "RKBible",
+      "args": {
+        "rid": "string",
+        "marks": "int"
+      }
+    },
+    {
+      "name": "proposal.created",
+      "from": "RKBible",
+      "args": {
+        "proposal_id": "string",
+        "source": ["akapen","adoption"]
+      }
+    },
+    {
+      "name": "pattern.nominated",
+      "from": "RKBible",
+      "args": {
+        "pattern_id": "string",
+        "tidy_pending": "bool"
+      }
+    },
+    {
+      "name": "lap.started",
+      "from": "RKFlow",
+      "args": {
+        "lap": "int",
+        "kind": ["pass","deepen","reharvest"]
+      }
+    },
+    {
+      "name": "lap.ended",
+      "from": "RKFlow",
+      "args": {
+        "lap": "int",
+        "kind": ["pass","deepen","reharvest"]
+      }
+    },
+    {
+      "name": "app.foreground",
+      "from": "RSApp",
+      "args": {}
+    },
+    {
+      "name": "app.background",
+      "from": "RSApp",
+      "args": {}
+    },
+    {
+      "name": "online",
+      "from": "RSLLM",
+      "args": {}
+    },
+    {
+      "name": "step.ended",
+      "from": "RKFlow",
+      "args": {
+        "sid": "string",
+        "key": "string",
+        "state": ["done","failed","skipped","dismissed","expired"],
+        "result": {
+          "nullable": "object"
+        }
+      }
+    },
+    {
+      "name": "flow.signal",
+      "from": "RKFlow",
+      "args": {
+        "name": "string",
+        "args": "object"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "lap.start",
+      "owner": "RKSheet・RKFlow",
+      "cost": "none",
+      "args": {
+        "kind": ["pass","deepen","reharvest"]
+      }
+    },
+    {
+      "name": "lap.end",
+      "owner": "RKFlow",
+      "cost": "none",
+      "args": {}
+    },
+    {
+      "name": "player.preload",
+      "owner": "RKListen",
+      "cost": "none",
+      "args": {
+        "chapter": "string"
+      }
+    },
+    {
+      "name": "player.set",
+      "owner": "RKListen",
+      "cost": "none",
+      "args": {
+        "after_chapter": ["stop","continue"]
+      }
+    },
+    {
+      "name": "sheet.prefetch",
+      "owner": "RKSheet・RSCanvas",
+      "cost": "none",
+      "args": {
+        "rid": "string"
+      }
+    },
+    {
+      "name": "sheet.focus",
+      "owner": "RKSheet・RSCanvas",
+      "cost": "none",
+      "args": {
+        "rid": "string",
+        "at": ["pick_strip","header","end"]
+      }
+    },
+    {
+      "name": "tray.show",
+      "owner": "RSApp",
+      "cost": "none",
+      "args": {
+        "chapter": "string"
+      }
+    },
+    {
+      "name": "panel.set",
+      "owner": "RSApp",
+      "cost": "none",
+      "args": {
+        "height": "string"
+      }
+    },
+    {
+      "name": "mic.arm",
+      "owner": "RSSpeech",
+      "cost": "none",
+      "args": {}
+    },
+    {
+      "name": "notify.local",
+      "owner": "RSApp",
+      "cost": "none",
+      "args": {
+        "text": "string"
+      }
+    },
+    {
+      "name": "typeset.run",
+      "owner": "RKTypeset",
+      "cost": "llm",
+      "args": {
+        "scope": "typeset_scope",
+        "batch": "bool"
+      }
+    },
+    {
+      "name": "typeset.open_preview",
+      "owner": "RKTypeset",
+      "cost": "none",
+      "args": {
+        "job": "string"
+      }
+    },
+    {
+      "name": "typeset.adopt",
+      "owner": "RKTypeset",
+      "cost": "none",
+      "args": {
+        "job": "string"
+      }
+    },
+    {
+      "name": "akapen.run",
+      "owner": "RKBible",
+      "cost": "llm",
+      "args": {
+        "rid": "string"
+      }
+    },
+    {
+      "name": "conclude.run",
+      "owner": "RSLLM・RKSheet",
+      "cost": "llm",
+      "args": {
+        "thread": "string"
+      }
+    },
+    {
+      "name": "conclusion.place",
+      "owner": "RSLLM・RKSheet",
+      "cost": "none",
+      "args": {
+        "thread": "string",
+        "mode": ["provisional","ghost"]
+      }
+    },
+    {
+      "name": "mindmap.update",
+      "owner": "RKExtras",
+      "cost": "llm",
+      "args": {}
+    },
+    {
+      "name": "commentary.make",
+      "owner": "RKExtras",
+      "cost": "llm",
+      "args": {
+        "rid": "string"
+      }
+    },
+    {
+      "name": "pattern.tidy",
+      "owner": "RKBible",
+      "cost": "llm",
+      "args": {
+        "pattern_id": "string"
+      }
+    },
+    {
+      "name": "pattern.review",
+      "owner": "RKBible",
+      "cost": "none",
+      "args": {
+        "lap": "int"
+      }
+    },
+    {
+      "name": "proposal.show",
+      "owner": "RKBible・RSApp",
+      "cost": "none",
+      "args": {
+        "id": "string"
+      }
+    },
+    {
+      "name": "digest.show",
+      "owner": "RKBible・RSApp",
+      "cost": "none",
+      "args": {
+        "lap": "int"
+      }
+    },
+    {
+      "name": "checklist.show",
+      "owner": "RSApp",
+      "cost": "none",
+      "args": {
+        "text": "string"
+      }
+    },
+    {
+      "name": "flow.emit",
+      "owner": "RKFlow",
+      "cost": "none",
+      "args": {
+        "name": "string",
+        "args": "object"
+      }
+    },
+    {
+      "name": "flow.offer_save",
+      "owner": "RKFlow",
+      "cost": "none",
+      "args": {}
+    }
+  ],
+  "conditions": {
+    "operators": ["all","any","not","eq","ne","gte","lte","in"],
+    "variables": {
+      "lap.n": "int",
+      "lap.kind": {
+        "nullable": ["pass","deepen","reharvest"]
+      },
+      "chapters.listened": "int",
+      "chapters.total": "int",
+      "region.phase": {
+        "nullable": ["material","first","revised"]
+      },
+      "region.material_since_edition": {
+        "nullable": "int"
+      },
+      "sheet.phase": ["draft","first_complete","growing"],
+      "thread.turns": {
+        "nullable": "int"
+      },
+      "thread.targets": {
+        "nullable": "int"
+      },
+      "online": "bool",
+      "budget.day_left": {
+        "nullable": "number"
+      },
+      "run.patched": "bool",
+      "today": "string"
+    }
+  }
+}
