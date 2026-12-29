@@ -199,7 +199,11 @@ extension JournalStore {
         let session = try await openDocument(known ?? made, device: device)
         let have = Set(session.state.pages.map(\.pid))
         // ページが 1 枚も無いのは、取り込みの途中で落ちたとき。消したページを作り直さないように、そのときだけ入れる。
-        if have.isEmpty, !session.canUndo { session.append(PageOps.importing(sizes: sizes), ink: [], group: .automatic) }
+        if have.isEmpty, !session.canUndo {
+            session.append(PageOps.importing(sizes: sizes), ink: [], group: .automatic)
+            // 書き終えてから返す。呼んだ側がセッションを持たずに開き直しても、ページが失われないように。
+            await session.flush()
+        }
         return (known ?? made, session)
     }
 

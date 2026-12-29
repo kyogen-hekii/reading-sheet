@@ -100,6 +100,16 @@ private struct Binder {
             #expect(try Data(contentsOf: store.sourceURL(doc.id)) == data)
         }.value
     }
+    /// 取り込んだ画面は、セッションを持たずに文書を開き直す。書く前に手放すと、ページが 1 枚も無い文書になる。
+    @Test func 取り込んですぐ手放しても_ページは残る() async throws {
+        let store = JournalStore(applicationSupport: FileManager.default.temporaryDirectory.appending(path: "rs-\(UUID().uuidString)"), vaultID: "v")
+        defer { try? FileManager.default.removeItem(at: store.root.deletingLastPathComponent().deletingLastPathComponent()) }
+        try await Task { @MainActor in
+            let doc = try await store.importDocument(Data("%PDF-1.7 仮".utf8), title: "講義", sizes: [(595, 842), (595, 842)], device: "d1").0
+            let reopened = try await store.openDocument(doc, device: "d1")
+            #expect(DocPage.all(reopened.state).map(\.id) == ["pg-src-0", "pg-src-1"])
+        }.value
+    }
 }
 
 @Suite struct 写しと貼り付け {
