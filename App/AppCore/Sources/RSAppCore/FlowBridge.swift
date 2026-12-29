@@ -148,3 +148,44 @@ public enum SheetFacts {
         return HLCTime(wallMS: Int64(date.timeIntervalSince1970 * 1000), counter: 0, device: "")
     }
 }
+
+/// ツールの側の出来事を、運び方の事象（§15.4.4）にする。
+public enum FlowEvents {
+    public enum ChapterMoment: String, Sendable { case started, nearEnd = "near_end", ended }
+
+    /// 章の再生の事象。章の並びは、本の目次（無ければシートのリージョン）から決める。
+    public static func chapter(_ moment: ChapterMoment, _ id: String, chapters: [String], state: SheetState) -> FlowEvent {
+        let all = chapters.isEmpty ? state.regions.compactMap(\.chapterID) : chapters
+        let n = all.firstIndex(of: id) ?? 0, next = all.indices.contains(n + 1) && !all.isEmpty ? all[n + 1] : nil
+        func text(_ s: String?) -> JSONValue { s.map(JSONValue.string) ?? .null }
+        return FlowEvent("chapter.play." + moment.rawValue, [
+            "chapter_id": .string(id), "rid": .string(RSID.region(chapterID: id)), "index": JSONValue(n + 1), "is_last": .bool(next == nil),
+            "next_chapter_id": text(next), "next_rid": text(next.map { RSID.region(chapterID: $0) }),
+        ])
+    }
+    public static func entered(_ rid: String, from old: String?, state: SheetState) -> FlowEvent {
+        let all = state.regions.filter { !$0.isHidden }.map(\.rid)
+        return FlowEvent("region.entered", ["rid": .string(rid), "index": JSONValue((all.firstIndex(of: rid) ?? 0) + 1),
+                                            "from_index": old.flatMap { all.firstIndex(of: $0) }.map { JSONValue($0 + 1) } ?? .null])
+    }
+    public static func picked(_ oid: UUID, _ draft: PickDraft) -> FlowEvent {
+        FlowEvent("pick.added", ["oid": .string(oid.rsString), "rid": .string(draft.rid), "pk": .string(draft.kind.rawValue)])
+    }
+    public static func answered(_ card: UUID, state: SheetState) -> FlowEvent? {
+        guard let o = state.object(card), let rid = state.effectiveAnchor(ofObject: card)?.rid else { return nil }
+        return FlowEvent("ask.done", ["oid": .string(card.rsString), "rid": .string(rid), "thread": .string(o.text("thread"))])
+    }
+    public static func edition(_ name: String, _ meta: EditionMeta, job: String, reason: String? = nil) -> FlowEvent {
+        FlowEvent(name, ["job": .string(job), "rid": .string(meta.rid), "eid": .string(meta.eid), "first": .bool(meta.parent == nil), "reason": .string(reason ?? meta.reason.rawValue)])
+    }
+    public static func opened(_ sheetID: UUID) -> FlowEvent { FlowEvent("sheet.opened", ["sheet_id": .string(sheetID.rsString)]) }
+    public static let foreground = FlowEvent("app.foreground"), background = FlowEvent("app.background")
+}
+
+/// 畳んだパネルの左端に出す、周回の印（「1周 5/12」。§15.6）。
+public enum LapBadge {
+    public static func text(_ facts: FlowFacts, offers: Int) -> String {
+        let base = facts.lap > 0 ? "\(facts.lap)周 \(facts.chaptersListened)/\(facts.chaptersTotal)" : "\(facts.chaptersListened)/\(facts.chaptersTotal)"
+        return offers > 0 ? base + " ・\(offers)" : base
+    }
+}

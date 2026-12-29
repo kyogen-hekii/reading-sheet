@@ -333,6 +333,14 @@ public struct CanvasPlan: Sendable {
         return out
     }
 
+    /// ほかのキャンバス（起動直後の仮のもの。§5.4 の 3）に書かれた線を引き取る。
+    /// - Parameter origin: そのキャンバスの原点の、シートの座標での y
+    public func take(_ strokes: [PKStroke], origin: Double) {
+        guard !scene.regions.isEmpty else { return }
+        let made = strokes.map { add($0, from: origin, tags: []) }
+        if !made.isEmpty { onLocalChange(made.flatMap(\.bodies), made.map(\.record)) }
+    }
+
     private func add(_ stroke: PKStroke, from canvasTop: Double, tags: [String]) -> (bodies: [OpBody], record: StrokeRecord, placed: PlacedStroke) {
         let sid = plan.identity == .stableID ? stroke.id : UUID()
         var (record, origin) = StrokeBridge.record(stroke, sid: sid)

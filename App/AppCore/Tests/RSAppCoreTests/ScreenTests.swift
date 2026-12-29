@@ -205,13 +205,33 @@ private struct Script: AskService {
         defer { try? FileManager.default.removeItem(at: s.url) }
         let hands = Hands(), runner = FlowRunner(sheet: SessionFlowSheet(session: s, device: device) { .init(chapters: ["ch01", "ch02"]) }, handler: hands)
         try await runner.attach()
-        let args: JSONObject = ["chapter_id": "ch01", "rid": "r-ch01", "index": 1, "is_last": false, "next_chapter_id": "ch02", "next_rid": "r-ch02"]
-        for name in ["chapter.play.started", "chapter.play.near_end", "chapter.play.ended"] { _ = try await runner.handle(FlowEvent(name, args)); await runner.settle() }
+        for moment in [FlowEvents.ChapterMoment.started, .nearEnd, .ended] {
+            _ = try await runner.handle(FlowEvents.chapter(moment, "ch01", chapters: ["ch01", "ch02"], state: s.state)); await runner.settle()
+        }
         let commands = await hands.commands
         #expect(s.state.currentLap?.number == 1 && s.state.currentLap?.kind == "pass")  // 周回の op は RSFlow が自分で書く
         #expect(commands.contains { if case .focus("r-ch01", _) = $0 { true } else { false } })
         #expect(commands.contains(.panel(.folded)) && commands.contains(.armMic))
         #expect(!s.canUndo)
+    }
+
+    @Test func 事象の引数は_語彙のとおりに揃う() async throws {
+        let s = try await JournalStore(applicationSupport: temporary(), vaultID: "v").openSheet(bookID: "b", title: "本", chapters: [("ch01", "一"), ("ch02", "二")], device: device)
+        defer { try? FileManager.default.removeItem(at: s.url) }
+        let draft = PickDraft(kind: .term, source: "kocr://b/b/1-1", text: "語", rid: "r-ch01")
+        let meta = EditionMeta(eid: "e1", rid: "r-ch01", sheetID: UUID(), createdAt: "", lap: nil, lapKind: nil, parent: nil, reason: .typeset)
+        let made = [
+            FlowEvents.chapter(.ended, "ch02", chapters: [], state: s.state), FlowEvents.entered("r-ch02", from: "r-ch01", state: s.state), FlowEvents.picked(UUID(), draft),
+            FlowEvents.edition("edition.adopted", meta, job: "j"), FlowEvents.opened(s.manifest.sheetID), FlowEvents.foreground, FlowEvents.background,
+        ]
+        for event in made {
+            let known = try #require(FlowVocab.events.first { $0.name == event.name })
+            #expect(Set(known.parameters.map(\.name)) == Set(event.args.members.map(\.key)), "\(event.name)")
+        }
+        #expect(made[0].args["is_last"] == true && made[0].args["next_rid"] == .null && made[0].args["index"] == 2)
+        var facts = FlowFacts(today: "2027-01-01")
+        facts.lap = 1; facts.chaptersListened = 5; facts.chaptersTotal = 12
+        #expect(LapBadge.text(facts, offers: 0) == "1周 5/12" && LapBadge.text(facts, offers: 2) == "1周 5/12 ・2")
     }
 }
 
