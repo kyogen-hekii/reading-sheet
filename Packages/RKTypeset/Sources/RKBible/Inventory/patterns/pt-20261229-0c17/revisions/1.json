@@ -1,0 +1,121 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c17",
+  "name": "問題点 → 由来 → 新しい公式",
+  "level": "region",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout2-juku.pdf",
+   "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+   "page": 2,
+   "bbox": [2, 740, 341, 216],
+   "uri": "rs://origin/handout2-juku.pdf#page=2&bbox=2,740,341,216",
+   "candidate_id": "C17",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h",
+   "more": [
+    {
+     "relation": "continuation",
+     "doc": "handout2-juku.pdf",
+     "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+     "page": 3,
+     "bbox": [93, 55, 318, 126],
+     "uri": "rs://origin/handout2-juku.pdf#page=3&bbox=93,55,318,126"
+    },
+    {
+     "relation": "continuation",
+     "doc": "handout2-juku.pdf",
+     "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+     "page": 5,
+     "bbox": [70, 72, 638, 375],
+     "uri": "rs://origin/handout2-juku.pdf#page=5&bbox=70,72,638,375"
+    }
+   ]
+  },
+  "description": "h(問題点) → lead(➡) → h(由来) → p(語り) → h(新しい公式) → h(⓪ 背景) → lead(⇨) → formula(枠)",
+  "elements": [
+   "E1",
+   "E2",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [
+    "reharvest"
+   ],
+   "signals": [
+    "既存の説明の限界から新しい扱い方へ進むとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H2 p.2「③ Henry's lawの問題点」→ p.3「Henryは…モル（物質量）と言う概念を知らなかった。」→ p.5「2 Tokoro's equation」「⓪ 背景」"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "h",
+    "num": "③",
+    "num_style": "circled",
+    "text": "〈今の説明〉の問題点"
+   },
+   {
+    "k": "lead",
+    "sym": "➡",
+    "smd": "〈限界〉"
+   },
+   {
+    "k": "h",
+    "num": "(2)",
+    "num_style": "paren",
+    "text": "〈由来〉"
+   },
+   {
+    "k": "p",
+    "smd": "{{v:〈由来の語り〉}}"
+   },
+   {
+    "k": "h",
+    "num": "2",
+    "num_style": "boxed",
+    "text": "〈新しい公式〉"
+   },
+   {
+    "k": "h",
+    "num": "⓪",
+    "num_style": "circled",
+    "text": "背景"
+   },
+   {
+    "k": "lead",
+    "sym": "⇨",
+    "smd": "〈新しく使える前提〉"
+   },
+   {
+    "k": "formula",
+    "tex": "〈式〉",
+    "boxed": true
+   }
+  ]
+ }
+}

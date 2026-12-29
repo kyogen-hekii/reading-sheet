@@ -1,0 +1,101 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c09",
+  "name": "状態遷移の連続図",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout1-juku.pdf",
+   "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+   "page": 6,
+   "bbox": [0, 440, 644, 460],
+   "uri": "rs://origin/handout1-juku.pdf#page=6&bbox=0,440,644,460",
+   "candidate_id": "C09",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h",
+   "more": [
+    {
+     "relation": "instance",
+     "doc": "handout1-juku.pdf",
+     "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+     "page": 7,
+     "bbox": [75, 293, 661, 582],
+     "uri": "rs://origin/handout1-juku.pdf#page=7&bbox=75,293,661,582"
+    }
+   ]
+  },
+  "description": "h → strip(❶❷❸ の各コマと状態の説明、大矢印「体積一定で温度が低下」) → lead(☞ まとめ)",
+  "elements": [
+   "E9",
+   "E7",
+   "E6"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "状態が順に変わる過程を示すとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H1 p.6〜7"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "h",
+    "num": "①",
+    "num_style": "circled",
+    "text": "〈過程の名前〉"
+   },
+   {
+    "k": "strip",
+    "frames": [
+     {
+      "label": "❶",
+      "fig": "〈状態を示す図〉",
+      "caption_smd": "〈状態の説明〉"
+     },
+     {
+      "label": "❷",
+      "fig": "〈状態を示す図〉",
+      "caption_smd": "〈状態の説明〉"
+     },
+     {
+      "label": "❸",
+      "fig": "〈状態を示す図〉",
+      "caption_smd": "〈状態の説明〉"
+     }
+    ],
+    "arrow": {
+     "text": "〈一定の条件〉で〈変化〉"
+    },
+    "repeat": "frames"
+   },
+   {
+    "k": "lead",
+    "sym": "☞",
+    "smd": "〈まとめ〉"
+   }
+  ]
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c01",
+  "name": "枠見出しと番号の骨組み",
+  "level": "region",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout1-juku.pdf",
+   "doc_sha256": "b3cc9e23bfb17ee93082edad7feb9e130c1cac74de4dda77ee6436e663516a82",
+   "page": 1,
+   "bbox": [52, 78, 625, 142],
+   "uri": "rs://origin/handout1-juku.pdf#page=1&bbox=52,78,625,142",
+   "candidate_id": "C01",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h",
+   "more": [
+    {
+     "relation": "instance",
+     "doc": "handout2-juku.pdf",
+     "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+     "page": 1,
+     "bbox": [52, 83, 345, 134],
+     "uri": "rs://origin/handout2-juku.pdf#page=1&bbox=52,83,345,134"
+    }
+   ]
+  },
+  "description": "title → h(枠数字) → h(丸数字 ⓪) → …",
+  "elements": [
+   "E7",
+   "E1"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [
+    "reharvest"
+   ],
+   "signals": [
+    "1 つの単元の全体を組むとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H1 p.1 上部、H2 p.1 上部"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "title",
+    "text": "〈単元の題〉"
+   },
+   {
+    "k": "h",
+    "num": "1",
+    "num_style": "boxed",
+    "text": "〈節の題〉"
+   },
+   {
+    "k": "h",
+    "num": "⓪",
+    "num_style": "circled",
+    "text": "〈問い〉"
+   },
+   {
+    "k": "p",
+    "smd": "〈説明〉"
+   }
+  ]
+ }
+}

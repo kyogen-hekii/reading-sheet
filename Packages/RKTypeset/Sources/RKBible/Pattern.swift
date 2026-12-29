@@ -51,9 +51,28 @@ public struct Pattern: Codable, Equatable, Sendable {
 /// 型の出所。
 public enum Origin: Equatable, Sendable {
     /// 塾プリントの実物（初期在庫）。矩形・ハッシュ・登録の日時は、候補のうちはまだ無い。
+    /// 矩形は、ページの左上を原点とする `[x, y, w, h]`（pt、y は下向き）。ページの寸法はページごとに違う。
     public struct Handout: Codable, Equatable, Sendable {
         public var doc: String, docSha256: String?, page: Int, bbox: Rect?, uri: String
         public var candidateId: String, registeredAt: String?, registeredBy: String?
+        /// 1 つの矩形に収まらない分。`doc`・`page`・`bbox` が主たる 1 か所で、残りをここに並べる。
+        public var more: [Place]?
+    }
+    /// 実物のほかの 1 か所。
+    public struct Place: Codable, Equatable, Sendable {
+        public enum Relation: String, Codable, Sendable {
+            /// 主たる矩形の続き（型の構成が次のページへまたがる）。
+            case continuation
+            /// 同じ型の、もう 1 つの実例。
+            case instance
+        }
+        public var relation: Relation
+        public var doc: String, docSha256: String, page: Int, bbox: Rect, uri: String
+    }
+    /// 実物の 1 か所を指す URI（§4.3）。
+    public static func handoutURI(doc: String, page: Int, bbox: Rect?) -> String {
+        func n(_ v: Double) -> String { Int(exactly: v).map(String.init) ?? "\(v)" }
+        return "rs://origin/\(doc)#page=\(page)" + (bbox.map { "&bbox=\(n($0.x)),\(n($0.y)),\(n($0.w)),\(n($0.h))" } ?? "")
     }
     /// 自分のシートの部分（昇格）。
     public struct Sheet: Codable, Equatable, Sendable {
@@ -133,7 +152,11 @@ public extension Pattern {
         if supersededBy != nil && status != .retired { bad("pattern.superseded_by", "後継を指せるのは引退した型だけ") }
         switch origin {
         case .handout(let h):
-            if !h.uri.hasPrefix("rs://origin/\(h.doc)#page=\(h.page)") { bad("origin.uri", "uri が doc・page と合わない") }
+            for (doc, page, bbox, uri) in [(h.doc, h.page, h.bbox, h.uri)] + (h.more ?? []).map({ ($0.doc, $0.page, Optional($0.bbox), $0.uri) }) {
+                if uri != Origin.handoutURI(doc: doc, page: page, bbox: bbox) { bad("origin.uri", "uri が doc・page・bbox と合わない") }
+                if page < 1 { bad("origin.page", "ページは 1 から数える") }
+                if let b = bbox, b.x < 0 || b.y < 0 || b.w <= 0 || b.h <= 0 { bad("origin.bbox", "矩形がページの外か、大きさが無い") }
+            }
             if status == .withdrawn { bad("pattern.status", "withdrawn は、昇格した型の指名を取り消したときだけ") }
             if status != .candidate && status != .rejected && (h.bbox == nil || h.docSha256 == nil || h.registeredAt == nil || h.registeredBy == nil) {
                 bad("origin.handout", "登録した型には、出所の矩形・PDF のハッシュ・登録の日時と端末が要る")

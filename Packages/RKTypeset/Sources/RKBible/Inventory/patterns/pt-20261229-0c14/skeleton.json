@@ -7,8 +7,7 @@
    "label": "(I)"
   },
   {
-   "k": "lead",
-   "sym": "⇨",
+   "k": "p",
    "smd": "〈変形の理由〉"
   },
   {
@@ -17,14 +16,12 @@
    "label": "(II)"
   },
   {
-   "k": "lead",
-   "sym": "⇨",
+   "k": "p",
    "smd": "〈変形の理由〉"
   },
   {
    "k": "formula",
    "tex": "〈結論の式〉",
-   "boxed": true,
    "label": "(III)"
   }
  ]

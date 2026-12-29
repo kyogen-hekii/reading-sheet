@@ -10,8 +10,9 @@ final class PatternTests: XCTestCase {
         XCTAssertEqual(issues, [])
         let ids = c.entries.map { e -> String in if case .handout(let h) = e.pattern.origin { h.candidateId } else { "-" } }
         XCTAssertEqual(ids, (1...20).map { $0 < 10 ? "C0\($0)" : "C\($0)" })
-        XCTAssertTrue(c.entries.allSatisfy { $0.pattern.status == .candidate })
-        XCTAssertEqual(c.activeRevs, [:], "登録するまでは、清書に渡らない")
+        // 全部登録済み。版の写し（revisions/1.json）が欠けるか食い違えば、issues に出る
+        XCTAssertEqual(c.activeRevs, Dictionary(uniqueKeysWithValues: c.entries.map { ($0.pattern.id, 1) }))
+        for e in c.entries { XCTAssertEqual(c.entry(PatternRef(id: e.pattern.id, rev: 1)), e, "版の写しが今の版と同じ") }
     }
 
     /// 骨格はプレースホルダのまま組める（§7.6 のプレビュー）。使う要素も、表の要素から外れない。
@@ -71,7 +72,14 @@ final class PatternTests: XCTestCase {
         XCTAssertEqual(codes { $0.elements = ["E13"] }, ["pattern.elements"])
         XCTAssertEqual(codes { $0.when.lapKinds = ["first"] }, ["pattern.lap_kinds"])
         XCTAssertEqual(codes { $0.rev = 2 }, ["pattern.changelog"])
-        XCTAssertEqual(codes { $0.status = .active }, ["origin.handout"], "登録には、出所の矩形とハッシュが要る")
+        func handout(_ p: inout Pattern, _ f: (inout Origin.Handout) -> Void) { if case .handout(var h) = p.origin { f(&h); p.origin = .handout(h) } }
+        XCTAssertEqual(codes { handout(&$0) { $0.docSha256 = nil } }, ["origin.handout"], "登録には、出所の矩形とハッシュが要る")
+        let bare: (inout Origin.Handout) -> Void = { $0.bbox = nil; $0.docSha256 = nil; $0.uri = Origin.handoutURI(doc: $0.doc, page: $0.page, bbox: nil) }
+        XCTAssertEqual(codes { handout(&$0, bare) }, ["origin.handout"])
+        XCTAssertEqual(codes { $0.status = .candidate; handout(&$0, bare) }, [], "候補のうちは無くてよい")
+        XCTAssertEqual(codes { handout(&$0) { $0.page = 2 } }, ["origin.uri"])
+        XCTAssertEqual(codes { handout(&$0) { $0.bbox = Rect(0, 0, 1, 1) } }, ["origin.uri"])
+        XCTAssertEqual(codes { handout(&$0) { $0.more?[0].bbox.w = 0 } }, ["origin.uri", "origin.bbox"], "ほかの箇所も同じように確かめる")
         XCTAssertEqual(codes { $0.supersededBy = "pt-20261229-0c02" }, ["pattern.superseded_by"])
     }
 

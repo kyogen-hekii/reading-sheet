@@ -1,0 +1,90 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c19",
+  "name": "解き方の手順",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout2-juku.pdf",
+   "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+   "page": 5,
+   "bbox": [92, 656, 432, 214],
+   "uri": "rs://origin/handout2-juku.pdf#page=5&bbox=92,656,432,214",
+   "candidate_id": "C19",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h",
+   "more": [
+    {
+     "relation": "continuation",
+     "doc": "handout2-juku.pdf",
+     "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+     "page": 6,
+     "bbox": [0, 58, 656, 218],
+     "uri": "rs://origin/handout2-juku.pdf#page=6&bbox=0,58,656,218"
+    }
+   ]
+  },
+  "description": "h(③ …の解き方) → steps((1)(2)。各手順に lead と語り)",
+  "elements": [
+   "E7",
+   "E2",
+   "E6"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [
+    "deepen",
+    "reharvest"
+   ],
+   "signals": [
+    "問題の解き方を手順にするとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H2 p.5〜6「③ Henry's law に関する問題の解き方」「(1) 問題文を図示する」「(2) Henry定数を自ら求めること」"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "h",
+    "num": "③",
+    "num_style": "circled",
+    "text": "〈問題の種類〉の解き方"
+   },
+   {
+    "k": "steps",
+    "items": [
+     {
+      "label": "(1)",
+      "smd": "〈手順〉{{v:〈語り〉}}"
+     }
+    ],
+    "repeat": "items"
+   },
+   {
+    "k": "lead",
+    "sym": "⇨",
+    "smd": "〈手順の理由〉"
+   }
+  ]
+ }
+}

@@ -76,11 +76,16 @@ public struct PatternCollection: Sendable {
 
     private static func describe(_ e: Error) -> String { (e as? Issue)?.message ?? "\(e)" }
 
-    /// 組み込みの初期在庫 C01〜C20（§7.3）。どれも `candidate` で、ユーザーが登録するまで清書には渡らない。
+    /// 組み込みの初期在庫 C01〜C20（§7.3）。実物の矩形と PDF のハッシュを付けて登録済み（`active`）なので、清書に渡る。
     public static func initialInventory() throws -> (PatternCollection, [Issue]) {
-        guard let u = Bundle.module.url(forResource: "Inventory", withExtension: nil) else { throw Issue("inventory", "初期在庫が組み込まれていない") }
+        guard let u = Bundle.rkBibleInventory else { throw Issue("inventory", "初期在庫が組み込まれていない") }
         return try load(u.appendingPathComponent("patterns"))
     }
+}
+
+extension Bundle {
+    /// 組み込みの初期在庫の置き場所。
+    static var rkBibleInventory: URL? { Bundle.module.url(forResource: "Inventory", withExtension: nil) }
 }
 
 /// `revisions/<rev>.json`: その版の pattern.json と骨格の完全な写し（不変）。`{"pattern":…,"skeleton":…}`。

@@ -1,0 +1,92 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c13",
+  "name": "法則の導入（人名と年 → 一言の言い換え → 図 → 式）",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout2-juku.pdf",
+   "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+   "page": 1,
+   "bbox": [55, 756, 630, 196],
+   "uri": "rs://origin/handout2-juku.pdf#page=1&bbox=55,756,630,196",
+   "candidate_id": "C13",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h",
+   "more": [
+    {
+     "relation": "continuation",
+     "doc": "handout2-juku.pdf",
+     "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+     "page": 2,
+     "bbox": [0, 62, 596, 463],
+     "uri": "rs://origin/handout2-juku.pdf#page=2&bbox=0,62,596,463"
+    }
+   ]
+  },
+  "description": "h(1 法則名) → p(「…年に…が見出した法則。」) → p(「…2倍押すと2倍溶けるということ。」) → fig → formula",
+  "elements": [
+   "E8",
+   "E4",
+   "E1"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "法則や公式を導入するとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H2 p.1〜2"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "h",
+    "num": "1",
+    "num_style": "boxed",
+    "text": "〈法則名〉"
+   },
+   {
+    "k": "p",
+    "smd": "〈年〉に〈人名〉が見出した法則。"
+   },
+   {
+    "k": "p",
+    "smd": "〈一言の言い換え〉ということ。"
+   },
+   {
+    "k": "fig",
+    "ref": "〈法則の図〉",
+    "size": "S",
+    "side": "right",
+    "wrap": true
+   },
+   {
+    "k": "formula",
+    "tex": "〈式〉",
+    "boxed": true
+   }
+  ]
+ }
+}

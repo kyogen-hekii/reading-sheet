@@ -1,0 +1,74 @@
+{
+ "pattern": {
+  "format": "rs-pattern/1",
+  "id": "pt-20261229-0c18",
+  "name": "利点の列挙と注意",
+  "level": "section",
+  "rev": 1,
+  "status": "active",
+  "origin": {
+   "kind": "handout",
+   "doc": "handout2-juku.pdf",
+   "doc_sha256": "79fbf4af9ce260386b7f9fe3a60fc1120e6c5e3740a6fb6a8bcf8bc263476e63",
+   "page": 5,
+   "bbox": [88, 458, 590, 194],
+   "uri": "rs://origin/handout2-juku.pdf#page=5&bbox=88,458,590,194",
+   "candidate_id": "C18",
+   "registered_at": "2026-12-29T13:56:02+09:00",
+   "registered_by": "lane-h"
+  },
+  "description": "h(② …の利点) → list → p(語りの注意)",
+  "elements": [
+   "E1",
+   "E2"
+  ],
+  "skeleton": "skeleton.json",
+  "when": {
+   "book_types": [],
+   "lap_kinds": [],
+   "signals": [
+    "方法の利点と落とし穴をまとめるとき"
+   ],
+   "note": "出所は高校化学の受験向け解説プリント。H2 p.5「② …の利点」と「（V水のかけ忘れがHenryの法則に関する問題では多い！）」"
+  },
+  "stats": {
+   "offered": 0,
+   "used": 0,
+   "adopted": 0,
+   "akapen_marks": 0
+  },
+  "parents": [],
+  "changelog": [
+   {
+    "rev": 1,
+    "at": "2026-12-29T13:56:02+09:00",
+    "by": "inventory",
+    "reason": "初期在庫として登録。出所の矩形は、実物のページ画像を目視して決めた"
+   }
+  ]
+ },
+ "skeleton": {
+  "format": "rs-skeleton/1",
+  "blocks": [
+   {
+    "k": "h",
+    "num": "②",
+    "num_style": "circled",
+    "text": "〈方法〉の利点"
+   },
+   {
+    "k": "list",
+    "items": [
+     {
+      "smd": "〈利点〉"
+     }
+    ],
+    "repeat": "items"
+   },
+   {
+    "k": "p",
+    "smd": "{{v:（〈間違えやすい所〉）}}"
+   }
+  ]
+ }
+}
