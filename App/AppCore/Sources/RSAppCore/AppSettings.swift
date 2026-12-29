@@ -6,8 +6,6 @@ import RSSpeechCore
 public struct AppSettings: Codable, Equatable, Sendable {
     /// 初回設定（画面A）を済ませたか
     public var hasFinishedSetup = false
-    /// iCloud Drive の保存場所のブックマーク
-    public var vaultBookmark: Data?
 
     public var writeScale = 2.6
     public var isDarkPaper = false
@@ -41,7 +39,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         read(.writeScale, \.writeScale); read(.speechRate, \.speechRate)
         read(.voice, \.voice); read(.readsFigures, \.readsFigures); read(.readsNotes, \.readsNotes); read(.afterChapter, \.afterChapter)
         read(.favorites, \.favorites)
-        vaultBookmark = try? c.decodeIfPresent(Data.self, forKey: .vaultBookmark)
         writeScale = min(3.2, max(2.2, writeScale))
         speechRate = min(2, max(0.5, speechRate))
     }

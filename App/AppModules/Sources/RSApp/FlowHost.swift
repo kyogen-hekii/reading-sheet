@@ -40,13 +40,16 @@ import RSSpeechCore
         runner = made
         session.observe { [weak self] change in
             // 運び方の記録はシートの見た目を変えないので、組み直しの知らせには乗らない。
-            if change.ops.contains(where: { if case .flow = $0.body { true } else { false } }) { self?.refresh() }
+            // ほかの端末の変更には、何が変わったかの一覧が付かない。
+            if change.source == .foreign || change.ops.contains(where: { if case .flow = $0.body { true } else { false } }) { self?.refresh() }
         }
         try? await made.attach()
         facts = makeFacts()
         watch = SheetWatch(session.state, facts)
         let (stream, input) = AsyncStream.makeStream(of: FlowEvent.self)
         events = input
+        // 仕事の途中で起きたこと（型の改訂の提案ができた、など）も、同じ列に流す。
+        screen.helper?.onEvent { [weak self] event in Task { @MainActor in self?.emit(event) } }
         Task { [weak self] in
             for await event in stream {
                 // 1 つずつ判定する。長い操作は、この列の外で走る。
@@ -145,8 +148,12 @@ import RSSpeechCore
     private func perform(_ action: String, _ args: JSONObject, _ context: FlowActionContext) async -> ActionResult {
         guard let screen else { return .failed("シートを閉じました") }
         guard let command = AppCommand(action, args) else {
-            // 結論・型の整え・マインドマップなどは、その仕事をするモジュールが受け持つ。
-            return await screen.services.flowActions?.perform(action, args, context) ?? .failed("この操作は、まだつながっていません（\(action)）")
+            // 結論・型の整えなどは、Claude に頼む側が受け持つ。
+            guard let helper = screen.helper else { return .failed("この操作は、本のシートで使えます") }
+            let result = await helper.perform(action, args, context)
+            if action == "conclusion.place", case .done(let made, _, _) = result, let oid = made?["oid"]?.stringValue.flatMap(UUID.init(rsString:)) { screen.placed(conclusion: oid) }
+            if action == "mindmap.update", case .done(let made, _, _) = result, let oid = made?["oid"]?.stringValue.flatMap(UUID.init(rsString:)) { screen.placed(mindmap: oid) }
+            return result
         }
         switch command {
         case .startLap(let kind): return .done(["kind": .string(kind)])
@@ -170,6 +177,9 @@ import RSSpeechCore
         case .openPreview(let job): return screen.openPreview(job) ? .done() : .failed("この版は、版の履歴から開けます")
         case .adopt(let job): return screen.adopt(job: job) ? .done() : .failed("採用できませんでした")
         case .digest(let lap): screen.openDigest(lap)
+        case .proposal(let id): return await screen.showProposal(id) ? .done() : .failed("この提案は、もう決まっています")
+        case .offerSave: screen.openFlowSheet()
+        case .commentary(let rid): return screen.makeCommentary(rid) ? .done() : .failed("いまは作れません")
         case .checklist(let text): screen.toaster.show(text, seconds: 12, action: Command("済んだ") {}); screen.view.setNeedsLayout()
         }
         return .done()

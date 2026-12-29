@@ -16,6 +16,20 @@ public struct UndoHistory: Equatable, Sendable {
     /// これより前にも、まだ戻れる段があるか
     public var isTruncated: Bool
 
+    /// - Parameters:
+    ///   - limit: 戻せる方は、新しいものからこの段数まで
+    ///   - groups: グループごとの op（名前を付けるのに使う）
+    ///   - times: グループごとの、最初の op の時刻（ミリ秒）
+    ///   - isComplete: 履歴をすべて読み終えているか
+    public init(_ stack: UndoStack, limit: Int, groups: [String: [OpBody]], times: [String: Int64], isComplete: Bool = true, region: (String) -> String?) {
+        let done = stack.undoable.suffix(limit)
+        steps = (Array(done) + stack.redoable.reversed().prefix(limit)).map { grp in
+            UndoStep(id: grp, title: UndoTitle.make(groups[grp] ?? [], region: region), at: times[grp].map { Date(timeIntervalSince1970: Double($0) / 1000) })
+        }
+        position = done.count
+        isTruncated = stack.undoable.count > done.count || !isComplete
+    }
+
     /// つまみを `index` に置いたときの、短い説明。
     public func label(at index: Int) -> String {
         guard index > 0, steps.indices.contains(index - 1) else { return isTruncated ? "これより前" : "開いたときより前" }

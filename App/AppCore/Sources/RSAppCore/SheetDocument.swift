@@ -71,14 +71,16 @@ import RSObjectsCore
         for op in change.ops { if case .inkAdd(let a) = op.body, let r = session.ink(a.sid) { resources.ink[a.sid] = InkFacts(r) } }
         if change.source == .ink { for s in session.state.strokes where resources.ink[s.sid] == nil { resources.ink[s.sid] = session.ink(s.sid).map(InkFacts.init) } }
         let bodies = change.ops.map(\.body)
-        if bodies.contains(where: { if case .assetAdd = $0 { true } else { false } }) { noteAssets(); Task { await loadSizes() } }
+        let isForeign = change.source == .foreign
+        if isForeign || bodies.contains(where: { if case .assetAdd = $0 { true } else { false } }) { noteAssets(); Task { await loadSizes() } }
         let wanted = Set(session.state.regions.compactMap(\.currentEdition)).subtracting(resources.docs.keys).subtracting(loading)
         if !wanted.isEmpty {
             loading.formUnion(wanted)
             Task { await loadEditions(wanted); loading.subtract(wanted) }
         }
         // ページの出し入れは並びの全部に関わる。
-        let wide = change.source == .undo || bodies.contains { switch $0 { case .pageAdd, .pageDel, .pageMove, .regionAdd, .regionSet: true; default: false } }
+        // ほかの端末の変更は、op ではなく結果だけが届くので、並びも変わっているかもしれない。
+        let wide = change.source == .undo || isForeign || bodies.contains { switch $0 { case .pageAdd, .pageDel, .pageMove, .regionAdd, .regionSet: true; default: false } }
         refresh(wide ? nil : change.regions)
     }
 

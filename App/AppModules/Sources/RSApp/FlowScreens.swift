@@ -101,7 +101,7 @@ extension SheetViewController {
     }
     func openDigest(_ lap: Int) {
         Task { [self] in
-            let digest = LapDigest(lap: lap, editions: await session.editions(), document: document), names = Dictionary(services.shelf.load().entries.map { ($0.pattern.id, $0.pattern.name) }, uniquingKeysWith: { a, _ in a })
+            let digest = LapDigest(lap: lap, editions: await session.editions(), document: document), names = await patternNames()
             let list = ListController(title: "\(lap) 周目のふりかえり") { [weak self] in
                 [
                     RowSection("この周回で", [Row("拾い", accessory: .value("\(digest.picks)")), Row("問答", accessory: .value("\(digest.questions)")), Row("結論", accessory: .value("\(digest.conclusions)")), Row("採用した版", accessory: .value("\(digest.editions)"))]),

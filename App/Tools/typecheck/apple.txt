@@ -23,6 +23,14 @@ NSItemProvider = foundation/nsitemprovider
 |     public func bookmarkData(options: BookmarkCreationOptions = [], includingResourceValuesForKeys: Set<URLResourceKey>? = nil, relativeTo: URL? = nil) throws -> Data { fatalError() }
 |     public init(resolvingBookmarkData: Data, options: BookmarkResolutionOptions = [], relativeTo: URL? = nil, bookmarkDataIsStale: inout Bool) throws { fatalError() }
 | }
+NSFileCoordinator = foundation/nsfilecoordinator
+  init(filePresenter:)
+  cancel()
+  | public struct ReadingOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue } }
+  | public struct WritingOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let forMerging = WritingOptions(rawValue: 2) }
+  | public func coordinate(readingItemAt url: URL, options: ReadingOptions = [], error: UnsafeMutablePointer<NSError?>?, byAccessor reader: (URL) -> Void) {}
+  | public func coordinate(writingItemAt url: URL, options: WritingOptions = [], error: UnsafeMutablePointer<NSError?>?, byAccessor writer: (URL) -> Void) {}
+| public protocol NSFilePresenter: AnyObject {}
 NSUserActivity = foundation/nsuseractivity
   init(activityType:)
   activityType
@@ -149,6 +157,18 @@ CGContext
   init(consumer:mediaBox:_:)
   init(data:width:height:bitsPerComponent:bytesPerRow:space:bitmapInfo:)
   | public func draw(_ image: CGImage, in rect: CGRect, byTiling: Bool = false) {}
+
+@module Security : Foundation CoreGraphics
+| // キーチェーン（C の関数なので手で書いた写し）
+| public typealias OSStatus = Int32
+| public let errSecSuccess: OSStatus = 0, errSecItemNotFound: OSStatus = -25300, errSecDuplicateItem: OSStatus = -25299
+| nonisolated(unsafe) public let kSecClass: CFString = "", kSecClassGenericPassword: CFString = "", kSecAttrService: CFString = "", kSecAttrAccount: CFString = ""
+| nonisolated(unsafe) public let kSecAttrAccessible: CFString = "", kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly: CFString = "", kSecValueData: CFString = ""
+| nonisolated(unsafe) public let kSecReturnData: CFString = "", kSecMatchLimit: CFString = "", kSecMatchLimitOne: CFString = ""
+| public func SecItemAdd(_ attributes: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus { 0 }
+| public func SecItemCopyMatching(_ query: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus { 0 }
+| public func SecItemUpdate(_ query: CFDictionary, _ attributes: CFDictionary) -> OSStatus { 0 }
+| public func SecItemDelete(_ query: CFDictionary) -> OSStatus { 0 }
 
 @module CoreText : Foundation CoreGraphics
 CTFont
@@ -763,9 +783,15 @@ UIAlertAction.Style
 UIAlertAction : NSObject
   | public convenience init(title: String?, style: UIAlertAction.Style, handler: ((UIAlertAction) -> Void)? = nil) { fatalError() }
   isEnabled
+UITextAutocorrectionType
+UITextAutocapitalizationType
 UITextField : UIControl
   text
   placeholder
+  | // UITextInputTraits の項目
+  | public var isSecureTextEntry: Bool { get { false } set {} }
+  | public var autocorrectionType: UITextAutocorrectionType { get { .no } set {} }
+  | public var autocapitalizationType: UITextAutocapitalizationType { get { .none } set {} }
 UIAlertController.Style
 UIAlertController : UIViewController
   | public convenience init(title: String?, message: String?, preferredStyle: UIAlertController.Style) { fatalError() }
@@ -797,6 +823,7 @@ UINavigationItem : NSObject
 UINavigationControllerDelegate
 UINavigationController : UIViewController
   init(rootViewController:)
+  viewControllers
   pushViewController(_:animated:)
   popViewController(animated:)
   popToViewController(_:animated:)

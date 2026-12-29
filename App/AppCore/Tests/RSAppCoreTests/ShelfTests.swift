@@ -110,7 +110,7 @@ import Testing
             #expect(throws: PatternShelf.Failure.notEditable) { try shelf.set(.paused, e) }
             #expect(throws: PatternShelf.Failure.notEditable) { try shelf.revise(e, name: "別の名前", description: "") }
         }
-        #expect(!FileManager.default.fileExists(atPath: shelf.folder.path))  // 読むだけでは、Vault に何も置かない
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "_system").path))  // 読むだけでは、Vault に何も置かない
 
         // Vault に登録したものは、候補と二重に並ばず、状態も変えられる
         let c20 = try #require(stock.last)
@@ -119,6 +119,33 @@ import Testing
         #expect(problems.isEmpty && entries.count == stock.count && entries.first == c20 && entries.dropFirst().allSatisfy { $0.pattern.status == .candidate })
         try shelf.set(.paused, c20)
         #expect(shelf.load().entries.first { $0.pattern.id == c20.pattern.id }?.pattern.status == .paused)
+    }
+
+    @Test func 初期在庫の骨格を_全部絵にできる() throws {
+        for e in try PatternCollection.initialInventory().0.entries {
+            let made = SheetComposer().preview(e.skeleton)
+            #expect(made.scene.height > 20 && made.scene.blocks.count >= e.skeleton.blocks.count && !made.planes.glyph.isEmpty, "\(e.pattern.name)")
+            #expect(made.scene.blocks.allSatisfy { $0.frame.maxY <= made.scene.height }, "\(e.pattern.name)")
+        }
+    }
+
+    @Test func 候補を登録すると使えるようになり_却下は戻せる() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let shelf = PatternShelf(system: root.appending(path: "_system")), all = shelf.load().entries
+        let made = try shelf.register(all[0], lapKinds: ["deepen"], device: device)
+        guard case .handout(let h) = made.pattern.origin else { return #expect(Bool(false)) }
+        #expect(made.pattern.status == .active && made.pattern.when.lapKinds == ["deepen"] && h.registeredBy == device && h.registeredAt != nil)
+        try shelf.reject(all[1])
+        let after = shelf.load()
+        #expect(after.problems.isEmpty && after.entries.count == all.count && after.entries.first == made)
+        #expect(after.entries.last?.pattern.id == all[1].pattern.id && after.entries.last?.pattern.status == .rejected)
+        #expect(throws: PatternShelf.Failure.notEditable) { try shelf.register(made, device: device) }
+        #expect(try shelf.reject(after.entries.last!, false).pattern.status == .candidate)
+        // 登録した型は、名前を変えても、清書の側が書いた使用統計を消さない。
+        var used = made
+        used.pattern.stats.used = 3
+        try shelf.write(used)
+        #expect(try shelf.revise(made, name: "別の名前", description: "").pattern.stats.used == 3)
     }
 
     @Test func 材料が増えたときだけ知らせる() async throws {

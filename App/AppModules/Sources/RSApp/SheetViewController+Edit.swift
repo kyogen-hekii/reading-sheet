@@ -1,5 +1,6 @@
 import PhotosUI
 import RSAppCore
+import RSAppLink
 import RSCanvas
 import RSCanvasCore
 import RSExport
@@ -33,6 +34,9 @@ extension SheetViewController {
         let sheet = stage.viewport.toSheet(view.core)
         lastTouch = sheet
         let isLocked = services.settings.isReadOnly || session.state.isReadOnly
+        if !isLocked, let hit = document.hotspot(rid: rid, at: p, scale: stage.viewport.scale), case .node(let nid) = hit.action {
+            return showMenu(nodeCommands(hit.oid, nid), at: CGRect(origin: view, size: CGSize(width: 1, height: 1)).offsetBy(dx: stage.frame.minX, dy: 0))
+        }
         var commands = [
             Command("貼り付け", "doc.on.clipboard", isEnabled: !isLocked && services.clipboard.hasContent) { [weak self] in self?.paste(at: sheet) },
             Command("ここに問う", "mic") { [weak self] in if let self { self.beginAsking(self.document.target(rid: rid, at: p)) } },
@@ -57,6 +61,7 @@ extension SheetViewController {
                 },
                 Command("版の履歴", "clock.arrow.circlepath") { [weak self] in self?.openHistory(rid) },
             ]
+            if document.region(rid)?.scene.eid != nil { commands += commentaryCommands(rid, isEnabled: !isLocked) }
         } else {
             commands += pageCommands(rid, p)
         }
@@ -339,6 +344,7 @@ extension SheetViewController {
             if screen == .akapen { out.insert(Command("赤ペンを反映", "checkmark.circle") { [weak self] in if let self, let rid = self.here { self.startJob(.akapen, .region(rid)) } }, at: 1) }
             out += [
                 Command("全体を清書", "wand.and.stars") { [weak self] in self?.startJob(.typeset, .sheet) },
+                Command("マインドマップを更新", "point.3.connected.trianglepath.dotted") { [weak self] in self?.updateMindmap() },
                 Command("運び方", "point.topleft.down.to.point.bottomright.curvepath") { [weak self] in self?.openFlowSheet() },
             ]
         }
@@ -382,9 +388,9 @@ extension SheetViewController {
     }
     /// `view/` の派生物（§4.15）。
     func writeViewFiles() async {
-        guard isSheet else { return }
+        guard let session = session as? StoreSheetSession else { return }
         let markdown = SheetMarkdown.make(manifest: session.manifest, state: session.state, resources: document.resources)
-        try? await ViewFiles(package: services.store.sheetURL(session.manifest.sheetID)).write(exportSheet, markdown: markdown)
+        try? await ViewFiles { name, data in try session.writeView(name, data) }.write(exportSheet, markdown: markdown)
     }
 }
 

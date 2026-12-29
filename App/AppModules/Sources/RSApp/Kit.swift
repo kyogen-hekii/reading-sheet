@@ -95,6 +95,12 @@ extension UIViewController {
         alert.addAction(UIAlertAction(title: done, style: isDestructive ? .destructive : .default) { _ in action() })
         presentSoon(alert)
     }
+    /// 知らせるだけ。
+    func tell(_ title: String, _ message: String? = nil) {
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "閉じる", style: .cancel))
+        presentSoon(alert)
+    }
     /// 下から出すシート（中の高さから、大きくもできる）。
     func presentSheet(_ controller: UIViewController, startsLarge: Bool = false) {
         let nav = UINavigationController(rootViewController: controller)

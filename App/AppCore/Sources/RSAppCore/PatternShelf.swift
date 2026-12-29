@@ -2,6 +2,7 @@ import Foundation
 import RKBible
 import RKTypeset
 import RSCanvasCore
+import RSFlow
 import RSFormat
 import RSObjectsCore
 
@@ -69,41 +70,40 @@ extension SheetDocument {
     }
 }
 
-/// 型の置き場所（`_system/bible/patterns/`。§7.0）。組み込みの初期在庫は、登録するまで候補として並べる。
+/// 型の置き場所（`_system/bible/patterns/`。§7.0）を、画面から読み書きする口。
 ///
-/// 書き込みは本来 RSStore（レーン E）の仕事。それができるまでの間、同じ形のファイルをここで書く。
+/// 組み込みの初期在庫は、まだ Vault に無くても候補として並べる。ファイルを読むので、どの操作も裏から呼ぶ。
+/// 清書の側（`RKBible.Bible`）が使用統計を書き足すことがあるので、書くときは読み直してから変える。
 public struct PatternShelf: Sendable {
     public enum Failure: Error, Equatable { case noPrint, notEditable }
     public typealias Entry = PatternCollection.Entry
-    public let folder: URL
-    /// - Parameter system: `_system/` のフォルダ
-    public init(system: URL) { folder = system.appending(path: "bible/patterns", directoryHint: .isDirectory) }
+    private let files: any FlowFiles
+    /// - Parameter files: `_system/` からの相対で読み書きする口
+    public init(files: any FlowFiles) { self.files = files }
+    public init(system: URL) { self.init(files: DiskFlowFiles(root: system)) }
+
+    private static let folder = "bible/patterns"
+    private func path(_ id: String, _ file: String) -> String { "\(Self.folder)/\(id)/\(file)" }
 
     /// 使える型を先に、初期在庫の候補を後に。読めないものは飛ばして、理由を返す。
     public func load() -> (entries: [Entry], problems: [String]) {
         var entries: [Entry] = [], problems: [String] = []
-        if FileManager.default.fileExists(atPath: folder.path) {
-            do { let (own, issues) = try PatternCollection.load(folder); entries = own.entries; problems += issues.map(\.message) } catch { problems.append("\(error)") }
-        }
+        do {
+            let (own, issues) = try PatternCollection.load(list: { try files.list($0.isEmpty ? Self.folder : Self.folder + "/" + $0) }, read: { try files.read(Self.folder + "/" + $0) })
+            entries = own.entries; problems += issues.map(\.message)
+        } catch { problems.append("\(error)") }
         if let (stock, _) = try? PatternCollection.initialInventory() {
             let known = Set(entries.compactMap { Self.candidate($0.pattern) }), ids = Set(entries.map(\.pattern.id))
-            entries += stock.entries.filter { !ids.contains($0.pattern.id) && !(Self.candidate($0.pattern).map(known.contains) ?? false) }.map(Self.unregistered)
+            // 組み込みの在庫のデータは登録済み（`active`）の形をしているが、ユーザーが登録するまでは型ではない（§7.3）。
+            entries += stock.entries.filter { !ids.contains($0.pattern.id) && !(Self.candidate($0.pattern).map(known.contains) ?? false) }.map(\.unregistered)
         }
         func rank(_ s: Pattern.Status) -> Int { switch s { case .active: 0; case .paused: 1; case .candidate: 2; default: 3 } }
         return (entries.enumerated().sorted { (rank($0.element.pattern.status), $0.offset) < (rank($1.element.pattern.status), $1.offset) }.map(\.element), problems)
     }
     private static func candidate(_ p: Pattern) -> String? { if case .handout(let h) = p.origin { h.candidateId } else { nil } }
-    /// 組み込みの在庫のデータは登録済み（`active`）の形をしているが、ユーザーが登録するまでは型ではない（§7.3）。
-    /// この Vault にはまだファイルも無いので、登録の記録を外して候補に戻す。
-    private static func unregistered(_ entry: Entry) -> Entry {
-        var e = entry
-        e.pattern.status = .candidate
-        if case .handout(var h) = e.pattern.origin {
-            h.registeredAt = nil; h.registeredBy = nil
-            e.pattern.origin = .handout(h)
-        }
-        return e
-    }
+
+    /// 型の名前（ID → 名前）。
+    public func names() -> [String: String] { Dictionary(load().entries.map { ($0.pattern.id, $0.pattern.name) }, uniquingKeysWith: { a, _ in a }) }
 
     /// 出所のバッジ（§7.6）。
     public static func badge(_ p: Pattern) -> String {
@@ -113,23 +113,39 @@ public struct PatternShelf: Sendable {
         }
     }
 
-    public func example(of p: Pattern) -> URL? { p.example.map { folder.appending(path: p.id).appending(path: $0) } }
+    /// 見本の絵。
+    public func example(of p: Pattern) -> Data? { p.example.flatMap { try? files.read(path(p.id, $0)) } }
+
+    // MARK: 書く
+
+    /// 中身を丸ごと置き換える。無ければ作る。
+    private func put(_ path: String, _ data: Data) throws {
+        let old = try files.read(path)
+        if old != data { try files.write(path, data, expectedHash: old.map(Digest.sha256Hex)) }
+    }
+    /// 今のファイルにある型。まだ Vault に無ければ、渡されたもの。
+    private func latest(_ entry: Entry) throws -> Entry {
+        guard let data = try files.read(path(entry.pattern.id, "pattern.json")) else { return entry }
+        var e = entry
+        e.pattern = try PatternJSON.decode(Pattern.self, data)
+        if let s = try files.read(path(e.pattern.id, e.pattern.skeleton)) { e.skeleton = try RSJSON.decode(Skeleton.self, s) }
+        return e
+    }
 
     /// 新しい型、または新しい版。見本の絵は新しい型のときだけ書く。
     public func write(_ entry: Entry, example: Data? = nil) throws {
-        let at = folder.appending(path: entry.pattern.id, directoryHint: .isDirectory), revisions = at.appending(path: "revisions", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: revisions, withIntermediateDirectories: true)
+        let id = entry.pattern.id
         // 版の写しと骨格を先に、`pattern.json` を最後に書く。これがあれば、ほかも揃っている。
-        try Revision(entry).encoded().write(to: revisions.appending(path: "\(entry.pattern.rev).json"), options: .atomic)
-        try RSJSON.encode(entry.skeleton, pretty: true).write(to: at.appending(path: entry.pattern.skeleton), options: .atomic)
-        if let example, let name = entry.pattern.example { try example.write(to: at.appending(path: name), options: .atomic) }
-        try PatternJSON.encode(entry.pattern).write(to: at.appending(path: "pattern.json"), options: .atomic)
+        try put(path(id, "revisions/\(entry.pattern.rev).json"), Revision(entry).encoded())
+        try put(path(id, entry.pattern.skeleton), RSJSON.encode(entry.skeleton, pretty: true))
+        if let example, let name = entry.pattern.example { try put(path(id, name), example) }
+        try put(path(id, "pattern.json"), PatternJSON.encode(entry.pattern))
     }
 
     /// 名前・説明の編集。版を 1 つ進める。
     @discardableResult public func revise(_ entry: Entry, name: String, description: String, reason: String = "手での編集", now: Date = Date()) throws -> Entry {
-        guard entry.pattern.status != .candidate else { throw Failure.notEditable }
-        var e = entry
+        guard ![.candidate, .rejected].contains(entry.pattern.status) else { throw Failure.notEditable }
+        var e = try latest(entry)
         e.pattern.name = name; e.pattern.description = description; e.pattern.rev += 1
         e.pattern.changelog.append(.init(rev: e.pattern.rev, at: Timestamp.local(now), by: "user", reason: reason))
         try write(e)
@@ -137,19 +153,51 @@ public struct PatternShelf: Sendable {
     }
     /// 一時停止・再開・引退・指名の取り消し。中身は変わらないので、版は進めない。
     @discardableResult public func set(_ status: Pattern.Status, _ entry: Entry) throws -> Entry {
-        guard entry.pattern.status != .candidate else { throw Failure.notEditable }
-        var e = entry
+        guard ![.candidate, .rejected].contains(entry.pattern.status) else { throw Failure.notEditable }
+        var e = try latest(entry)
         e.pattern.status = status
-        try PatternJSON.encode(e.pattern).write(to: folder.appending(path: e.pattern.id).appending(path: "pattern.json"), options: .atomic)
+        try put(path(e.pattern.id, "pattern.json"), PatternJSON.encode(e.pattern))
         return e
     }
+
+    /// 塾プリントの候補を型にする（§7.3 の「登録」）。登録の日時と端末は、ここで付ける。
+    /// - Parameter lapKinds: どの周回で使うか。nil なら候補の初期値のまま
+    @discardableResult public func register(_ entry: Entry, lapKinds: [String]? = nil, device: String, now: Date = Date()) throws -> Entry {
+        guard [.candidate, .rejected].contains(entry.pattern.status), case .handout(var h) = entry.pattern.origin else { throw Failure.notEditable }
+        let at = Timestamp.local(now)
+        var e = entry
+        h.registeredAt = at; h.registeredBy = device
+        e.pattern.origin = .handout(h); e.pattern.status = .active
+        if let lapKinds { e.pattern.when.lapKinds = lapKinds }
+        // まだ使われていない版なので、番号は進めずに、登録した形を第 1 版の写しにする。
+        e.pattern.changelog = [.init(rev: e.pattern.rev, at: at, by: "user", reason: "塾プリントの候補を登録")]
+        let problems = e.pattern.problems()
+        guard !problems.contains(where: { $0.severity == .error }) else { throw BibleError.invalid(problems) }
+        try write(e)
+        return e
+    }
+    /// 候補を使わないことにする（「却下」）、または候補に戻す。
+    @discardableResult public func reject(_ entry: Entry, _ isRejected: Bool = true) throws -> Entry {
+        guard entry.pattern.status == (isRejected ? .candidate : .rejected) else { throw Failure.notEditable }
+        var e = entry
+        e.pattern.status = isRejected ? .rejected : .candidate
+        try write(e)
+        return e
+    }
+
     /// シートの指名と、型の状態を合わせる（指名を undo したら `withdrawn`、redo したら戻す。§7.4）。
     public func follow(_ nominations: [RSFormat.Nomination]) throws {
-        let own = load().entries
+        guard !nominations.isEmpty else { return }
         for n in nominations {
-            guard let e = own.first(where: { $0.pattern.id == n.nomination.patternID }) else { continue }
-            if n.isWithdrawn, e.pattern.status == .active { try set(.withdrawn, e) }
-            if !n.isWithdrawn, e.pattern.status == .withdrawn { try set(.active, e) }
+            let at = path(n.nomination.patternID, "pattern.json")
+            guard let data = try files.read(at) else { continue }
+            var p = try PatternJSON.decode(Pattern.self, data)
+            switch (n.isWithdrawn, p.status) {
+            case (true, .active): p.status = .withdrawn
+            case (false, .withdrawn): p.status = .active
+            default: continue
+            }
+            try put(at, PatternJSON.encode(p))
         }
     }
 }

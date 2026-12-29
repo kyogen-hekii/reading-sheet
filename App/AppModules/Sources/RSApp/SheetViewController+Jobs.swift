@@ -1,4 +1,5 @@
 import RSAppCore
+import RSAppLink
 import RSCanvasCore
 import RSExport
 import RSFlow
@@ -10,6 +11,8 @@ struct RunningJob {
     var request: JobRequest
     var state = SheetScreen.Job.preparing
     var editions: [Edition] = []
+    /// 一部しかできなかったときの断り
+    var note: String?
     /// 運び方のどのステップから始めたか。終わったら知らせる
     var step: FlowInstanceID?
     var task: Task<Void, Never>?
@@ -53,21 +56,28 @@ extension SheetViewController {
         }
     }
     private func run(confirmed: Bool) {
-        guard let request = job?.request else { return }
+        guard let first = job?.request else { return }
         job?.task?.cancel()
         set(.running(0), .jobRun)
         // 画面を離れても、少しの間は続ける。長いものは、仕事をする側（RSLLM）が裏で受け取る。
         let hold = BackgroundHold("清書")
-        let events = services.jobs.run(request, state: session.state, confirmed: confirmed)
+        job?.note = nil
+        let service: any JobService = helper ?? UnavailableJobs()
         job?.task = Task { [weak self] in
             defer { hold.end() }
-            for await event in events {
+            var request = first
+            if request.kind == .akapen { request.pages = await self?.akapenPages(request.scope) ?? [] }
+            guard let state = self?.session.state, !Task.isCancelled else { return }
+            for await event in service.run(request, state: state, confirmed: confirmed) {
                 guard let self, !Task.isCancelled, self.job?.request.id == request.id else { return }
                 switch event {
                 case .progress(let p): self.set(.running(p), .jobProgress(p))
                 case .needsConfirm(let usd): return self.set(.confirm(costUSD: usd), .jobNeedsConfirm(usd))
                 case .failed(let why): return self.failed(why)
                 case .preview(let editions): return self.ready(editions)
+                case .ask(let questions, let answer): self.settle(questions, answer)
+                case .note(let note): self.job?.note = note
+                case .sent: return self.sent()
                 }
             }
             if let self, !Task.isCancelled, self.job?.request.id == request.id { self.failed("途中で止まりました") }
@@ -100,15 +110,74 @@ extension SheetViewController {
             if let step = job.step { flow.finish(step, .done(["job": .string(job.request.id)])); self.job?.step = nil }
             for e in editions { flow.emit(FlowEvents.edition("job.preview.ready", e.meta, job: job.request.id)) }
             services.notifier.tellIfHidden("清書ができました", sheet: session.manifest.sheetID)
-            if isWatching, presentedViewController == nil { openPreview() } else { toast("清書ができました", action: Command("見る") { [weak self] in self?.openPreview() }) }
+            if isWatching, presentedViewController == nil { openPreview() } else {
+                toast([job.note, "清書ができました"].compactMap { $0 }.joined(separator: "\n"), action: Command("見る") { [weak self] in self?.openPreview() })
+            }
         }
+    }
+    /// 半額のまとめ処理に送った。できるのを待たずに、手を空ける。
+    private func sent() {
+        if let job, let step = job.step { flow.finish(step, .done(["job": .string(job.request.id)])); self.job?.step = nil }
+        closeJob(isRejected: false)
+        toast("清書を頼みました。できたら、このシートを開いたときに知らせます")
+    }
+    /// 自信の無い読み取りを、1 つずつ確かめる（§7.8）。
+    private func settle(_ questions: [JobQuestion], _ answer: @escaping @Sendable ([String: Bool]) -> Void, _ given: [String: Bool] = [:]) {
+        guard let q = questions.first(where: { given[$0.id] == nil }) else { return answer(given) }
+        let alert = UIAlertController(title: "赤ペンの読み取り", message: q.text, preferredStyle: .alert)
+        for (title, isRight) in [("はい", true), ("いいえ", false)] {
+            alert.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in self?.settle(questions, answer, given.merging([q.id: isRight]) { $1 }) })
+        }
+        alert.addAction(UIAlertAction(title: "やめる", style: .cancel) { [weak self] _ in self?.closeJob() })
+        presentSoon(alert)
+    }
+    /// 赤ペンのある所を、印と相手のブロックが入る範囲で絵にする。
+    private func akapenPages(_ scope: JobScope) async -> [AkapenPage] {
+        let rids = switch scope { case .sheet: document.composed.scene.regions.map(\.rid); case .region(let rid): [rid]; case .section(let rid, _): [rid] }
+        var out: [AkapenPage] = []
+        for rid in rids {
+            guard let region = document.region(rid) else { continue }
+            let marks = AkapenMarks.pending(in: region), frames = marks.map(\.frame) + marks.flatMap(\.bids).compactMap { region.scene.block($0)?.frame }
+            guard let first = frames.first, let area = frames.dropFirst().reduce(first, { $0.union($1) }).insetBy(-24).intersection(Rect2D(0, 0, region.scene.width, region.scene.height)) else { continue }
+            // 小さな字の印も読めるように、モデルが受け取れるいちばん大きい絵（長い辺 2,576 画素）にする。
+            guard let png = await picture(of: region, area: area, limit: 2576)?.pngData() else { continue }
+            out.append(AkapenPage(rid: rid, marks: marks, image: png))
+        }
+        return out
+    }
+
+    // MARK: 待たせてあった仕事
+
+    /// 開いたとき・前に出たとき・つながったときに、待っていた問いを送り、まとめて頼んだ清書を受け取る。
+    func resumeWaiting() {
+        guard let helper, services.isOnline, !session.state.isReadOnly else { return }
+        asks.resendOffline()
+        guard settling == nil, flow.isOwner else { return }
+        settling = Task { [weak self] in
+            // 仮に置いた結論と、仮の名前の型を仕上げる（§15.9）。
+            if await helper.catchUp(), self?.panelState.tab == .patterns { self?.showPatternTab() }
+            if let self, !Task.isCancelled { await self.collect(helper) }
+            self?.settling = nil
+        }
+    }
+    private func collect(_ helper: SheetAssistant) async {
+        // 受け取れるのは 1 度きりなので、見せられるときにだけ取りに行く。
+        guard job == nil else { return }
+        let (editions, note) = await helper.collect(state: session.state)
+        guard !editions.isEmpty else { if let note { toast(note) }; return }
+        guard job == nil, !Task.isCancelled else {
+            for e in editions { _ = try? await session.writeEdition(e) }
+            return toast("まとめて頼んだ清書が届きました。版の履歴から開けます")
+        }
+        job = RunningJob(request: JobRequest(kind: .typeset, scope: .sheet, batch: true), note: note)
+        ready(editions)
     }
 
     /// - Parameter id: 運び方の「開く」から来たとき、どのジョブか
     @discardableResult func openPreview(_ id: String? = nil) -> Bool {
         guard let job, job.state == .preview, id == nil || id == job.request.id else { return false }
         let changes = job.editions.map { e in PreviewController.Change(edition: e, plan: Result { try document.preview(e) }) }
-        let preview = PreviewController(self, changes, onAdopt: { [weak self] chosen in self?.adopt(chosen) }, onDiscard: { [weak self] in self?.closeJob() })
+        let preview = PreviewController(self, changes, notice: job.note, onAdopt: { [weak self] chosen in self?.adopt(chosen) }, onDiscard: { [weak self] in self?.closeJob() })
         let nav = UINavigationController(rootViewController: preview)
         nav.modalPresentationStyle = .fullScreen
         if presentedViewController != nil { dismiss(animated: false) }
@@ -132,6 +201,7 @@ extension SheetViewController {
         self.job = nil
         refreshJob()
         for e in done { flow.emit(FlowEvents.edition("edition.adopted", e.meta, job: job.request.id)) }
+        record(job.editions, adopted: Set(done.map(\.meta.eid)))
         if done.count == editions.count, let first = done.first {
             go(to: first.meta.rid)
             toast(done.count == 1 ? "版を採用しました" : "\(done.count) 章の版を採用しました", action: Command("取り消す") { [weak self] in for _ in done { self?.undo() } })
@@ -139,8 +209,16 @@ extension SheetViewController {
         return !done.isEmpty
     }
 
-    func closeJob() {
+    /// 型がどれだけ採用されたかを数えておく（§7.9）。
+    private func record(_ editions: [Edition], adopted: Set<String>) {
+        guard let helper else { return }
+        Task { for e in editions { await helper.finished(e, adopted: adopted.contains(e.meta.eid)) } }
+    }
+
+    /// - Parameter isRejected: 見た上でやめたか。シートを離れただけなら、採用しなかったとは数えない
+    func closeJob(isRejected: Bool = true) {
         job?.task?.cancel()
+        if isRejected, let job, job.state == .preview { record(job.editions, adopted: []) }
         if let step = job?.step { flow.finish(step, .failed("やめました")) }
         job = nil
         send(.jobClosed)
@@ -151,7 +229,10 @@ extension SheetViewController {
 /// 裏に回っても、終わるまでの間だけ動かしてもらう。
 @MainActor final class BackgroundHold {
     private var id = UIBackgroundTaskIdentifier.invalid
-    init(_ name: String) { id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in MainActor.assumeIsolated { self?.end() } } }
+    /// - Parameter onExpire: 時間が足りなくなったときに、終える前にすること
+    init(_ name: String, onExpire: @escaping @MainActor () -> Void = {}) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in MainActor.assumeIsolated { onExpire(); self?.end() } }
+    }
     func end() {
         guard id != .invalid else { return }
         UIApplication.shared.endBackgroundTask(id)
@@ -163,15 +244,15 @@ extension SheetViewController {
 final class PreviewController: UIViewController, UIScrollViewDelegate {
     struct Change { var edition: Edition; var plan: Result<EditionAdoption, any Error> }
     private weak var host: SheetViewController?
-    private let changes: [Change], onAdopt: ([Edition]) -> Void, onDiscard: () -> Void
+    private let changes: [Change], notice: String?, onAdopt: ([Edition]) -> Void, onDiscard: () -> Void
     private var index = 0, chosen: Set<Int>
     private let scroll = UIScrollView(), before = UIImageView(), after = UIImageView()
     private let side = UISegmentedControl(items: ["前", "後"]), note = UILabel(), wait = UIActivityIndicatorView(style: .large)
     private lazy var use = UIButton.text("この章を採用する") { [weak self] in self?.toggle() }
     private var drawing: Task<Void, Never>?
 
-    init(_ host: SheetViewController, _ changes: [Change], onAdopt: @escaping ([Edition]) -> Void, onDiscard: @escaping () -> Void) {
-        self.host = host; self.changes = changes; self.onAdopt = onAdopt; self.onDiscard = onDiscard
+    init(_ host: SheetViewController, _ changes: [Change], notice: String? = nil, onAdopt: @escaping ([Edition]) -> Void, onDiscard: @escaping () -> Void) {
+        self.host = host; self.changes = changes; self.notice = notice; self.onAdopt = onAdopt; self.onDiscard = onDiscard
         chosen = Set(changes.indices.filter { if case .success = changes[$0].plan { true } else { false } })
         super.init(nibName: nil, bundle: nil)
     }
@@ -238,6 +319,7 @@ final class PreviewController: UIViewController, UIScrollViewDelegate {
             use.isHidden = changes.count == 1
         case .failure: note.text = "\(title)　この版は、手書きを全部は引き継げないので採用できません"; use.isHidden = true
         }
+        if let notice { note.text = (note.text ?? "") + "\n" + notice }
         use.configuration?.title = chosen.contains(index) ? "採用する ✓" : "採用しない"
         navigationItem.rightBarButtonItem?.isEnabled = !chosen.isEmpty
         view.setNeedsLayout()
@@ -272,12 +354,14 @@ final class PreviewController: UIViewController, UIScrollViewDelegate {
 
 extension SheetViewController {
     /// リージョン 1 つの絵（印刷層・カード・手書きの全部）。
-    func picture(of region: ComposedRegion, limit: Double = 7000) async -> UIImage? {
+    /// - Parameter area: 一部だけなら、その範囲（リージョンの座標）
+    func picture(of region: ComposedRegion, area: Rect2D? = nil, limit: Double = 7000) async -> UIImage? {
         let scene = SheetScene(regions: [region.scene], width: region.scene.width)
         let records = Dictionary(region.strokes.compactMap { s in session.ink(s.sid).map { (s.sid, $0) } }, uniquingKeysWith: { a, _ in a })
         let sheet = ExportSheet(title: region.title, scene: scene, regions: [region.scene.rid: region.stage], records: records, images: services.images.immediate)
         // 長い章でも、2 枚並べてメモリに収まる大きさにする。
-        let png = await SheetExporter().png(sheet, area: Rect2D(0, 0, region.scene.width, region.scene.height), scale: min(2, limit / max(1, region.scene.height)))
+        let area = area ?? Rect2D(0, 0, region.scene.width, region.scene.height)
+        let png = await SheetExporter().png(sheet, area: area, scale: min(2, limit / max(1, area.width, area.height)))
         return png.flatMap(UIImage.init(data:))
     }
 }

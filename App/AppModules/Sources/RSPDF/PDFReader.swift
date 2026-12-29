@@ -85,6 +85,15 @@ public final class PDFReader {
         return page.thumbnail(of: CGSize(width: width, height: width * s.height / max(s.width, 1)), for: .cropBox)
     }
 
+    /// ページの一部の絵（左上を原点とする pt）。型の出所の切り抜きに使う。
+    public func picture(of area: Rect2D, page n: Int, scale: Double = 2) -> UIImage? {
+        guard let page = document.page(at: n) else { return nil }
+        let width = space(page).width
+        guard let whole = thumbnail(page: n, width: width * scale)?.cgImage else { return nil }
+        let k = Double(whole.width) / max(width, 1)
+        return whole.cropping(to: CGRect(x: area.x * k, y: area.y * k, width: area.width * k, height: area.height * k)).map { UIImage(cgImage: $0) }
+    }
+
     /// 検索の索引に渡す、ページごとの文字（レーン G の RSSearch 用）。
     public func strings() -> [String] { (0..<document.pageCount).map(string) }
     public func string(page n: Int) -> String { document.page(at: n)?.string ?? "" }

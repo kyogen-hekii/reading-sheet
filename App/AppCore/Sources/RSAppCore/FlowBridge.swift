@@ -20,6 +20,12 @@ public enum AppCommand: Equatable, Sendable {
     case adopt(job: String)
     case digest(lap: Int)
     case checklist(String)
+    /// 型・スキルの改訂の提案（§7.8）
+    case proposal(id: String)
+    /// 「この周回の運び方を残す」の画面
+    case offerSave
+    /// 音声解説を作る（§5.11）
+    case commentary(rid: String)
 
     /// 語彙にあっても、この端末のこの版では動かせない操作は nil。
     public init?(_ action: String, _ args: JSONObject) {
@@ -46,6 +52,9 @@ public enum AppCommand: Equatable, Sendable {
         case "typeset.adopt": guard let j = text("job") else { return nil }; self = .adopt(job: j)
         case "digest.show": guard let n = args["lap"]?.intValue else { return nil }; self = .digest(lap: n)
         case "checklist.show": guard let t = text("text") else { return nil }; self = .checklist(t)
+        case "proposal.show": guard let i = text("id") else { return nil }; self = .proposal(id: i)
+        case "flow.offer_save": self = .offerSave
+        case "commentary.make": guard let r = text("rid") else { return nil }; self = .commentary(rid: r)
         default: return nil
         }
     }

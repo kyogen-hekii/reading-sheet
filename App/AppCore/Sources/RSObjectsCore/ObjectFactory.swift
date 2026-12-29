@@ -111,6 +111,31 @@ public enum ObjectFactory {
         return [asset.op, .objAdd(add(.audio, inside(Rect2D(point.x, point.y, 90, 18), region), in: region, props: props))]
     }
 
+    /// マインドマップ（§5.11）。シートの見出しに 1 つだけ置き、作り直しは同じものを書き換える。
+    /// - Parameter gen: 作った交換ログの `xid` と時刻
+    public static func mindmap(_ map: Mindmap, gen: JSONObject, replacing old: SheetObject?, width: Double = 539, oid: UUID = UUID()) -> OpBody {
+        if let old {
+            var set = map.changes
+            set["props.gen"] = .object(gen)
+            return .objSet(oid: old.oid, set: set)
+        }
+        var props = map.props
+        props["gen"] = .object(gen)
+        return .objAdd(ObjectAdd(oid: oid, kind: "mindmap", rid: RSID.headerRegion, anchor: Anchor(.region(rid: RSID.headerRegion, band: .free, x: 28, y: 8, eid: nil)), size: [width, 0], z: "a0", props: props))
+    }
+
+    /// 音声解説（§5.11）。見出し帯の印（♪）から聞く。
+    /// - Parameters:
+    ///   - cues: ブロックごとの始まり（秒）
+    ///   - old: 同じリージョンの前の解説。置き換える
+    public static func commentary(_ asset: AssetInfo, seconds: Double, cues: [(time: Double, bid: String)], script: String, rid: String, eid: String, replacing old: [UUID], oid: UUID = UUID()) -> [OpBody] {
+        let props: JSONObject = [
+            "asset": .string(asset.sha256), "ak": "commentary", "dur": .double(seconds), "transcript_smd": .string(script), "eid": .string(eid),
+            "cues": .array(cues.map { ["t": .double($0.time), "bid": .string($0.bid)] }),
+        ]
+        return old.map { .objDel(oid: $0) } + [asset.op, .objAdd(ObjectAdd(oid: oid, kind: "audio", rid: rid, anchor: Anchor(.region(rid: rid, band: .head, x: 0, y: 0, eid: nil)), size: [90, 18], z: "a0", props: props))]
+    }
+
     /// 図形の塗り（§5.9）: インクの下に、同じ形の塗りを置く。
     public static func fill(_ shape: ShapeFit, color: [Double], in region: RegionScene) -> [OpBody] {
         let path = shape.path()
@@ -180,6 +205,8 @@ public enum AskCard {
             case .block(let r, _, _), .figure(let r, _, _), .pick(let r, _), .object(let r, _), .region(let r): r
             }
         }
+        /// `targets[].ref` に書く名前。リージョン全体なら nil
+        public func ref(sheetID: String) -> String? { json(sheetID: sheetID)?["ref"]?.stringValue }
         func json(sheetID: String) -> JSONValue? {
             switch self {
             case .block(_, _, let uri): ["kind": "block", "ref": .string(uri)]

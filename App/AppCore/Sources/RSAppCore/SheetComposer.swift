@@ -1,4 +1,5 @@
 import Foundation
+import RKBible
 import RKTypeset
 import RSCanvasCore
 import RSFormat
@@ -86,6 +87,24 @@ public struct SheetComposer: Sendable {
         return sheet
     }
 
+    /// 型の骨格を、`〈…〉` のまま組んだもの（§7.3 の候補カード、§7.6 の詳細）。図は同じ大きさの空枠にする。
+    public func preview(_ skeleton: Skeleton) -> ComposedRegion {
+        var sizes: [String: Size] = [:]
+        let blocks = skeleton.blocks.enumerated().map { i, item in
+            var b = item.block
+            if b.meta.bid.isEmpty { b.meta.bid = "b\(i + 1)" }
+            b.walk(sid: "s1") { for fig in $0.figs { sizes[fig] = Size(200, 130) } }
+            return b
+        }
+        let layout = layoutDoc(PrintDoc(eid: "preview", rid: "preview", chapterID: nil, sections: [Section(sid: "s1", blocks: blocks)]), sizes)
+        let frame = assembleRegion(RegionInput(rid: "preview", print: layout), styles: styles, width: width, metrics: metrics)
+        let offset = Point2D(frame.print.x, frame.print.y)
+        // 下の余白置き場と自由領域は、型の見た目ではないので落とす。
+        let scene = RegionScene(rid: "preview", eid: nil, width: frame.width, height: frame.print.y + frame.print.h + 12, bands: [:], blocks: self.blocks(layout, at: offset))
+        return ComposedRegion(scene: scene, planes: PrintArt(styles: styles).draw(layout, asset: { _ in nil }).offsetBy(offset), hotspots: [], strokes: [], waiting: [],
+                              derived: [], title: "", issues: layout.issues.map(\.message))
+    }
+
     // MARK: リージョン 1 つ
 
     private func compose(_ region: Region, _ state: SheetState, _ resources: ComposerResources, _ objects: [SheetObject], _ strokes: [Stroke]) -> ComposedRegion {
@@ -119,9 +138,9 @@ public struct SheetComposer: Sendable {
 
         // 4. 帯を積む。余白置き場と自由領域の大きさは中身で決まるので、置いてみてから、足りなければ積み直す
         let laps = Set(objects.compactMap(\.lap) + strokes.compactMap(\.lap)).count
-        let hasAudio = objects.contains { $0.objectKind == .audio && $0.text("ak") == "commentary" }
+        let commentary = objects.last { Commentary.isOne($0) }
         let head = region.title.map { Head(num: number(region), style: .boxed, text: Smd.escape($0)) }
-        var input = RegionInput(rid: region.rid, head: head, laps: laps, hasAudio: hasAudio, print: layout, picks: strip.map(\.item))
+        var input = RegionInput(rid: region.rid, head: head, laps: laps, hasAudio: commentary != nil, print: layout, picks: strip.map(\.item))
         var frame = assembleRegion(input, styles: styles, width: width, metrics: metrics)
         var placedAll = place(region.rid, state, resources, objects, strokes, layout, frame, flowing, pieces, strip)
         for _ in 0..<2 {
@@ -140,8 +159,9 @@ public struct SheetComposer: Sendable {
         }
         var planes = layout.map { print.draw($0, asset: assetOf).offsetBy(offset) } ?? PlaneList()
         planes.glyph += print.spans(lines: frame.headLines, marks: frame.headMarks, emphasis: .heading)
-        planes = planes + badges(frame, laps: Set(objects.compactMap(\.lap) + strokes.compactMap(\.lap)).sorted(), hasAudio: hasAudio)
+        planes = planes + badges(frame, laps: Set(objects.compactMap(\.lap) + strokes.compactMap(\.lap)).sorted(), commentary: commentary.map { Commentary.isStale($0, now: region.currentEdition) })
         var spots: [ComposedRegion.Spot] = []
+        if let commentary, let badge = frame.badges.last { spots.append(.init(oid: commentary.oid, spot: Hotspot(frame: Rect2D(badge), action: .play))) }
         for object in placedAll.scene.objects {
             guard let piece = placedAll.pieces[object.oid], !figures.contains(object.oid) else { continue }
             let moved = piece.offsetBy(object.frame.origin)
@@ -311,6 +331,7 @@ public struct SheetComposer: Sendable {
         case .pick: true  // 拾い帯に出ていない拾いは、版に使われたもの
         case .qa: o.text("vis") == "woven" || o.text("vis") == "hidden"
         case .concl: o.text("state") == "woven"
+        case .audio: Commentary.isOne(o)  // 見出し帯の印で出す
         default: false
         }
     }
@@ -355,8 +376,13 @@ public struct SheetComposer: Sendable {
         return .glyphs(GlyphSpan(text: text, origin: Point2D(box.x + (box.width - size) / 2, box.maxY - box.height * 0.2), width: size, size: size, paint: paint))
     }
 
-    private func badges(_ frame: RegionFrame, laps: [Int], hasAudio: Bool) -> PlaneList {
-        PlaneList(glyph: zip(frame.badges, laps.map(LapMark.text) + (hasAudio ? ["♪"] : [])).map { mark($1, in: Rect2D($0)) })
+    /// - Parameter commentary: 音声解説があれば、前の版のものか。前の版のものは、枠を点線にする
+    private func badges(_ frame: RegionFrame, laps: [Int], commentary isStale: Bool?) -> PlaneList {
+        var glyph = zip(frame.badges, laps).map { mark(LapMark.text($1), in: Rect2D($0)) }
+        if let isStale, let box = frame.badges.last.map({ Rect2D($0) }) {
+            glyph += [mark("♪", in: box, isStale ? .secondary : .link), .stroke(box, radius: 3, width: 0.75, dash: isStale ? [2, 2] : [], isStale ? .secondary : .link)]
+        }
+        return PlaneList(glyph: glyph)
     }
 
     // MARK: 付け替え

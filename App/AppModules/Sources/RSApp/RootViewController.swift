@@ -4,6 +4,7 @@ import RSCanvas
 import RSCanvasCore
 import RSFormat
 import RSPDF
+import enum RSStore.StoreError
 import UIKit
 
 /// 起動の区切りを Instruments で測る（S10、P1）。
@@ -19,6 +20,8 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
     private lazy var notice = UILabel()
     /// シートが開いたらすること
     private var waiting: [@MainActor (SheetViewController) -> Void] = []
+    /// 保存場所を切り替えている間、閉じておくもの
+    private var parked: LaunchState?
 
     /// - Parameter place: 新しい窓で開くもの。無ければ、前に見ていた所
     public convenience init() { self.init(place: nil) }
@@ -53,9 +56,8 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
     }
     /// 前の画面が無いとき: いちばん新しいシート。それも無ければライブラリ。
     private func openNewest() {
-        let store = services.store
         Task {
-            if let newest = await Task.detached(operation: { store.sheets().first }).value { return open(Place(.sheet(newest.id))) }
+            if let newest = await services.sheets().first { return open(Place(.sheet(newest.id))) }
             openLibrary()
         }
     }
@@ -74,7 +76,7 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
 
     private func open(_ place: Place, launch: LaunchState?) {
         // もう開いているシートなら、場所だけ動かす。
-        if let current, current.shows(place) { if let rid = place.rid { current.go(to: rid, at: place.at) }; return }
+        if let current, current.shows(place) { current.land(place); return }
         opening?.cancel()
         opening = Task { [weak self] in
             guard let self else { return }
@@ -93,7 +95,7 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
                 }
                 guard !Task.isCancelled else { return }
                 await show(next, place)
-            } catch { fail("開けませんでした") }
+            } catch StoreError.unknownSheet { fail("このシートは見つかりませんでした") } catch { fail("開けませんでした") }
         }
     }
     private func fail(_ why: String) {
@@ -124,7 +126,7 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
         }
         notice.removeFromSuperview()
         current = next
-        if let rid = place.rid { next.go(to: rid, at: place.at, animated: false) }
+        next.land(place, animated: false)
         services.save(next.launchState)
         launchSignposter.emitEvent("ready")
         let asked = waiting
@@ -162,9 +164,11 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
 
     /// PDF の切り抜きを、最後に開いていた本のシートへ（§5.3 の画面E）。
     func send(_ excerpt: PDFExcerpt) {
-        let store = services.store, known = lastSheet
+        let known = lastSheet
         Task {
-            guard let id = await Task.detached(operation: { known ?? store.sheets().first?.id }).value else { return say("送り先のシートがまだありません") }
+            var target = known
+            if target == nil { target = await services.sheets().first?.id }
+            guard let id = target else { return say("送り先のシートがまだありません") }
             do {
                 let session = try await services.sheet(id)
                 lastSheet = id
@@ -182,18 +186,47 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
 
     /// 前に出た。
     public func resume() {
+        services.enterForeground()
         current?.flow.emit(FlowEvents.foreground)
+        current?.resumeWaiting()
         Task { await current?.services.dictation.prepare() }
     }
     /// 裏に回る。残りの op を書き、起動用の絵を作り直す（§3.6、§4.16）。
     public func suspend() {
-        let hold = BackgroundHold("保存")
+        // 時間が足りなければ、保存場所への移し替えをそこで切り上げる。書いたものは手元に残っていて、次に続きから移る。
+        let hold = BackgroundHold("保存") { [storage = services.storage] in storage.expire() }
         Task {
             // シートの差し替え前に裏へ回ったら、仮のキャンバスの線を先に引き取る。
             await opening?.value
             current?.flow.emit(FlowEvents.background)
             await current?.suspend()
+            if AppActions.isInBackground { await services.enterBackground() }
             hold.end()
+        }
+    }
+
+    // MARK: 保存場所の切り替え
+
+    /// 開いているシートを書き終えて、手放す。
+    func release() async {
+        await opening?.value
+        guard let old = current else { return }
+        parked = old.launchState
+        await old.suspend()
+        old.leave()
+        old.asks.stop()
+        await old.session.flush()
+        old.drop()
+        current = nil
+    }
+    /// 手放したものを開き直す。新しい保存場所に無ければ、いちばん新しいシートを開く。
+    func takeBack() {
+        guard let launch = parked else { return }
+        parked = nil
+        guard let id = launch.sheetID else { return openNewest() }
+        guard let sheet = UUID(rsString: id) else { return open(Place(.document(id)), launch: launch) }
+        Task {
+            if await services.sheets().contains(where: { $0.id == sheet }) { open(Place(.sheet(sheet)), launch: launch) } else { openNewest() }
         }
     }
     public func open(url: URL) {
@@ -212,7 +245,9 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
 @MainActor public enum AppActions {
     fileprivate struct Window { weak var root: RootViewController? }
     fileprivate static var windows: [Window] = []
-    private static var roots: [RootViewController] { windows.compactMap(\.root) }
+    static var roots: [RootViewController] { windows.compactMap(\.root) }
+    /// 全部の窓が裏にいる。
+    static var isInBackground: Bool { roots.allSatisfy { ($0.view.window?.windowScene?.activationState ?? .background) == .background } }
 
     /// 聞いている文を拾う。画面を出さずに済ませる。返すのは、読み上げてよい短い文。
     public static func pickNow() -> String {

@@ -1,4 +1,5 @@
 import RSAppCore
+import RSAppLink
 import RSCanvas
 import RSCanvasCore
 import RSFormat
@@ -103,9 +104,11 @@ extension SheetViewController {
             var text: String?
             // 日本語を読めない認識器に渡すと、でたらめな英字になる。そのときは LLM に回す（S4）。
             if Handwriting.readsJapanese { text = await Handwriting.text(strokes) }
-            if text == nil, let read = self?.services.transcribe, let png = picture?.pngData() { text = await read(png) }
+            if text == nil, let assistant = self?.services.assistant, let png = picture?.pngData() {
+                do { text = try await assistant.transcribe(png) } catch { self?.toast(Assistant.describe(error)); return }
+            }
             guard let self else { return }
-            guard let text else { return self.toast(Handwriting.readsJapanese || self.services.transcribe != nil ? "読み取れませんでした" : "この端末では、まだ日本語の手書きを読めません") }
+            guard let text, !text.isEmpty else { return self.toast("読み取れませんでした") }
             // 読んでいる間に消した・動かした線は、置き換えない。
             guard sids.allSatisfy({ sid in self.session.state.strokes.contains { $0.sid == sid } }), let oid = self.document.replace(sids, with: text) else { return self.toast("手書きが変わったので、やめました") }
             self.canvas.select(Selection(objectIDs: [oid]))
@@ -123,11 +126,13 @@ extension SheetViewController {
             let files = Dictionary(uniqueKeysWithValues: clip.assets.compactMap { sha in self.services.assetURL(sha).map { (sha, $0) } })
             // 絵の実体が無いまま残すと、貼ったときに空枠になる。
             guard files.count == clip.assets.count else { return self.toast("絵がまだ届いていないので、残せませんでした") }
-            do { try self.services.elements.save(clip, name: name.isEmpty ? "要素" : name, picture: picture, assets: files); self.toast("要素に残しました") } catch { self.toast("要素を保存できませんでした") }
+            guard let shelf = self.services.elements else { return self.toast("保存場所に届かないので、残せませんでした") }
+            do { try shelf.save(clip, name: name.isEmpty ? "要素" : name, picture: picture, assets: files); self.toast("要素に残しました") } catch { self.toast("要素を保存できませんでした") }
         }
     }
     func openElements() {
-        let shelf = services.elements, at = insertionPoint
+        guard let shelf = services.elements else { return toast("保存場所に届かないので、要素を開けません") }
+        let at = insertionPoint
         let list = ListController(title: "要素")
         list.list.emptyText = "投げ縄で選んで「要素に残す」を押すと、ここに並びます"
         list.make = { [weak self, weak list] in
@@ -152,6 +157,7 @@ extension SheetViewController {
     func play(recording object: SheetObject, from time: Double? = nil) {
         guard let sha = object.asset, let url = session.assetURL(sha) else { return }
         let file = services.memo
+        stopCommentary()
         if file.isPlaying, time == nil { file.pause(); return canvas.light([]) }
         services.player.pause()
         let ink = RecordingInk(object, strokes: session.state.strokes.map(\.sid)) { session.ink($0) }

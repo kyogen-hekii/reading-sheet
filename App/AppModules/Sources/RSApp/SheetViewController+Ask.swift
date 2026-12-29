@@ -17,6 +17,8 @@ struct AskDraft {
     var following: String?
     /// 録音中に指したもの（指した順）
     var pointed: [AskCard.Target] = []
+    /// 選んだ手書きの絵
+    var picture: Data?
 }
 
 /// 問う（§5.6）。
@@ -49,6 +51,11 @@ extension SheetViewController {
         guard let c = circled, let bid = c.bids.first, let block = document.region(c.rid)?.scene.block(bid) else { return nil }
         return document.target(rid: c.rid, at: block.frame.center)
     }
+    /// 選んだ手書きは、文字になっていなくても見せられるように、絵にして添える（§6.5。長い辺 1,568 画素まで）。
+    private var chosenPicture: Data? {
+        guard !canvas.selection.strokeIDs.isEmpty, let box = document.bounds(of: canvas.selection)?.insetBy(-12) else { return nil }
+        return canvas.picture(of: box, scale: min(2, 1568 / max(box.width, box.height))).pngData()
+    }
     /// 再生中なら、今出ている図。
     private var playingTarget: AskCard.Target? {
         guard services.player.isPlaying, let id = services.player.model.currentFigure, let chapter = services.player.playable?.chapter,
@@ -58,7 +65,7 @@ extension SheetViewController {
 
     func beginAsking(_ target: AskCard.Target? = nil, options: AskRequest.Options = []) {
         guard !isRecording, recording == nil, !session.state.isReadOnly else { return }
-        draft = AskDraft(target: target ?? chosenTarget, options: options)
+        draft = AskDraft(target: target ?? chosenTarget, options: options, picture: target == nil ? chosenPicture : nil)
         // カードを選んでから押すと、続きの問いになる。
         if case .object(_, let oid)? = draft.target, let card = session.state.object(oid), card.objectKind == .qa { draft.following = card.text("thread") }
         // 決まる見込みの対象を、押した時点で光らせる。
@@ -127,7 +134,7 @@ extension SheetViewController {
     }
     func askByText(_ message: String?, _ kept: AskDraft? = nil) {
         guard !session.state.isReadOnly else { return }
-        draft = kept ?? AskDraft(target: chosenTarget)
+        draft = kept ?? AskDraft(target: chosenTarget, picture: chosenPicture)
         ask("問う", message: message, placeholder: "これ、なんだっけ", done: "送る") { [weak self] text in
             guard let self, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             self.send(.mic); self.send(.transcriptReady)
@@ -139,7 +146,11 @@ extension SheetViewController {
 
     func pointed(_ n: Int, _ rid: String, _ p: Point2D) {
         let target = document.target(rid: rid, at: p)
-        draft.marks.append(.init(number: n, rid: rid, x: p.x, y: p.y))
+        // どの図のどこを指したかも伝える（図の中の割合）。
+        let frame = document.frame(of: target)
+        func part(_ v: Double, _ from: Double, _ size: Double) -> Double { size > 0 ? min(1, max(0, (v - from) / size)) : 0 }
+        draft.marks.append(.init(number: n, rid: rid, x: p.x, y: p.y, ref: frame == nil ? nil : target.ref(sheetID: session.manifest.sheetID.rsString),
+                                 u: frame.map { part(p.x, $0.x, $0.width) } ?? 0, v: frame.map { part(p.y, $0.y, $0.height) } ?? 0))
         point(target)
     }
     func pointed(circle: [Point2D], _ rid: String) {
@@ -164,7 +175,7 @@ extension SheetViewController {
         let bodies = AskCard.begin(question: question, engine: engine, confidence: confidence, targets: targets, thread: thread, sheetID: session.manifest.sheetID.rsString, in: region, oid: card)
         isFollowing = true
         clearSelection()
-        asks.begin(AskRequest(card: card, question: question, target: first, marks: draft.marks, options: draft.options), card: bodies)
+        asks.begin(AskRequest(card: card, question: question, target: first, marks: draft.marks, options: draft.options, picture: draft.picture), card: bodies)
         follow(card)
     }
 
@@ -186,13 +197,20 @@ extension SheetViewController {
             threads.answered()
             if let e = FlowEvents.answered(card, state: session.state) { flow.emit(e) }
             watchIdle()
-        case .askFailed(let why): document.show(draft: nil, for: card); toast(why)
-        case .askQueued: toast("問いはシートに残しました。つながったら「送る」を押してください")
+        case .askFailed(let why):
+            document.show(draft: nil, for: card)
+            toast(why, action: KeyStore.isSet ? nil : Command("設定を開く") { [weak self] in self?.router?.openSettings() })
+        case .askQueued: toast(helper == nil ? "問いは残しました。答えは、本のシートで受け取れます" : "問いはシートに残しました。つながったら送ります")
         case .askNeedsConfirm(let usd):
-            confirm("今日の予算を超えます", message: String(format: "この問いの見込みは $%.2f です", usd), done: "送る") { [weak self] in self?.asks.resend(card, confirmed: true) }
+            confirm("費用を確かめてください", message: String(format: "この問いの見込みは $%.2f です", usd), done: "送る") { [weak self] in self?.asks.resend(card, confirmed: true) }
         case .askDismissed: document.show(draft: nil, for: card)
         default: break
         }
+    }
+
+    /// 会話の結論を、対象のそばに置いた（§15.3.3）。気に入らなければ、その場で消せる。
+    func placed(conclusion oid: UUID) {
+        toast("結論を置きました", action: Command("戻す") { [weak self] in self?.document.delete(Selection(objectIDs: [oid])) })
     }
 
     /// 続きの問いが無いまま時間がたったら、スレッドを区切る（§15.3.3）。
@@ -218,7 +236,7 @@ extension SheetViewController {
         case .send: if asks.isWaiting(oid) { asks.resend(oid, confirmed: false) } else { again(oid) }
         case .cancel: asks.cancel(oid)
         case .more: showMenu(cardCommands(oid, object, rid), at: frameOnScreen(oid))
-        case .play: play(recording: object)
+        case .play: if Commentary.isOne(object) { play(commentary: object, rid) } else { play(recording: object) }
         case .reveal: document.set(oid, ["props.revealed": .bool(!(object.prop("revealed")?.boolValue ?? false))])
         case .keep: document.set(oid, ["props.state": "kept"])
         case .discard: document.delete(Selection(objectIDs: [oid]))
@@ -269,7 +287,7 @@ extension SheetViewController {
         let parts = to.split(separator: "?")[0].split(separator: "/").map(String.init)
         guard let id = parts.dropFirst(2).first.flatMap(UUID.init(rsString:)) else { return }
         func after(_ key: String) -> String? { parts.firstIndex(of: key).flatMap { parts.indices.contains($0 + 1) ? parts[$0 + 1] : nil } }
-        guard id == session.manifest.sheetID else { router?.open(Place(.sheet(id), rid: after("r"))); return }
+        guard id == session.manifest.sheetID else { router?.open(Place(.sheet(id), rid: after("r"), target: after("b").map { "b/" + $0 } ?? after("o").map { "o/" + $0 })); return }
         if let oid = after("o").flatMap(UUID.init(rsString:)), let rid = session.state.effectiveAnchor(ofObject: oid)?.rid, let f = document.region(rid)?.scene.object(oid)?.frame { return go(to: f, in: rid) }
         guard let rid = after("r") else { return }
         if let f = after("b").flatMap({ document.region(rid)?.scene.block($0)?.frame }) { go(to: f, in: rid) } else { go(to: rid) }

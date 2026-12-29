@@ -30,9 +30,9 @@ public struct JournalStatus: Equatable, Sendable {
     public init() {}
 }
 
-/// 開いているシート（§3.4 の `SheetSession`）。
+/// 開いているシート（§3.4 の `SheetSession`）。画面はこのプロトコルだけを見る。
 ///
-/// レーン E の RSStore ができたら、その型をこのプロトコルに合わせて差し替える。画面はこのプロトコルだけを見る。
+/// シートは RSStore で開いたもの（`RSAppLink.StoreSheetSession`）、PDF 文書は端末の中だけのもの（`LocalSheetSession`）。
 @MainActor public protocol SheetSession: AnyObject, Sendable {
     var manifest: SheetManifest { get }
     var state: SheetState { get }
@@ -61,9 +61,13 @@ public struct JournalStatus: Equatable, Sendable {
     /// 積んである分をファイルに書き終えるまで待つ。
     func flush() async
     func observe(_ handler: @escaping @MainActor (SheetChange) -> Void)
+    /// ペンを下ろしているかを教える。ほかの端末の変更で、書いている線の下が動かないようにする
+    func holdMerges(while isWriting: @escaping @MainActor () -> Bool)
 }
 
 extension SheetSession {
+    /// ほかの端末の変更を受け取らないもの（PDF 文書）では、することが無い。
+    public func holdMerges(while isWriting: @escaping @MainActor () -> Bool) {}
     @discardableResult public func append(_ bodies: [OpBody], group: OpGroup = .new) -> [Op] { append(bodies, ink: [], group: group) }
     public func assetURL(_ sha256: String) -> URL? { state.assets.first { $0.sha256 == sha256 }.map { assetURL(sha256, ext: $0.ext) } }
 }
@@ -219,11 +223,7 @@ actor JournalWriter {
     public var canUndo: Bool { stack.undoTarget != nil }
     public var canRedo: Bool { stack.redoTarget != nil }
     public func history(limit: Int) -> UndoHistory {
-        let done = stack.undoable.suffix(limit)
-        let steps = (Array(done) + stack.redoable.reversed().prefix(limit)).map { grp in
-            UndoStep(id: grp, title: UndoTitle.make(groups[grp] ?? []) { rid in state.region(rid)?.title }, at: times[grp].map { Date(timeIntervalSince1970: Double($0) / 1000) })
-        }
-        return UndoHistory(steps: steps, position: done.count, isTruncated: stack.undoable.count > done.count)
+        UndoHistory(stack, limit: limit, groups: groups, times: times) { state.region($0)?.title }
     }
     public func observe(_ handler: @escaping @MainActor (SheetChange) -> Void) { handlers.append(handler) }
     public func ink(_ sid: UUID) -> StrokeRecord? { records[sid] }
@@ -353,6 +353,7 @@ public struct JournalStore: Sendable {
         public var bookID: String
         public var title: String
         public var modifiedAt: Date
+        public init(id: UUID, bookID: String, title: String, modifiedAt: Date) { self.id = id; self.bookID = bookID; self.title = title; self.modifiedAt = modifiedAt }
     }
 
     /// 端末の中にあるシート（最後に書いた順）。
@@ -379,7 +380,7 @@ public struct JournalStore: Sendable {
         return session
     }
 
-    static func regions(title: String, chapters: [(id: String, title: String)], existing: SheetState) -> [OpBody] {
+    public static func regions(title: String, chapters: [(id: String, title: String)], existing: SheetState) -> [OpBody] {
         let wanted = [RegionAdd(rid: RSID.headerRegion, kind: "header", title: title, order: "")]
             + chapters.map { RegionAdd(rid: RSID.region(chapterID: $0.id), kind: "chapter", chapterID: $0.id, title: $0.title, order: "") }
             + [RegionAdd(rid: RSID.appendixRegion, kind: "appendix", title: "付録", order: "")]

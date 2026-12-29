@@ -1,5 +1,6 @@
 import RKListen
 import RSAppCore
+import RSAppLink
 import RSCanvas
 import RSCanvasCore
 import RSFlow
@@ -16,7 +17,9 @@ struct Place {
     var kind: Kind
     var rid: String?
     var at = AppCommand.FocusPoint.header
-    init(_ kind: Kind, rid: String? = nil, at: AppCommand.FocusPoint = .header) { self.kind = kind; self.rid = rid; self.at = at }
+    /// 着いた先で光らせるもの（`b/<bid>` か `o/<oid>`）
+    var target: String?
+    init(_ kind: Kind, rid: String? = nil, at: AppCommand.FocusPoint = .header, target: String? = nil) { self.kind = kind; self.rid = rid; self.at = at; self.target = target }
 }
 
 /// 画面の行き来。窓ごとに 1 つ（`RootViewController`）。
@@ -52,6 +55,10 @@ struct Place {
     var editor: UIView?
     var palette: RadialPalette?
     var heldRelay: AnyObject?
+    /// 作っているマインドマップか音声解説
+    var making: Task<Void, Never>?
+    /// 聞いている音声解説
+    var heard: UUID?
     var historyBar: HistoryBar?
     var zoomWindow: ZoomWindowView?
 
@@ -68,6 +75,8 @@ struct Place {
     private var micPlace: CGPoint?
     /// マイクをすぐ使える（章を聞き終えた直後）
     var isArmed = false { didSet { showScreen() } }
+    /// ペンが紙に付いている。付いている間は、ほかの端末の変更を画面に入れない
+    private var isPenDown = false
     /// 最後に触った所（シートの座標）。貼るもの・置くものは、この近くに置く
     var lastTouch: Point2D?
     /// 投げ縄で囲んだ、印刷のブロック
@@ -87,6 +96,10 @@ struct Place {
     var idleWatch: Task<Void, Never>?
     // 清書（+Jobs）
     var job: RunningJob?
+    /// 問い・清書・結論を Claude に頼む相手。PDF 文書では nil
+    let helper: SheetAssistant?
+    /// 待たせてあった仕事を片付けているところ
+    var settling: Task<Void, Never>?
     // 聞く（+Listen）
     var chapters: [BookChapter] = []
     var chapterContents: [String: BookChapterContent] = [:]
@@ -113,7 +126,8 @@ struct Place {
         document = SheetDocument(session: session, kind: pdf.map { .pages(source: $0.manifest.id) } ?? .sheet, composer: services.composer(),
                                  measure: { url in (try? Data(contentsOf: url, options: .mappedIfSafe)).flatMap(PictureFile.size) })
         canvas = CanvasController(stage: stage, renderer: services.renderer, plan: services.canvasPlan)
-        asks = AskCoordinator(session: session, service: services.asks)
+        helper = services.helper(for: session)
+        asks = AskCoordinator(session: session, service: helper ?? OfflineAskService())
         restores = launch
         tool = launch?.tool ?? ToolState()
         chapterID = launch?.chapterID
@@ -134,9 +148,11 @@ struct Place {
         addInputInteractions()
 
         document.onChange = { [weak self] _ in self?.recomposed() }
+        session.holdMerges { [weak self] in self?.isPenDown ?? false }
         services.onImages.add(self) { [weak self] in self?.canvas.imagesArrived(); self?.focusView?.imagesArrived() }
         services.onSettings.add(self) { [weak self] in self?.apply($0) }
         services.onFlows.add(self) { [weak self] in self?.flow.reload() }
+        services.onOnline.add(self) { [weak self] in self?.resumeWaiting() }
         apply(services.settings)
         recomposed()
         setTool(tool)
@@ -144,7 +160,7 @@ struct Place {
         Task {
             await document.load()
             await loadChapters()
-            if isSheet { await flow.start() }
+            if isSheet { await flow.start(); resumeWaiting() }
             if services.dictation.readiness == .unprepared { await services.dictation.prepare() }
         }
     }
@@ -163,6 +179,7 @@ struct Place {
         canvas.onViewport = { [weak self] in self?.moved($0) }
         canvas.onPencil = { [weak self] isDown in
             guard let self else { return }
+            self.isPenDown = isDown
             if isDown {
                 self.isArmed = false
                 self.palette?.removeFromSuperview()
@@ -428,6 +445,24 @@ struct Place {
         }
     }
 
+    /// 開いた先へ動く。版を読み終えるまでは場所が分からないので、少し待ってから光らせる。
+    func land(_ place: Place, animated: Bool = true) {
+        guard let rid = place.rid else { return }
+        go(to: rid, at: place.at, animated: animated)
+        guard let target = place.target else { return }
+        Task { [weak self] in
+            for _ in 0..<60 {
+                guard let self else { return }
+                if let frame = self.frame(of: target, in: rid) { return self.go(to: frame, in: rid) }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+    private func frame(of target: String, in rid: String) -> Rect2D? {
+        let scene = document.region(rid)?.scene, name = String(target.dropFirst(2))
+        return target.hasPrefix("o/") ? UUID(rsString: name).flatMap { scene?.object($0)?.frame } : scene?.block(name)?.frame
+    }
+
     // MARK: 触る
 
     private func tapped(_ rid: String, _ p: Point2D) {
@@ -484,7 +519,8 @@ struct Place {
     private func afterUndo(_ ops: [Op]) {
         topBar.show(canUndo: session.canUndo, canRedo: session.canRedo)
         // 型の指名を取り消したら、型も取り下げる（§7.4）。
-        if !session.state.nominations.isEmpty { try? services.shelf.follow(session.state.nominations) }
+        let nominations = session.state.nominations, shelf = services.shelf
+        if !nominations.isEmpty { Task.detached { try? shelf.follow(nominations) } }
     }
     private func finishEditingIfNeeded() { editor.map(finishEditing) }
 
@@ -540,8 +576,10 @@ struct Place {
     func leave() {
         if isMine, services.player.isPlaying { services.player.pause() }
         loadingChapter?.cancel(); idleWatch?.cancel()
-        if job != nil { closeJob() }
+        if job != nil { closeJob(isRejected: false) }
+        settling?.cancel()
         if zoomWindow != nil { closeZoomWindow() }
+        stopCommentary()
         services.memo.onEvent = { _ in }
         flow.stop()
     }

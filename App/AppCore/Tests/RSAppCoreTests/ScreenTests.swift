@@ -189,7 +189,7 @@ private struct Script: AskService {
         #expect(AppCommand("typeset.adopt", ["job": "j1"]) == .adopt(job: "j1"))
         #expect(AppCommand("typeset.run", ["scope": ["kind": "?"]]) == nil && AppCommand("mindmap.update", [:]) == nil)
         var unread: Set<String> = []
-        let mine: Set<String> = ["lap.start", "player.preload", "player.set", "sheet.prefetch", "sheet.focus", "tray.show", "panel.set", "mic.arm", "notify.local", "digest.show"]
+        let mine: Set<String> = ["lap.start", "player.preload", "player.set", "sheet.prefetch", "sheet.focus", "tray.show", "panel.set", "mic.arm", "notify.local", "digest.show", "proposal.show", "flow.offer_save"]
         for pattern in FlowLibrary.seeds.patterns(nil) {
             walk(pattern.json) { action, args in
                 guard mine.contains(action) else { return }

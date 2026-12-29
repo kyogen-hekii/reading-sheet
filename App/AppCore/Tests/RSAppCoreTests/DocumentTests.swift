@@ -135,7 +135,7 @@ import Testing
         let file = LocalFile<AppSettings>(store.root.appending(path: "settings.json")); defer { ended() }
         #expect(file.load() == nil)
         var a = AppSettings()
-        a.isDarkPaper = true; a.vaultBookmark = Data([1]); a.writeScale = 3
+        a.isDarkPaper = true; a.favorites = ["b1"]; a.writeScale = 3
         try file.save(a)
         #expect(file.load() == a)
         try Data(#"{"writeScale":9,"voice":5,"allowsFinger":true,"neu":1}"#.utf8).write(to: file.url)

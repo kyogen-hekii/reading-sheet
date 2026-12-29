@@ -1,4 +1,5 @@
 import Foundation
+import RSCanvasCore
 import RSFormat
 import RSObjectsCore
 import RSSpeechCore
@@ -19,20 +20,30 @@ public struct AskRequest: Sendable {
         public var rid: String
         public var x: Double
         public var y: Double
-        public init(number: Int, rid: String, x: Double, y: Double) { self.number = number; self.rid = rid; self.x = x; self.y = y }
+        /// 指したもの（`AskCard.Target.ref`）と、その枠の中の割合（0〜1）
+        public var ref: String?
+        public var u: Double
+        public var v: Double
+        public init(number: Int, rid: String, x: Double, y: Double, ref: String? = nil, u: Double = 0, v: Double = 0) {
+            self.number = number; self.rid = rid; self.x = x; self.y = y; self.ref = ref; self.u = u; self.v = v
+        }
     }
     public var card: UUID
     public var question: String
     public var target: AskCard.Target
     public var marks: [Mark]
     public var options: Options
-    public init(card: UUID, question: String, target: AskCard.Target, marks: [Mark] = [], options: Options = []) {
-        self.card = card; self.question = question; self.target = target; self.marks = marks; self.options = options
+    /// 選んだ手書きの絵（PNG）。文字にしていない手書きも、これで見せられる（§6.5）
+    public var picture: Data?
+    public init(card: UUID, question: String, target: AskCard.Target, marks: [Mark] = [], options: Options = [], picture: Data? = nil) {
+        self.card = card; self.question = question; self.target = target; self.marks = marks; self.options = options; self.picture = picture
     }
 }
 
 public enum AskEvent: Equatable, Sendable {
     case delta(String)
+    /// ここまでの答えの全体。途中からやり直して、前の分が無効になったとき
+    case text(String)
     case done(cites: [String], model: String, xid: String, costUSD: Double?)
     /// 予算を超える。続けるには `send(confirmed:)` を呼び直す
     case needsConfirm(costUSD: Double)
@@ -59,9 +70,40 @@ public struct OfflineAskService: AskService {
 public enum JobEvent: Sendable {
     case progress(Double)
     case needsConfirm(costUSD: Double)
+    /// 赤ペンの読み取りに自信が無い。はい・いいえを `answer` に渡すと、続きが流れる（§7.8）
+    case ask([JobQuestion], answer: @Sendable ([String: Bool]) -> Void)
+    /// できた分だけを出す前の断り（「3 章のうち 1 章は作れませんでした」）
+    case note(String)
+    /// 半額のまとめ処理に送った。結果は、後で `collect` で受け取る
+    case sent
     /// 検証を通った版。版のファイルはプレビューの時点で書く（§7.7 の 5）
     case preview([Edition])
     case failed(String)
+}
+
+public struct JobQuestion: Equatable, Sendable, Identifiable {
+    /// 赤ペンの印の id
+    public var id: String
+    public var text: String
+    public init(id: String, text: String) { self.id = id; self.text = text }
+}
+
+/// 赤ペン 1 回分（§7.8）。リージョンの絵と、まとまりごとの印。
+public struct AkapenPage: Equatable, Sendable {
+    public struct Mark: Equatable, Sendable, Identifiable {
+        public var id: String
+        public var sids: [UUID]
+        /// 指しているブロック
+        public var bids: [String]
+        /// リージョンの座標での枠
+        public var frame: Rect2D
+        public init(id: String, sids: [UUID], bids: [String], frame: Rect2D) { self.id = id; self.sids = sids; self.bids = bids; self.frame = frame }
+    }
+    public var rid: String
+    public var marks: [Mark]
+    /// 赤ペンを重ねて描いた PNG
+    public var image: Data
+    public init(rid: String, marks: [Mark], image: Data) { self.rid = rid; self.marks = marks; self.image = image }
 }
 
 /// 清書などの 1 回の頼み。
@@ -74,6 +116,8 @@ public struct JobRequest: Equatable, Sendable, Identifiable {
     public var pattern: String?
     /// 急がないので、半額のまとめ処理でよい（§15.5 の WS4）
     public var batch: Bool
+    /// 赤ペンの絵と印（`kind` が `akapen` のとき）。画面が用意する
+    public var pages: [AkapenPage] = []
     public init(id: String = RSID.dated("job"), kind: SheetScreen.JobKind, scope: JobScope, pattern: String? = nil, batch: Bool = false) {
         self.id = id; self.kind = kind; self.scope = scope; self.pattern = pattern; self.batch = batch
     }
@@ -83,13 +127,21 @@ public protocol JobService: Sendable {
     /// 見込みの費用。分からなければ nil
     func estimate(_ request: JobRequest, state: SheetState) async -> Double?
     func run(_ request: JobRequest, state: SheetState, confirmed: Bool) -> AsyncStream<JobEvent>
+    /// まとめ処理に送ってあった清書のうち、できたもの。無ければ空
+    func collect(state: SheetState) async -> (editions: [Edition], note: String?)
+    /// 版を採用したか、やめた。型の成績と、赤ペンの記録になる
+    func finished(_ edition: Edition, adopted: Bool) async
+}
+extension JobService {
+    public func collect(state: SheetState) async -> (editions: [Edition], note: String?) { ([], nil) }
+    public func finished(_ edition: Edition, adopted: Bool) async {}
 }
 
 public struct UnavailableJobs: JobService {
     public init() {}
     public func estimate(_ request: JobRequest, state: SheetState) async -> Double? { nil }
     public func run(_ request: JobRequest, state: SheetState, confirmed: Bool) -> AsyncStream<JobEvent> {
-        AsyncStream { $0.yield(.failed("清書の機能はまだつながっていません")); $0.finish() }
+        AsyncStream { $0.yield(.failed("清書は、本のシートで使えます")); $0.finish() }
     }
 }
 
@@ -124,7 +176,15 @@ public struct BookChapterContent: Equatable, Sendable {
 
 /// 届いた本（画面D の「本」）。
 public struct ShelfBook: Equatable, Sendable, Identifiable {
-    public enum Arrival: Equatable, Sendable { case receiving, ready }
+    public enum Arrival: Equatable, Sendable {
+        case receiving, ready
+        /// 新しい版が届いている。入れ替えるかはユーザーが選ぶ（§8.7）。値は、変わったブロックと図の数
+        case update(changes: Int)
+        /// 中身が目録と合わない。値は理由
+        case broken(String)
+        /// 開けるか
+        public var isReadable: Bool { switch self { case .ready, .update: true; case .receiving, .broken: false } }
+    }
     public var id: String
     public var title: String
     public var arrival: Arrival

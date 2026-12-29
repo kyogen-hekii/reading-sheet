@@ -11,7 +11,9 @@ swiftc=${RS_SWIFTC:-$HOME/.local/share/mise/installs/swift/6.4.4/bin/swiftc}
 export LD_LIBRARY_PATH="$HOME/.local/share/rs-swift-compat/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 stubs=$here/.stubs mods=$here/.modules logs=$here/.modules/logs
 mkdir -p "$mods" "$logs"
-flags=(-swift-version 6 -parse-as-library -I "$mods" -I "$app/AppCore/.build/debug/Modules" -module-cache-path "$mods/cache")
+# RSSearch が使う SQLite の窓口（C のモジュール）も、探せるようにする。
+sqlite=$(cd "$app/.." && pwd)/Packages/RSSearch/Sources/CSQLite
+flags=(-swift-version 6 -parse-as-library -I "$mods" -I "$app/AppCore/.build/debug/Modules" -I "$sqlite" ${RS_CFLAGS:-} -module-cache-path "$mods/cache")
 
 # 写しを作り直すのは、一覧か道具が変わったときだけ
 if [ ! -e "$stubs/.done" ] || [ "$here/apple.txt" -nt "$stubs/.done" ] || [ "$here/stubgen.py" -nt "$stubs/.done" ]; then

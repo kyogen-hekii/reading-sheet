@@ -1,4 +1,5 @@
 import Foundation
+import RKBible
 import RKTypeset
 import RSCanvasCore
 import RSFormat
@@ -114,7 +115,28 @@ public struct EditionAdoption: Sendable {
 }
 
 /// 赤ペンの版を採用したら、その元になった赤ペンを反映済みにして隠す（§7.8 の 5。消さない）。
-enum AkapenMarks {
+public enum AkapenMarks {
+    /// まだ反映していない赤ペンを、書いたまとまりごとに分ける。上から順に m1、m2…。
+    ///
+    /// 続けて近くに書いた線（2 秒・24pt。§7.7 の 3）は 1 つの印にする。
+    public static func pending(in region: ComposedRegion) -> [AkapenPage.Mark] {
+        struct Group { var sids: [UUID], frame: Rect2D, last: Int64 }
+        var groups: [Group] = []
+        let strokes = region.strokes.filter { $0.tags.contains("akapen") && !$0.isHidden }.sorted { $0.createdAt < $1.createdAt }
+        for s in strokes {
+            if let last = groups.last, Double(s.createdAt.wallMS - last.last) <= Grouping.seconds * 1000, s.bounds.distance(to: last.frame) <= Grouping.distance {
+                groups[groups.count - 1].sids.append(s.sid)
+                groups[groups.count - 1].frame = last.frame.union(s.bounds)
+                groups[groups.count - 1].last = s.createdAt.wallMS
+            } else { groups.append(Group(sids: [s.sid], frame: s.bounds, last: s.createdAt.wallMS)) }
+        }
+        let blocks = region.scene.blocks.map { (bid: $0.bid, parent: $0.parent, frame: Rect($0.frame.x, $0.frame.y, $0.frame.width, $0.frame.height)) }
+        return groups.sorted { ($0.frame.y, $0.frame.x) < ($1.frame.y, $1.frame.x) }.enumerated().map { n, g in
+            let f = g.frame
+            return .init(id: "m\(n + 1)", sids: g.sids, bids: AkapenMark.targets(Rect(f.x, f.y, f.width, f.height), in: blocks), frame: f)
+        }
+    }
+
     static func done(_ meta: EditionMeta, _ state: SheetState) -> [OpBody] {
         guard meta.reason == .akapen else { return [] }
         let used = meta.details["inputs"]?["marks"]?.arrayValue.map { Set($0.compactMap { $0.stringValue.flatMap(UUID.init(rsString:)) }) }
