@@ -65,9 +65,10 @@ struct ScenarioTests {
         // 書くステップは、聞き終わりと同時の lap.ended では終わらない（§15.5）
         #expect(await s.state("L5", "ch03") == .running)
         #expect(await Set(s.chips()) == ["2周目（詰め）を始める", "初版を作る（全章）", "この周回のふりかえり"])
-        #expect(await FlowRunner.visible(s.runner.offers()).map(\.text) == ["2周目（詰め）を始める"])
+        // 見えるのは初版の提案から。周回を先に進めると、押していないチップは消える（§15.6）
+        #expect(await s.chips() == ["初版を作る（全章）", "2周目（詰め）を始める", "この周回のふりかえり"])
+        #expect(await FlowRunner.visible(s.runner.offers()).map(\.text) == ["初版を作る（全章）"])
 
-        // 先に周回を進めると、初版のチップは条件（$lap.n = 1）が崩れて消える（NOTES の要判断 1）
         try await s.press("2周目（詰め）を始める")
         #expect(await s.state("T1", "lap1", lap: 1) == .expired)
         #expect(await s.sheet.facts().lap == 2)
@@ -142,6 +143,56 @@ struct ScenarioTests {
         #expect(await s.tools.take() == [#"typeset.open_preview {"job":"j1"}"#])
     }
 
+    /// 初版の提案を押すか閉じると、周回を進めるチップが見える。初版ができていれば、次の周回の終わりには出さない。
+    @Test func WS3_初版の提案を周回のチップより先に見せる() async throws {
+        for accepts in [true, false] {
+            let s = try await opened()
+            for n in 1...3 { try await s.listen(n) }
+            let first = try #require(await FlowRunner.visible(s.runner.offers()).first)
+            #expect(first.text == "初版を作る（全章）")
+            if accepts { try await s.press(first.text) } else { try await s.runner.dismiss(first.id) }
+            #expect(await FlowRunner.visible(s.runner.offers()).map(\.text) == ["2周目（詰め）を始める"])
+            #expect(await s.tools.take().contains(#"typeset.run {"scope":{"kind":"sheet"},"batch":false}"#) == accepts)
+
+            await s.sheet.set { $0.sheetPhase = "first_complete" }
+            try await s.press("2周目（詰め）を始める")
+            for n in 1...3 { try await s.listen(n) }
+            #expect(await s.state("L6", "lap2") == .done)
+            #expect(await !s.chips().contains("初版を作る（全章）"))
+        }
+    }
+
+    /// 頼んだ初版が失敗したときの「再試行」も、周回を進めるチップに隠れない。
+    @Test func WS3_初版の再試行も先に見せる() async throws {
+        let s = try await opened()
+        for n in 1...3 { try await s.listen(n) }
+        await s.tools.answer("typeset.run", .failed("検証の不合格"))
+        try await s.press("初版を作る（全章）")
+        #expect(await FlowRunner.visible(s.runner.offers()).map(\.isRetry) == [true])
+    }
+
+    /// 一覧から先に 2 周目を始めても、初版の無いまま 2 周目が終わったら、もう一度提案する（決定 2026-12-29）。
+    @Test func WS3_初版の無いまま2周目を終えたらまた提案する() async throws {
+        let s = try await opened()
+        for n in 1...3 { try await s.listen(n) }
+        try await s.press("2周目（詰め）を始める")
+        #expect(await !s.chips().contains("初版を作る（全章）"))
+        for n in 1...3 { try await s.listen(n) }
+        #expect(await s.state("T1", "lap2", lap: 2) == .offered)
+        #expect(await s.chips().filter { $0 == "初版を作る（全章）" }.count == 1)
+        _ = await s.tools.take()
+        try await s.press("初版を作る（全章）")
+        #expect(await s.tools.take() == [#"typeset.run {"scope":{"kind":"sheet"},"batch":false}"#])
+
+        // 再収穫では、始めに「全体を清書」（T3）を出すので重ねない
+        try await s.send("region.entered", ["rid": "r-ch01", "index": 1, "from_index": 2])
+        try await s.press("3周目（再収穫）を始める")
+        #expect(await s.chips().contains("全体を清書"))
+        for n in 1...3 { try await s.listen(n) }
+        #expect(await s.state("L6", "lap3") == .done)
+        #expect(await !s.chips().contains("初版を作る（全章）"))
+    }
+
     @Test func WS3_材料が増えたら版ごとに1回だけ提案する() async throws {
         let s = try await opened()
         try await s.listen(1)
@@ -192,6 +243,13 @@ struct ScenarioTests {
         for n in 1...3 { try await s.listen(n) }
         #expect(await s.tools.take().contains(#"typeset.run {"scope":{"kind":"sheet"},"batch":true}"#))
         #expect(await !s.chips().contains("初版を作る（全章）"))
+
+        // 自動で頼むのは 1 周目の終わりだけ。採用を待っている間に 2 周目が終わっても、もう一度は頼まない
+        try await s.press("2周目（詰め）を始める")
+        _ = await s.tools.take()
+        for n in 1...3 { try await s.listen(n) }
+        #expect(await s.state("L6", "lap2") == .done)
+        #expect(await !s.tools.take().contains { $0.hasPrefix("typeset.run") })
     }
 
     private func closed(_ thread: String, turns: Int, targets: Int = 1) -> JSONObject {

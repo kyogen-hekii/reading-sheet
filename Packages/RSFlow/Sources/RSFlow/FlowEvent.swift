@@ -136,4 +136,6 @@ public struct FlowOffer: Equatable, Sendable, Identifiable {
     public var options: [String]
     public var actions: [FlowStep.Action]
     public var offeredAt: Stamp
+    /// 押すと次の周回に進み、今の周回のほかのチップが片付くか
+    public var advancesLap: Bool { actions.contains { $0.name == "lap.start" } }
 }

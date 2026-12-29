@@ -600,10 +600,26 @@ public actor FlowRunner {
 
     // MARK: チップ
 
-    /// 出ているチップ（古い順）。
+    /// 出ているチップ。古い順だが、`ordered` の決まりで前に出るものがある。
     public func offers() async -> [FlowOffer] {
         let facts = await sheet.facts()
-        return state.runs.flatMap { engine.offers($0, facts: facts) }.sorted { $0.offeredAt < $1.offeredAt }
+        return Self.ordered(state.runs.flatMap { engine.offers($0, facts: facts) })
+    }
+
+    /// 古い順。ただし、LLM に作らせるチップ（「初版を作る」など）は、同じ場所に出ている、周回を進めるチップの前に出す。
+    ///
+    /// 周回を進めると、その周回のチップはすべて片付く。後ろに隠れていると、知らないうちに初版の提案が消えてしまう（§15.6）。
+    static func ordered(_ offers: [FlowOffer]) -> [FlowOffer] {
+        var out = offers.sorted { $0.offeredAt < $1.offeredAt }
+        for lap in out where lap.advancesLap {
+            func isHidden(_ other: FlowOffer) -> Bool {
+                other.isCostly && other.place == lap.place && other.region == lap.region && lap.offeredAt < other.offeredAt
+            }
+            let hidden = out.filter(isHidden)
+            out.removeAll(where: isHidden)
+            out.insert(contentsOf: hidden, at: out.firstIndex { $0.id == lap.id }!)
+        }
+        return out
     }
 
     /// 画面に見せるもの。置き場所ごとに 1 つまでで、残りは待ち行列に置く（§15.6）。
