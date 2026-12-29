@@ -146,7 +146,13 @@ public struct CanvasPlan: Sendable {
     /// 組み直した結果を反映する。Pencil が触れているキャンバスは、離れてから入れ替わる。
     public func apply(_ scene: SheetScene, _ regions: [String: StageRegion]) {
         // 見ている所が跳ばないように、画面の中央にあるリージョンの位置を保つ。
-        let middle = stage.viewport.visible.center.y, hold = self.scene.region(atY: middle)?.rid
+        // 書いている間は、書いているリージョンを保つ。端の近くに書くとリージョンが伸びるので、中央を保つと、1 画ごとに書いている所が動いてしまう。
+        let seen = stage.viewport.visible
+        let writing = previous.flatMap { p -> String? in
+            guard Date().timeIntervalSince1970 - p.end < 5, let n = self.scene.regions.firstIndex(where: { $0.rid == p.rid }) else { return nil }
+            return self.scene.tops[n] < seen.maxY && self.scene.tops[n] + self.scene.regions[n].height > seen.y ? p.rid : nil
+        }
+        let hold = writing ?? self.scene.region(atY: seen.center.y)?.rid
         let shift = hold.flatMap { rid in self.scene.top(of: rid).flatMap { old in scene.top(of: rid).map { $0 - old } } } ?? 0
         let before = self.regions
         self.scene = scene; self.regions = regions
