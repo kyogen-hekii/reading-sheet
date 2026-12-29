@@ -257,6 +257,7 @@ struct Place {
         stage.bottomInset = isWide ? 0 : height
 
         let barHeight = safe.top + CGFloat(Chrome.barHeight)
+        stage.topInset = barHeight
         topBar.frame = CGRect(x: stage.frame.minX, y: bar.isVisible ? 0 : -barHeight - 4, width: stage.frame.width, height: barHeight)
         placeLabel.sizeToFit()
         placeLabel.bounds.size = CGSize(width: placeLabel.bounds.width + 24, height: 24)

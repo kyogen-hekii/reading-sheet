@@ -224,7 +224,7 @@ final class SettingsController: ListController {
         let voices = [("", "いちばん良い声")] + Speaker.voices.map { ($0.id, $0.name) }
         var out = [
             RowSection("書く", [
-                toggle("指でも書く", \.allowsFinger, note: "オフなら、指はスクロールと選択だけに使います"),
+                toggle("指でも書く", \.allowsFinger, note: "オンのときは、2 本指でスクロールします"),
                 choice("書くズームの倍率", [2.2, 2.4, 2.6, 2.8, 3.0, 3.2].map { ($0, String(format: "%.1f 倍", $0)) }, \.writeScale),
                 toggle("暗い紙", \.isDarkPaper), toggle("読み取り専用", \.isReadOnly),
                 toggle("パネルを横に並べる", \.docksPanel, note: "横幅が広いときだけ"),

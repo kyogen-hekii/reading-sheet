@@ -21,12 +21,20 @@ import UIKit
         }
     }
 
+    /// 重ねて置くだけの台。中の部品には触れるが、台そのものは素通しにする（止めると、下のキャンバスに Pencil が届かない）。
+    final class Tray: UIView {
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+            let hit = super.hitTest(point, with: event)
+            return hit === self ? nil : hit
+        }
+    }
+
     let scroller = UIScrollView()
     private let sizer = UIView()
     let under = Host(), markerCopies = Host(), glyph = Host(), penCopies = Host(), overlay = Host()
-    let markerCanvases = UIView(), penCanvases = UIView()
+    let markerCanvases = Tray(), penCanvases = Tray()
     /// 選択の枠、レーザー、指さし（画面の座標）
-    let tools = UIView()
+    let tools = Tray()
 
     public private(set) var viewport = StageViewport()
     public internal(set) var zoom = ZoomModel(viewWidth: 1, viewHeight: 1)
@@ -72,6 +80,8 @@ import UIKit
     }
     public required init?(coder: NSCoder) { fatalError("コードからだけ作る") }
 
+    var scrollsWithTwoFingers = false { didSet { scroller.panGestureRecognizer.minimumNumberOfTouches = scrollsWithTwoFingers ? 2 : 1 } }
+
     func setTone(_ tone: PaperTone) { backgroundColor = tone.paper.uiColor }
 
     public override func layoutSubviews() {
@@ -105,11 +115,13 @@ import UIKit
 
     /// 下のパネルなどに隠れる分
     public var bottomInset: CGFloat = 0 { didSet { centerNarrowSheet() } }
+    /// 時刻の表示と上のバーに隠れる分。シートの先頭だけ、この分だけ下げて見せる
+    public var topInset: CGFloat = 0 { didSet { centerNarrowSheet() } }
 
     private func centerNarrowSheet() {
         let side = max(0, (scroller.bounds.width - scroller.contentSize.width) / 2)
         // 最後の行も画面の中ほどまで上げられるようにする（下の端は書きにくい）。
-        scroller.contentInset = UIEdgeInsets(top: 0, left: side, bottom: bottomInset + scroller.bounds.height * 0.4, right: side)
+        scroller.contentInset = UIEdgeInsets(top: topInset, left: side, bottom: bottomInset + scroller.bounds.height * 0.4, right: side)
     }
 
     // MARK: 動かす
@@ -122,7 +134,8 @@ import UIKit
             let limit = max(-scroller.contentInset.top, scroller.contentSize.height + scroller.contentInset.bottom - scroller.bounds.height)
             let side = -scroller.contentInset.left
             let x = scroller.contentInset.left > 0 ? side : min(max(0, CGFloat(offset.x) * k), max(0, scroller.contentSize.width - scroller.bounds.width))
-            scroller.contentOffset = CGPoint(x: x, y: min(limit, max(0, CGFloat(offset.y) * k)))
+            // 先頭へ行くときは、題名がバーに隠れない所まで下げる。
+            scroller.contentOffset = CGPoint(x: x, y: offset.y <= 0 ? -topInset : min(limit, CGFloat(offset.y) * k))
             read()
         }
         guard animated else { return apply() }

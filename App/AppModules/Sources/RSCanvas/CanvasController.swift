@@ -219,8 +219,10 @@ public struct CanvasPlan: Sendable {
         // 重なっているキャンバスの境目は、割り当て中のリージョンの真ん中にする。割り当ての無いリージョンに書いた線は、いちばん近いキャンバスが受ける。
         let tops = residency.active.compactMap { r in scene.top(of: r).map { (r, $0) } }.sorted { $0.1 < $1.1 }
         let n = tops.firstIndex { $0.0 == rid } ?? 0
-        let from = n == 0 ? -CGFloat.greatestFiniteMagnitude / 4 : CGFloat(v.toView(Point2D(0, top - scene.gap / 2)).y)
-        let to = n + 1 >= tops.count ? CGFloat.greatestFiniteMagnitude / 4 : CGFloat(v.toView(Point2D(0, tops[n + 1].1 - scene.gap / 2)).y)
+        // 端は「十分に遠い所」にする。最大の数を使うと、高さを足したときに桁が落ちて、範囲が画面の外へ行く。
+        let far: CGFloat = 1e9
+        let from = n == 0 ? -far : CGFloat(v.toView(Point2D(0, top - scene.gap / 2)).y)
+        let to = n + 1 >= tops.count ? far : CGFloat(v.toView(Point2D(0, tops[n + 1].1 - scene.gap / 2)).y)
         c.view.catchArea = CGRect(x: -10_000, y: from, width: 100_000, height: max(0, to - from))
     }
 
@@ -327,6 +329,8 @@ public struct CanvasPlan: Sendable {
         didSet {
             for c in pens + markers { c.view.drawingPolicy = allowsFingerDrawing ? .anyInput : .pencilOnly }
             stage.tracker.allowsFinger = allowsFingerDrawing
+            // 1 本指は書くのに使うので、スクロールは 2 本指にする。
+            stage.scrollsWithTwoFingers = allowsFingerDrawing
         }
     }
 
