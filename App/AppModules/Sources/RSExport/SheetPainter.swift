@@ -21,8 +21,7 @@ public struct ExportSheet: Sendable {
 
 /// 手書きの線を、どうやって書き出すか。
 ///
-/// 要Mac確認: `PKDrawing.draw(in:frame:from:darkUserInterfaceStyle:)`（iOS 26）が PDF の中でベクタになるかは、ドキュメントに無い。
-/// なるなら、見た目が画面と同じになる `.pencilKit` を既定にする。切り替えはここだけで済む。
+/// `PKDrawing.draw(in:frame:from:darkUserInterfaceStyle:)` は、PDF の中で粗い画像になる（iOS 27.3 のシミュレータで確認）。ベクタのままの `.outline` を既定にする。
 public enum InkMethod: Sendable {
     /// 点列から輪郭を作る（必ずベクタ）。鉛筆などのざらつく種類だけは、細かい画像にする
     case outline
@@ -100,9 +99,19 @@ struct SheetPainter {
         UIGraphicsPopContext()
     }
 
+    /// 点の大きさを、画面に描かれる太さに直す。ペンと均一の線は、点の大きさ s が 2 × (s − 2) の太さになる（iOS 27.3 で画像にして測った）。
+    /// マーカーなどの平らなペン先は、向きで太さが変わり、平均は点の大きさに近いので、そのまま使う。
+    private static func asSeen(_ record: StrokeRecord, _ inkType: String) -> StrokeRecord {
+        guard ["pen", "monoline"].contains(inkType) else { return record }
+        var out = record
+        out.width = record.width.map { max(0.3, 2 * ($0 - 2)) }
+        out.height = record.height.map { max(0.3, 2 * ($0 - 2)) }
+        return out
+    }
+
     private func outline(_ s: PlacedStroke, _ ctx: CGContext) {
         // 破線・点線は、描く区間ごとの形になって来る（U-28）。PDF でも 1 区間ずつベクタになる。
-        guard let record = sheet.records[s.sid], case let traces = InkOutline.traces(record), let opacity = traces.first?.opacity else { return }
+        guard let record = sheet.records[s.sid].map({ Self.asSeen($0, s.inkType) }), case let traces = InkOutline.traces(record), let opacity = traces.first?.opacity else { return }
         let rgba = s.color ?? record.color.map(Double.init)
         guard var c = Paint.RGBA(rgba) else { return }
         c.a *= opacity
