@@ -110,7 +110,7 @@ extension Bible {
         } catch { out.append("\(error)") }
         return out
     }
-    private static func describe(_ i: Issue) -> String { (i.bid.map { "\($0): " } ?? "") + i.message }
+    static func describe(_ i: Issue) -> String { (i.bid.map { "\($0): " } ?? "") + i.message }
 
     /// 提案を受けない理由。受けられるなら nil。
     static func rejection(

@@ -29,7 +29,11 @@ public struct AkapenMark: Codable, Equatable, Sendable {
     /// 印が指すブロックを決める。囲みと重なるいちばん内側のものを選び、余白の印なら横に並ぶものを選ぶ。
     /// - Parameter rect: 印刷の流れの左上を原点とする位置
     public static func targets(_ rect: Rect, in layout: RegionLayout) -> [String] {
-        let parents = Set(layout.blocks.compactMap(\.parent)), leaves = layout.blocks.filter { !parents.contains($0.bid) }
+        targets(rect, in: layout.blocks.map { ($0.bid, $0.parent, $0.frame) })
+    }
+    /// 同じことを、画面に組んだブロックから決める。
+    public static func targets(_ rect: Rect, in blocks: [(bid: String, parent: String?, frame: Rect)]) -> [String] {
+        let parents = Set(blocks.compactMap(\.parent)), leaves = blocks.filter { !parents.contains($0.bid) }
         func overlap(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> Double { max(0, min(b, d) - max(a, c)) }
         // 下線は行の少し下に引かれるので、上に 6pt 広げて見る
         let r = Rect(rect.x, rect.y - 6, rect.w, rect.h + 6)

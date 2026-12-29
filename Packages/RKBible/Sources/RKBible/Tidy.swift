@@ -74,11 +74,12 @@ public struct TidySuggestion: Equatable, Sendable {
     ])
 }
 
-/// この 2 つの役割のプロンプト。`_system/llm/prompts/` に新しい版があれば、そちらを使う。
+/// ここで受け持つ役割のプロンプト。`_system/llm/prompts/` に新しい版があれば、そちらを使う。
 enum BiblePrompt {
     static let builtin: [String: Prompt] = [
         "akapen": Prompt(role: "akapen", version: 1, text: String(decoding: PackageResources.akapen_1_md, as: UTF8.self)),
         "nominate": Prompt(role: "nominate", version: 1, text: String(decoding: PackageResources.nominate_1_md, as: UTF8.self)),
+        "typeset": Prompt(role: "typeset", version: 1, text: String(decoding: PackageResources.typeset_1_md, as: UTF8.self)),
     ]
     static func prompt(_ role: String, _ client: LLMClient) -> Prompt { client.settings.prompts[role] ?? builtin[role]! }
 }

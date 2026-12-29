@@ -50,6 +50,13 @@ extension Bible {
         return next == e ? nil : edit
     }
 
+    /// 骨格を変える提案の、前と後（承認する前に見比べるため）。骨格の提案でなければ nil。
+    public func skeletons(_ p: Proposal) throws -> (before: Skeleton, after: Skeleton)? {
+        guard p.target == .pattern, p.change.field == .skeleton, let e = collection.entry(p.targetId) else { return nil }
+        guard case .skeleton(let after)? = try Self.edit(p.change, on: e) else { return (e.skeleton, e.skeleton) }
+        return (e.skeleton, after)
+    }
+
     /// 提案を承認して反映する。型なら版が上がり、次の清書から使われる（§7.8）。
     @discardableResult
     public func approve(_ id: String) async throws -> Proposal {

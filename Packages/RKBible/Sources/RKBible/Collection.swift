@@ -55,6 +55,19 @@ public struct PatternCollection: Sendable {
         return assemble(folders)
     }
 
+    /// 待たずに読める口から読む（画面の一覧）。パスは `patterns/` からの相対で、`list` は無いフォルダなら空を返す。
+    public static func load(list: (String) throws -> [String], read: (String) throws -> Data?) throws -> (PatternCollection, [Issue]) {
+        var folders: [Folder] = []
+        for name in try list("") where !name.contains(".") {
+            var found: [String: Data] = [:]
+            for sub in ["", "revisions/"] {
+                for f in try list(name + (sub.isEmpty ? "" : "/revisions")) where f.hasSuffix(".json") { found[sub + f] = try read("\(name)/\(sub)\(f)") }
+            }
+            folders.append((name, found))
+        }
+        return assemble(folders)
+    }
+
     /// Vault の `_system/bible/patterns/` を読む。
     public static func load(_ files: any SystemFiles, at path: String = BiblePath.patterns) async throws -> (PatternCollection, [Issue]) {
         var folders: [Folder] = []
@@ -127,7 +140,7 @@ public struct PatternCollection: Sendable {
 
 extension PatternCollection.Entry {
     /// 初期在庫の、ユーザーが登録する前の形（§7.3）。候補に戻し、登録の日時と端末を外す。
-    var unregistered: Self {
+    public var unregistered: Self {
         guard case .handout(var h) = pattern.origin else { return self }
         var e = self
         h.registeredAt = nil; h.registeredBy = nil
