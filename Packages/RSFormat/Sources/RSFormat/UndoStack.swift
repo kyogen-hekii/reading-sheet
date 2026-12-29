@@ -20,6 +20,10 @@ public struct UndoStack: Equatable, Sendable {
     /// 次に redo するグループ。
     public var redoTarget: String? { undone.last }
 
+    /// 戻せるグループと、やり直せるグループ（どちらも、次に動かすものが最後）。履歴の画面が使う。
+    public var undoable: [String] { done }
+    public var redoable: [String] { undone }
+
     /// このデバイスが出した op を 1 つ加える。`undo`・`redo` 自身もここに渡す。
     public mutating func record(_ op: Op) {
         guard op.hlc.device == device else { return }
