@@ -77,6 +77,10 @@ public struct CanvasPlan: Sendable {
     public let selectionView = SelectionView()
     private let markView = UIView()
     private var marked: (rid: String, frame: Rect2D)?
+    private let aimView = UIView(), glow = CAShapeLayer()
+    private var lit: Set<UUID> = []
+    /// ズームウィンドウが映している所（シートの座標）。枠を付ける
+    public var aim: Rect2D? { didSet { showMark() } }
 
     public init(stage: SheetStageView, renderer: PlaneRenderer, plan: CanvasPlan = .standard) {
         self.stage = stage; self.renderer = renderer; self.plan = plan
@@ -89,6 +93,12 @@ public struct CanvasPlan: Sendable {
         markView.isHidden = true; markView.isUserInteractionEnabled = false
         markView.layer.borderColor = UIColor.systemBlue.cgColor; markView.layer.borderWidth = 1.5; markView.layer.cornerRadius = 4
         stage.tools.addSubview(markView)
+        aimView.isHidden = true; aimView.isUserInteractionEnabled = false
+        aimView.layer.borderColor = UIColor.systemBlue.cgColor; aimView.layer.borderWidth = 1
+        aimView.backgroundColor = UIColor.systemBlue.withAlphaComponent(0.06)
+        stage.tools.addSubview(aimView)
+        glow.fillColor = nil; glow.strokeColor = UIColor.systemYellow.withAlphaComponent(0.55).cgColor; glow.lineCap = .round; glow.lineJoin = .round
+        stage.tools.layer.addSublayer(glow)
         connect()
     }
 
@@ -328,7 +338,7 @@ public struct CanvasPlan: Sendable {
 
     // MARK: 書いた線 → op（§3.6 の差分の検出、§4.8 の付き先）
 
-    private func written(_ strokes: [PKStroke], on c: RegionCanvas) -> [(sid: UUID, placed: PlacedStroke)] {
+    func written(_ strokes: [PKStroke], on c: RegionCanvas) -> [(sid: UUID, placed: PlacedStroke)] {
         guard let rid = c.rid, let canvasTop = scene.top(of: rid) else { return [] }
         var bodies: [OpBody] = [], records: [StrokeRecord] = [], out: [(sid: UUID, placed: PlacedStroke)] = []
         for stroke in strokes {
@@ -659,7 +669,33 @@ public struct CanvasPlan: Sendable {
         marked = frame.map { (rid, $0) }
         showMark()
     }
+    /// 録音の再生に合わせて、そのとき書いた線を光らせる（§5.9）。空なら消す。
+    public func light(_ sids: Set<UUID>) {
+        guard sids != lit else { return }
+        lit = sids
+        showLight()
+    }
+    private func showLight() {
+        guard !lit.isEmpty else { glow.path = nil; return }
+        let v = stage.viewport, path = CGMutablePath()
+        for region in regions.values {
+            guard let top = scene.top(of: region.scene.rid) else { continue }
+            for s in region.strokes where lit.contains(s.sid) {
+                guard let r = record(s.sid) else { continue }
+                for n in r.x.indices {
+                    let p = CGPoint(v.toView(s.transform.apply(Point2D(Double(r.x[n]), Double(r.y[n]))) + Point2D(0, top)))
+                    if n == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                }
+            }
+        }
+        glow.lineWidth = CGFloat(8 * v.scale)
+        glow.path = path
+    }
+
     private func showMark() {
+        aimView.isHidden = aim == nil
+        if let aim { aimView.frame = CGRect(stage.viewport.toView(aim)) }
+        if !lit.isEmpty { showLight() }
         guard let (rid, frame) = marked, let top = scene.top(of: rid) else { markView.isHidden = true; return }
         markView.isHidden = false
         markView.frame = CGRect(stage.viewport.toView(frame.offsetBy(Point2D(0, top)))).insetBy(dx: -4, dy: -4)

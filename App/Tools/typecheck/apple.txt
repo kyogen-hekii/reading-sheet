@@ -1037,6 +1037,12 @@ PKCanvasView : UIScrollView
   selection
   isDrawingEnabled
 
+PKStrokeRecognizer
+  init(preferredLanguages:)
+  updateDrawing(_:)
+  recognizedText(strokeIDs:)
+  supportedLanguages
+
 @module CoreAudioTypes : Foundation DarwinFoundation
 | public typealias AudioFormatID = UInt32
 | public let kAudioFormatMPEG4AAC: AudioFormatID = 0

@@ -5,6 +5,8 @@ import Foundation
 @MainActor
 public final class Recorder {
     public private(set) var url: URL?
+    /// 録り始めた時刻（UNIX 秒）
+    public private(set) var startedAt: Double?
     private var recorder: AVAudioRecorder?
 
     public init() {}
@@ -23,7 +25,7 @@ public final class Recorder {
             let next = try AVAudioRecorder(url: url, settings: settings)
             next.isMeteringEnabled = true
             guard next.record() else { throw SpeechError.noMicrophone }
-            recorder = next; self.url = url
+            recorder = next; self.url = url; startedAt = Date().timeIntervalSince1970
         } catch { AudioRoute.release(.recording); throw error }
     }
 
