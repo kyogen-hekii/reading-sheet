@@ -202,7 +202,7 @@ import RSObjectsCore
     /// 採用したときの見え方。op はまだ書かない。
     public func preview(_ edition: Edition) throws -> EditionAdoption {
         let doc = try PrintDoc(json: edition.print)
-        return try EditionAdoption.plan(rid: edition.meta.rid, doc: doc, state: session.state, resources: resources, composer: composer)
+        return try EditionAdoption.plan(rid: edition.meta.rid, doc: doc, state: session.state, resources: resources, composer: composer, extra: AkapenMarks.done(edition.meta, session.state))
     }
     /// 採用と復元。手書きを付け替えて、全部を 1 つの undo グループに入れる。
     @discardableResult public func adopt(_ edition: Edition) throws -> [Op] {

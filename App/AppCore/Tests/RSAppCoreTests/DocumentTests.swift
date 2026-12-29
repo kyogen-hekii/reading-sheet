@@ -95,6 +95,21 @@ import Testing
         #expect(s.state.objects.isEmpty)
     }
 
+    @Test func 赤ペンの版を採用したら_元の赤ペンだけを隠す() async throws {
+        let (s, d) = try await open(); defer { ended() }
+        try d.adopt(try edition("e-20270101-000000-ch01-aaaa", [("b1", "液体が蒸発できる圧力。")], sheet: s.manifest.sheetID))
+        let used = record(), later = record()
+        for r in [used, later] { s.append([.inkAdd(InkAdd(sid: r.sid, chunk: "", rid: "r-ch01", anchor: free("r-ch01", 10, 300), tags: ["akapen"]))], ink: [r], group: .new) }
+        var e = try edition("e-20270102-000000-ch01-bbbb", [("b1", "液体が蒸発できる圧力には限界がある。")], sheet: s.manifest.sheetID)
+        e.meta.reason = .akapen
+        e.meta.details = ["inputs": ["marks": [.string(used.sid.rsString)]]]
+        func hidden() -> [UUID] { d.region("r-ch01")!.strokes.filter(\.isHidden).map(\.sid) }
+        try d.adopt(e)
+        #expect(s.state.strokes.count == 2 && hidden() == [used.sid])
+        s.undo()
+        #expect(hidden().isEmpty)
+    }
+
     @Test func 触った所と囲んだ所が_指すもの() async throws {
         let (s, d) = try await open(); defer { ended() }
         #expect(d.target(rid: "r-ch01", at: Point2D(100, 60)) == .region(rid: "r-ch01"))

@@ -21,8 +21,10 @@ public struct EditionAdoption: Sendable {
         case broken(String)
     }
 
-    /// - Parameter doc: 採用する版の中身。`resources.docs` に無くてもよい
-    public static func plan(rid: String, doc: PrintDoc, state: SheetState, resources: ComposerResources, composer: SheetComposer) throws(Failure) -> EditionAdoption {
+    /// - Parameters:
+    ///   - doc: 採用する版の中身。`resources.docs` に無くてもよい
+    ///   - extra: 採用と一緒に書く op（赤ペンを反映済みにするなど）
+    public static func plan(rid: String, doc: PrintDoc, state: SheetState, resources: ComposerResources, composer: SheetComposer, extra: [OpBody] = []) throws(Failure) -> EditionAdoption {
         guard let region = state.region(rid) else { throw .unknownRegion(rid) }
         var resources = resources
         resources.docs[doc.eid] = doc
@@ -36,7 +38,7 @@ public struct EditionAdoption: Sendable {
             return s
         }
         var bodies: [OpBody] = [.edAdopt(rid: rid, eid: doc.eid, prev: region.currentEdition)]
-        bodies += useMaterials(rid: rid, doc: doc, state: state)
+        bodies += extra + useMaterials(rid: rid, doc: doc, state: state)
         var after = trying(bodies)
         bodies += cards(rid: rid, doc: doc, before: state, after: after, resources: resources, composer: composer)
         after = trying(bodies)
@@ -108,5 +110,20 @@ public struct EditionAdoption: Sendable {
             out.append(.edInsert(EditionInsert(rid: rid, eid: doc.eid, iid: "ins-" + RSID.random(6), after: target, kind: insert.kind, ref: ref, height: insert.height)))
         }
         return out
+    }
+}
+
+/// 赤ペンの版を採用したら、その元になった赤ペンを反映済みにして隠す（§7.8 の 5。消さない）。
+enum AkapenMarks {
+    static func done(_ meta: EditionMeta, _ state: SheetState) -> [OpBody] {
+        guard meta.reason == .akapen else { return [] }
+        let used = meta.details["inputs"]?["marks"]?.arrayValue.map { Set($0.compactMap { $0.stringValue.flatMap(UUID.init(rsString:)) }) }
+        let made = SheetFacts.editionTime(meta.eid)
+        let sids = state.strokes.filter { s in
+            guard s.tags.contains("akapen"), !s.tags.contains("akapen-done"), state.effectiveAnchor(ofStroke: s.sid)?.rid == meta.rid else { return false }
+            // 元になった線が書かれていなければ、版ができるより前に書いたもの。後から書いた赤ペンは、まだ反映されていない。
+            return used?.contains(s.sid) ?? made.map { s.createdAt < $0 } ?? true
+        }.map(\.sid)
+        return sids.isEmpty ? [] : [.inkTag(sids: sids, add: ["akapen-done"], remove: [], shape: nil)]
     }
 }

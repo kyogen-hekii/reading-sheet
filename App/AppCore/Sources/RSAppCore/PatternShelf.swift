@@ -29,6 +29,13 @@ extension SheetDocument {
         }
         return best
     }
+    /// 囲んだ範囲そのもの（PDF のページ。ブロックが無いので、枠だけを使う）。
+    public func area(circledBy polygon: [Point2D]) -> CircledBlocks? {
+        guard polygon.count > 2, let box = Rect2D(enclosing: polygon), box.width > 8, box.height > 8, let (rid, _) = locate(box.center),
+              let region = composed.regions[rid]?.scene, let top = composed.scene.top(of: rid),
+              let inside = box.offsetBy(Point2D(0, -top)).intersection(Rect2D(0, 0, region.width, region.height)) else { return nil }
+        return CircledBlocks(rid: rid, eid: "", bids: [], frame: inside)
+    }
     /// 枠の面積のうち、囲みに入っている割合（9×9 の格子で数える）。
     private static func share(of r: Rect2D, in polygon: [Point2D]) -> Double {
         let n = 9

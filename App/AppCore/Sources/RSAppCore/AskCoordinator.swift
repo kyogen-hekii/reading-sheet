@@ -54,6 +54,8 @@ import RSObjectsCore
         begin(request, card: [.objSet(oid: request.card, set: ["props.a.state": "streaming", "props.a.smd": ""])])
     }
 
+    /// 送信待ち・失敗・予算の確認で止まっていて、「送る」で続けられるか（起動し直した後は、続けられない）。
+    public func isWaiting(_ card: UUID) -> Bool { running[card].map { $0.task == nil } ?? false }
     public func isRunning(_ card: UUID) -> Bool { running[card]?.task != nil }
 
     private func put(_ card: UUID, _ set: JSONObject) {

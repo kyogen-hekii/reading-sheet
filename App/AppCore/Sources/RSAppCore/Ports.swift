@@ -64,13 +64,31 @@ public enum JobEvent: Sendable {
     case failed(String)
 }
 
+/// 清書などの 1 回の頼み。
+public struct JobRequest: Equatable, Sendable, Identifiable {
+    /// 運び方の事象（`job.preview.ready`）に載せる名前
+    public var id: String
+    public var kind: SheetScreen.JobKind
+    public var scope: JobScope
+    /// 必ず使う型（`kind` が `pattern` のとき）
+    public var pattern: String?
+    /// 急がないので、半額のまとめ処理でよい（§15.5 の WS4）
+    public var batch: Bool
+    public init(id: String = RSID.dated("job"), kind: SheetScreen.JobKind, scope: JobScope, pattern: String? = nil, batch: Bool = false) {
+        self.id = id; self.kind = kind; self.scope = scope; self.pattern = pattern; self.batch = batch
+    }
+}
+
 public protocol JobService: Sendable {
-    func run(_ kind: SheetScreen.JobKind, _ scope: JobScope, state: SheetState, confirmed: Bool) -> AsyncStream<JobEvent>
+    /// 見込みの費用。分からなければ nil
+    func estimate(_ request: JobRequest, state: SheetState) async -> Double?
+    func run(_ request: JobRequest, state: SheetState, confirmed: Bool) -> AsyncStream<JobEvent>
 }
 
 public struct UnavailableJobs: JobService {
     public init() {}
-    public func run(_ kind: SheetScreen.JobKind, _ scope: JobScope, state: SheetState, confirmed: Bool) -> AsyncStream<JobEvent> {
+    public func estimate(_ request: JobRequest, state: SheetState) async -> Double? { nil }
+    public func run(_ request: JobRequest, state: SheetState, confirmed: Bool) -> AsyncStream<JobEvent> {
         AsyncStream { $0.yield(.failed("清書の機能はまだつながっていません")); $0.finish() }
     }
 }
@@ -104,13 +122,26 @@ public struct BookChapterContent: Equatable, Sendable {
     }
 }
 
+/// 届いた本（画面D の「本」）。
+public struct ShelfBook: Equatable, Sendable, Identifiable {
+    public enum Arrival: Equatable, Sendable { case receiving, ready }
+    public var id: String
+    public var title: String
+    public var arrival: Arrival
+    public var arrivedAt: Date
+    public init(id: String, title: String, arrival: Arrival = .ready, arrivedAt: Date) { self.id = id; self.title = title; self.arrival = arrival; self.arrivedAt = arrivedAt }
+}
+
 public protocol BookSource: Sendable {
+    /// 届いた本と、受信中の本。新しい順
+    func shelf() async -> [ShelfBook]
     func chapters(of bookID: String) async -> [BookChapter]
     func content(of bookID: String, chapter: String) async -> BookChapterContent?
 }
 
 public struct NoBooks: BookSource {
     public init() {}
+    public func shelf() async -> [ShelfBook] { [] }
     public func chapters(of bookID: String) async -> [BookChapter] { [] }
     public func content(of bookID: String, chapter: String) async -> BookChapterContent? { nil }
 }

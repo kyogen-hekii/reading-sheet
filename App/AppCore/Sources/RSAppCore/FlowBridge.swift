@@ -15,8 +15,9 @@ public enum AppCommand: Equatable, Sendable {
     case panel(PanelState.Height)
     case armMic
     case notify(String)
-    case job(SheetScreen.JobKind, JobScope)
+    case job(SheetScreen.JobKind, JobScope, batch: Bool)
     case openPreview(job: String)
+    case adopt(job: String)
     case digest(lap: Int)
     case checklist(String)
 
@@ -39,9 +40,10 @@ public enum AppCommand: Equatable, Sendable {
             }
         case "mic.arm": self = .armMic
         case "notify.local": guard let t = text("text") else { return nil }; self = .notify(t)
-        case "typeset.run": guard let s = Self.scope(args["scope"]) else { return nil }; self = .job(.typeset, s)
-        case "akapen.run": guard let r = text("rid") else { return nil }; self = .job(.akapen, .region(r))
+        case "typeset.run": guard let s = Self.scope(args["scope"]) else { return nil }; self = .job(.typeset, s, batch: args["batch"]?.boolValue ?? false)
+        case "akapen.run": guard let r = text("rid") else { return nil }; self = .job(.akapen, .region(r), batch: false)
         case "typeset.open_preview": guard let j = text("job") else { return nil }; self = .openPreview(job: j)
+        case "typeset.adopt": guard let j = text("job") else { return nil }; self = .adopt(job: j)
         case "digest.show": guard let n = args["lap"]?.intValue else { return nil }; self = .digest(lap: n)
         case "checklist.show": guard let t = text("text") else { return nil }; self = .checklist(t)
         default: return nil
@@ -114,7 +116,7 @@ public enum SheetFacts {
         facts.budgetDayLeft = context.budgetDayLeft
 
         var adopted: [String: HLCTime] = [:]
-        for version in state.regions { if let eid = version.currentEdition { adopted[version.rid] = editionTime(eid, state) } }
+        for version in state.regions { if let eid = version.currentEdition { adopted[version.rid] = editionTime(eid) } }
         for region in state.regions where region.kind == "chapter" {
             facts.regions[region.rid] = .init(phase: region.currentEdition == nil ? "material" : "first", materialSinceEdition: 0, edition: region.currentEdition)
         }
@@ -138,7 +140,7 @@ public enum SheetFacts {
 
     /// 版を採用した時刻の代わりに、版の ID の時刻（`e-20270102-101530-…`）を使う。
     /// 採用の時刻は `SheetState` から引けない（要判断として NOTES に書いた）。
-    private static func editionTime(_ eid: String, _ state: SheetState) -> HLCTime? {
+    static func editionTime(_ eid: String) -> HLCTime? {
         let parts = eid.split(separator: "-")
         guard parts.count >= 3, parts[1].count == 8, parts[2].count == 6, let day = Int(parts[1]), let time = Int(parts[2]) else { return nil }
         var c = DateComponents()

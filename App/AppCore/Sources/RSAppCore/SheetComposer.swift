@@ -54,13 +54,15 @@ public struct SheetComposer: Sendable {
     public var metrics: any TextMetrics
     public var width: Double
     public var showsControls: Bool
+    /// カードの脚に、答えの費用を出すか（設定）
+    public var showsCost = true
 
     public init(styles: Styles = .provisional, metrics: any TextMetrics = FixedMetrics(), width: Double = 595, showsControls: Bool = true) {
         self.styles = styles; self.metrics = metrics; self.width = width; self.showsControls = showsControls
     }
 
     private var column: Double { width - styles.page.marginLeft - styles.page.marginRight }
-    var art: ObjectArt { ObjectArt(text: PrintTextLayouter(styles: styles, metrics: metrics), showsControls: showsControls) }
+    var art: ObjectArt { ObjectArt(text: PrintTextLayouter(styles: styles, metrics: metrics), showsControls: showsControls, showsCost: showsCost) }
 
     /// - Parameters:
     ///   - only: 組み直すリージョン。nil なら全部。ほかは `previous` のものを使う

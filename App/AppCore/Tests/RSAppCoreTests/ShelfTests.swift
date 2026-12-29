@@ -56,6 +56,19 @@ import Testing
         return (s, d)
     }
 
+    @Test func ふりかえりは_型なしで採用された節を並べる() async throws {
+        let (s, d) = try await open(); defer { try? FileManager.default.removeItem(at: root) }
+        let metas = await s.editions()
+        let digest = LapDigest(lap: 1, editions: metas, document: d)
+        #expect(digest.editions == 1 && digest.used.isEmpty && digest.unnamed.map(\.title) == ["蒸気圧　蒸気圧"])
+        #expect(LapDigest(lap: 2, editions: metas, document: d).editions == 0)
+        let part = try #require(d.blocks(ofSection: "s1", in: "r-ch01"))
+        #expect(part.bids == ["b1", "b2"] && part.frame.height > 0 && d.blocks(ofSection: "s9", in: "r-ch01") == nil)
+        // 型にした節は、もう勧めない
+        s.append([try d.nominate(part, with: Selection(), name: nil, goodPoint: nil, device: device).op])
+        #expect(LapDigest(lap: 1, editions: metas, document: d).unnamed.isEmpty)
+    }
+
     @Test func 囲んだブロックを型にして_取り消せる() async throws {
         let (s, d) = try await open(); defer { try? FileManager.default.removeItem(at: root) }
         let region = try #require(d.region("r-ch01")?.scene), top = try #require(d.composed.scene.top(of: "r-ch01")), f = try #require(region.block("b2")?.frame)

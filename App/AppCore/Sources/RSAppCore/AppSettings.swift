@@ -19,6 +19,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// 録音中に描いた囲みを、インクとして残す（§5.6 の 2）
     public var keepsPointing = false
 
+    /// 星を付けたシートと PDF
+    public var favorites: [String] = []
+
     public var voice = ""
     public var speechRate = 1.0
     public var readsFigures = SpeechScript.FigureReading.skip.rawValue
@@ -37,6 +40,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         read(.docksPanel, \.docksPanel); read(.showsCost, \.showsCost); read(.keepsPointing, \.keepsPointing)
         read(.writeScale, \.writeScale); read(.speechRate, \.speechRate)
         read(.voice, \.voice); read(.readsFigures, \.readsFigures); read(.readsNotes, \.readsNotes); read(.afterChapter, \.afterChapter)
+        read(.favorites, \.favorites)
         vaultBookmark = try? c.decodeIfPresent(Data.self, forKey: .vaultBookmark)
         writeScale = min(3.2, max(2.2, writeScale))
         speechRate = min(2, max(0.5, speechRate))

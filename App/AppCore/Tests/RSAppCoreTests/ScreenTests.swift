@@ -184,7 +184,9 @@ private struct Script: AskService {
     /// 初期在庫で実際に使われる操作のうち、画面が受け持つものは全部読める。
     @Test func 初期在庫の操作を読める() {
         #expect(AppCommand("sheet.focus", ["rid": "r-ch03", "at": "pick_strip"]) == .focus(rid: "r-ch03", at: .pickStrip))
-        #expect(AppCommand("typeset.run", ["scope": ["kind": "section", "rid": "r", "sid": "s1"]]) == .job(.typeset, .section(rid: "r", sid: "s1")))
+        #expect(AppCommand("typeset.run", ["scope": ["kind": "section", "rid": "r", "sid": "s1"]]) == .job(.typeset, .section(rid: "r", sid: "s1"), batch: false))
+        #expect(AppCommand("typeset.run", ["scope": ["kind": "sheet"], "batch": true]) == .job(.typeset, .sheet, batch: true))
+        #expect(AppCommand("typeset.adopt", ["job": "j1"]) == .adopt(job: "j1"))
         #expect(AppCommand("typeset.run", ["scope": ["kind": "?"]]) == nil && AppCommand("mindmap.update", [:]) == nil)
         var unread: Set<String> = []
         let mine: Set<String> = ["lap.start", "player.preload", "player.set", "sheet.prefetch", "sheet.focus", "tray.show", "panel.set", "mic.arm", "notify.local", "digest.show"]
