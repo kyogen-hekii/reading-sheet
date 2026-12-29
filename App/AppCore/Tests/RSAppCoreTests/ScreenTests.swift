@@ -58,6 +58,17 @@ private func run(_ events: [ScreenEvent], from start: SheetScreen = .write) -> S
         bar.tapped(atTop: true); #expect(bar.isVisible)
         bar.scrolled(); #expect(!bar.isVisible)
     }
+    @Test func 待っている間も_書く手と次の問いは止まらない() {
+        for waiting in [SheetScreen.ask(.streaming), .ask(.queued), .ask(.error("x")), .job(.typeset, .sheet, .running(0.4))] {
+            #expect(waiting.next(.mic) == .ask(.recording) && waiting.next(.selected) == .select && waiting.next(.openFlow) == .flow && waiting.allowsInk)
+            #expect(waiting.next(.tool(.akapen)) == .akapen && waiting.next(.tool(.eraser)) == waiting)
+        }
+        // 録音中と、答えを決めてもらう間は、ほかのことに移らない
+        #expect(SheetScreen.ask(.recording).next(.selected) == .ask(.recording) && SheetScreen.job(.typeset, .sheet, .preview).next(.mic) == .job(.typeset, .sheet, .preview))
+        // 裏で終わった清書は、知らせを押すとプレビューに入る
+        #expect([ScreenEvent.job(.typeset, .sheet), .jobRun, .jobReady].reduce(SheetScreen.write) { $0.next($1) } == .job(.typeset, .sheet, .preview))
+        #expect(SheetScreen.select.next(.askDone) == .select && SheetScreen.select.next(.askSend) == .ask(.sending))
+    }
     @Test func パネルの取っ手() {
         var p = PanelState()
         #expect(p.height(draggedBy: -80, velocity: 0) == .middle && p.height(draggedBy: 10, velocity: 0) == .folded)
@@ -104,7 +115,7 @@ private struct Script: AskService {
         let c = AskCoordinator(session: s, service: service), card = UUID()
         final class Box { var events: [ScreenEvent] = [] }
         let box = Box()
-        c.onEvent = { box.events.append($0) }
+        c.onEvent = { event, _ in box.events.append(event) }
         let region = SheetComposer().compose(s.state, ComposerResources()).region("r-ch01")!.scene
         c.begin(AskRequest(card: card, question: "これなんだっけ", target: .region(rid: "r-ch01")),
                 card: AskCard.begin(question: "これなんだっけ", engine: "test", confidence: 0.9, targets: [.region(rid: "r-ch01")], thread: "t1", sheetID: "s", in: region, oid: card))
@@ -143,6 +154,18 @@ private struct Script: AskService {
         await settle(c, card)
         let o = try #require(s.state.object(card))
         #expect(o.text("a.state") == "error" && o.text("a.smd") == "途中まで")
+        try? FileManager.default.removeItem(at: s.url)
+    }
+    @Test func 作り直すと_同じカードに新しい答えが入り_1回のundoで元の答えに戻る() async throws {
+        let (s, c, card, _) = try await start(Script(events: [.delta("一"), .done(cites: [], model: "m", xid: "x1", costUSD: nil)]))
+        await settle(c, card)
+        c.service = Script(events: [.delta("二"), .done(cites: [], model: "m", xid: "x2", costUSD: nil)])
+        c.restart(AskRequest(card: card, question: "これなんだっけ", target: .region(rid: "r-ch01"), options: .deep))
+        #expect(s.state.object(card)?.text("a.smd") == "")
+        await settle(c, card)
+        #expect(s.state.object(card)?.text("a.smd") == "二" && s.state.objects.count == 1)
+        s.undo()
+        #expect(s.state.object(card)?.text("a.smd") == "一" && s.state.object(card)?.text("a.state") == "done")
         try? FileManager.default.removeItem(at: s.url)
     }
     @Test func 対象の決め方の順() {

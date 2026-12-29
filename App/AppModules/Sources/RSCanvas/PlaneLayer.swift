@@ -57,3 +57,21 @@ final class PlaneView: UIView {
     required init?(coder: NSCoder) { fatalError("コードからだけ作る") }
     var plane: PlaneLayer { layer as! PlaneLayer }
 }
+
+/// 層 1・3・5 だけを重ねて見せるもの（読む幅での表示。§5.1.4）。シートの座標のままの大きさで置き、`transform` で拡大する。
+public final class PlaneStackView: UIView {
+    private let under = PlaneView(), glyph = PlaneView(), overlay = PlaneView()
+    public override init(frame: CGRect) {
+        super.init(frame: frame)
+        for v in [under, glyph, overlay] { v.autoresizingMask = [.flexibleWidth, .flexibleHeight]; v.frame = bounds; addSubview(v) }
+    }
+    public required init?(coder: NSCoder) { fatalError("コードからだけ作る") }
+
+    public func show(_ planes: PlaneList, renderer: PlaneRenderer) {
+        backgroundColor = renderer.tone.paper.uiColor
+        under.plane.show(planes.under, renderer: renderer)
+        glyph.plane.show(planes.glyph, renderer: renderer)
+        overlay.plane.show(planes.overlay, renderer: renderer)
+    }
+    public func imagesArrived() { under.plane.imagesArrived() }
+}

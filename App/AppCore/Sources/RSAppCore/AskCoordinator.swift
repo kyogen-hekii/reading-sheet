@@ -7,8 +7,8 @@ import RSObjectsCore
 @MainActor public final class AskCoordinator {
     private let session: any SheetSession
     public var service: any AskService
-    /// 画面の状態機械への知らせ
-    public var onEvent: @MainActor (ScreenEvent) -> Void = { _ in }
+    /// 画面の状態機械への知らせ。どのカードのことかを添える
+    public var onEvent: @MainActor (ScreenEvent, UUID) -> Void = { _, _ in }
     /// 流れ込んでいる途中の答え（まだ op にしていない分も含む）。画面はこれを重ねて描く
     public private(set) var streaming: [UUID: String] = [:]
     public var onStream: @MainActor (UUID) -> Void = { _ in }
@@ -33,7 +33,7 @@ import RSObjectsCore
     /// 「送る」。失敗・送信待ち・予算の確認の後に、もう一度送る。
     public func resend(_ card: UUID, confirmed: Bool) {
         guard running[card] != nil else { return }
-        onEvent(.askSend)
+        onEvent(.askSend, card)
         send(card, confirmed: confirmed)
     }
 
@@ -43,7 +43,15 @@ import RSObjectsCore
         if let text = streaming.removeValue(forKey: card) { put(card, ["props.a.smd": .string(text)]) }
         if session.state.object(card)?.text("a.state") == "streaming" { put(card, ["props.a.state": "error"]) }
         running[card] = nil
-        onEvent(.askDismissed)
+        onEvent(.askDismissed, card)
+    }
+
+    /// もう一度問う（↻、または起動し直した後の「送る」）。同じカードに、新しい答えを入れる。
+    public func restart(_ request: AskRequest) {
+        guard session.state.isObjectAlive(request.card) else { return }
+        running[request.card]?.task?.cancel()
+        streaming[request.card] = nil
+        begin(request, card: [.objSet(oid: request.card, set: ["props.a.state": "streaming", "props.a.smd": ""])])
     }
 
     public func isRunning(_ card: UUID) -> Bool { running[card]?.task != nil }
@@ -62,10 +70,10 @@ import RSObjectsCore
             for await event in events {
                 guard let self, !Task.isCancelled else { return }
                 // 問いごと undo されたら、残りは捨てる（費用の記録は RSLLM が残す）。
-                guard self.session.state.isObjectAlive(card) else { self.streaming[card] = nil; self.running[card] = nil; self.onEvent(.askDismissed); return }
+                guard self.session.state.isObjectAlive(card) else { self.streaming[card] = nil; self.running[card] = nil; self.onEvent(.askDismissed, card); return }
                 switch event {
                 case .delta(let piece):
-                    if text.isEmpty { self.put(card, ["props.a.state": "streaming"]); self.onEvent(.firstToken) }
+                    if text.isEmpty { self.put(card, ["props.a.state": "streaming"]); self.onEvent(.firstToken, card) }
                     text += piece
                     self.streaming[card] = text
                     self.onStream(card)
@@ -78,17 +86,17 @@ import RSObjectsCore
                         self.session.append([AskCard.finish(card, smd: text, cites: cites, model: model, xid: xid, costUSD: cost)], ink: [], group: .named(group))
                     }
                     self.running[card] = nil
-                    self.onEvent(.askDone)
+                    self.onEvent(.askDone, card)
                     return
                 case .needsConfirm(let usd):
-                    self.put(card, ["props.a.state": "queued"]); self.running[card]?.task = nil; self.onEvent(.askNeedsConfirm(usd)); return
+                    self.put(card, ["props.a.state": "queued"]); self.running[card]?.task = nil; self.onEvent(.askNeedsConfirm(usd), card); return
                 case .queued:
-                    self.put(card, ["props.a.state": "queued"]); self.running[card]?.task = nil; self.onEvent(.askQueued); return
+                    self.put(card, ["props.a.state": "queued"]); self.running[card]?.task = nil; self.onEvent(.askQueued, card); return
                 case .failed(let why):
                     self.streaming[card] = nil
                     self.put(card, text == saved ? ["props.a.state": "error"] : ["props.a.smd": .string(text), "props.a.state": "error"])
                     self.running[card]?.task = nil
-                    self.onEvent(.askFailed(why))
+                    self.onEvent(.askFailed(why), card)
                     return
                 }
             }
@@ -97,7 +105,7 @@ import RSObjectsCore
             self.streaming[card] = nil
             self.put(card, ["props.a.smd": .string(text), "props.a.state": "error"])
             self.running[card]?.task = nil
-            self.onEvent(.askFailed("答えが途中で切れました"))
+            self.onEvent(.askFailed("答えが途中で切れました"), card)
         }
     }
 }

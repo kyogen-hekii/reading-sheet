@@ -24,6 +24,14 @@ public enum SheetScreen: Equatable, Sendable {
     case nominate
     case flow
 
+    /// ユーザーの手を借りずに、何かが進んでいるか、答えを待っているか。
+    private var isWaiting: Bool {
+        switch self {
+        case .ask(let a): a != .recording
+        case .job(_, _, .running): true
+        default: false
+        }
+    }
     /// Pencil で書けるか。待ち時間のある状態でも、書く手は止めない。
     public var allowsInk: Bool {
         switch self {
@@ -51,7 +59,14 @@ public enum ScreenEvent: Equatable, Sendable {
 extension SheetScreen {
     /// 次の状態。表に無い組み合わせでは変わらない。
     public func next(_ event: ScreenEvent) -> SheetScreen {
-        switch (self, event) {
+        // 答えを待っている間も、清書が走っている間も、書く・選ぶ・次の問いは止めない。待っていた仕事は裏で続き、終わったら知らせる。
+        if isWaiting {
+            switch event {
+            case .selected, .job, .tool(.akapen), .zoom(isOverview: true), .openFocus, .openFlow, .mic: return SheetScreen.write.next(event)
+            default: break
+            }
+        }
+        return switch (self, event) {
         // 選ぶ
         case (.write, .selected), (.overview, .selected), (.akapen, .selected): .select
         case (.select, .selectionCleared): .write
@@ -60,8 +75,6 @@ extension SheetScreen {
 
         // 問う
         case (.write, .mic), (.select, .mic), (.overview, .mic), (.akapen, .mic), (.focus, .mic): .ask(.recording)
-        // 前の答えを待っている間も、次の問いを始められる
-        case (.ask(let a), .mic) where a != .recording: .ask(.recording)
         case (.ask(.recording), .mic), (.ask(.recording), .transcriptReady): .ask(.sending)
         case (.ask(.recording), .micCancelled), (.ask(.recording), .transcriptEmpty), (.ask(.sending), .transcriptEmpty): .write
         case (.ask(.sending), .firstToken): .ask(.streaming)
@@ -69,7 +82,8 @@ extension SheetScreen {
         case (.ask(.sending), .askNeedsConfirm(let usd)): .ask(.confirm(costUSD: usd))
         case (.ask(.sending), .askFailed(let why)), (.ask(.streaming), .askFailed(let why)): .ask(.error(why))
         case (.ask(.streaming), .askDone), (.ask(.sending), .askDone): .write
-        case (.ask(.queued), .askSend), (.ask(.error), .askSend), (.ask(.confirm), .askSend): .ask(.sending)
+        // 前に送れなかったカードの「送る」は、書いている間や選んでいる間にも押せる
+        case (.ask(.queued), .askSend), (.ask(.error), .askSend), (.ask(.confirm), .askSend), (.write, .askSend), (.select, .askSend), (.overview, .askSend): .ask(.sending)
         case (.ask(let a), .askDismissed) where a != .recording: .write
 
         // 清書・赤ペン・型

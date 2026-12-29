@@ -29,12 +29,16 @@ import UIKit
     let tools = UIView()
 
     public private(set) var viewport = StageViewport()
-    var zoom = ZoomModel(viewWidth: 1, viewHeight: 1)
+    public internal(set) var zoom = ZoomModel(viewWidth: 1, viewHeight: 1)
+    /// 「書く」の倍率（設定）
+    public var writeScale: Double { get { zoom.writeScale } set { zoom.writeScale = newValue; applyLimits() } }
     private var contentHeight = 0.0
 
     var onViewport: (StageViewport) -> Void = { _ in }
-    /// 指かピンチで動かし始めた・止まった
+    /// 動き始めた・止まった（アプリが動かしたときも）
     var onMotion: (Bool) -> Void = { _ in }
+    /// 指で動かし始めた。答えへの追従をやめ、上のバーを隠すため
+    public var onDrag: () -> Void = {}
     public let tap = UITapGestureRecognizer(), doubleTap = UITapGestureRecognizer()
     public let undoTap = UITapGestureRecognizer(), redoTap = UITapGestureRecognizer(), press = UILongPressGestureRecognizer()
     let tracker = PencilTracker()
@@ -151,8 +155,8 @@ import UIKit
     public func viewForZooming(in scrollView: UIScrollView) -> UIView? { sizer }
     public func scrollViewDidScroll(_ scrollView: UIScrollView) { read() }
     public func scrollViewDidZoom(_ scrollView: UIScrollView) { centerNarrowSheet(); read() }
-    public func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { onMotion(true) }
-    public func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { onMotion(true) }
+    public func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { onDrag(); onMotion(true) }
+    public func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { onDrag(); onMotion(true) }
     public func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { onMotion(false) } }
     public func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { onMotion(false) }
     public func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {

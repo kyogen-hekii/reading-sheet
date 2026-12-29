@@ -191,6 +191,12 @@ import RSObjectsCore
         return session.append([.objSet(oid: oid, set: ["props.smd": .string(smd)])])
     }
 
+    /// オブジェクトの項目を変える（固定、めくる、残す・消す）。
+    @discardableResult public func set(_ oid: UUID, _ props: JSONObject) -> [Op] {
+        guard session.state.isObjectAlive(oid) else { return [] }
+        return session.append([.objSet(oid: oid, set: props)])
+    }
+
     // MARK: 版
 
     /// 採用したときの見え方。op はまだ書かない。

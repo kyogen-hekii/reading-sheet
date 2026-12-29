@@ -35,6 +35,8 @@ public struct CanvasPlan: Sendable {
     /// ストロークの実体を引く
     public var record: (UUID) -> StrokeRecord? = { _ in nil }
     public var onSelection: (Selection) -> Void = { _ in }
+    /// 投げ縄で囲み終えた（シートの座標）。`onSelection` より先に呼ぶ
+    public var onLasso: ([Point2D]) -> Void = { _ in }
     public var onViewport: (StageViewport) -> Void = { _ in }
     /// ペンが触れた・離れた
     public var onPencil: (Bool) -> Void = { _ in }
@@ -73,6 +75,8 @@ public struct CanvasPlan: Sendable {
     private let laser = CAShapeLayer(), trace = CAShapeLayer()
     private var pointMarks = 0
     public let selectionView = SelectionView()
+    private let markView = UIView()
+    private var marked: (rid: String, frame: Rect2D)?
 
     public init(stage: SheetStageView, renderer: PlaneRenderer, plan: CanvasPlan = .standard) {
         self.stage = stage; self.renderer = renderer; self.plan = plan
@@ -82,6 +86,9 @@ public struct CanvasPlan: Sendable {
         trace.strokeColor = CGColor(srgbRed: 0.1, green: 0.45, blue: 1, alpha: 0.9); trace.lineWidth = 1.5; trace.lineDashPattern = [5, 4]
         stage.tools.addSubview(selectionView)
         selectionView.isHidden = true
+        markView.isHidden = true; markView.isUserInteractionEnabled = false
+        markView.layer.borderColor = UIColor.systemBlue.cgColor; markView.layer.borderWidth = 1.5; markView.layer.cornerRadius = 4
+        stage.tools.addSubview(markView)
         connect()
     }
 
@@ -139,6 +146,7 @@ public struct CanvasPlan: Sendable {
         selection.strokeIDs.formIntersection(regions.values.flatMap { $0.strokes.map(\.sid) })
         selection.objectIDs.formIntersection(regions.values.flatMap { $0.scene.objects.map(\.oid) })
         showSelection()
+        showMark()
     }
 
     /// 絵が届いた（取り寄せ・読み込みが済んだ）。
@@ -209,6 +217,7 @@ public struct CanvasPlan: Sendable {
     private func moved(_ v: StageViewport) {
         for c in pens + markers where c.rid != nil && !c.view.isHidden { place(c) }
         showSelection()
+        showMark()
         refresh()
         onViewport(v)
     }
@@ -531,6 +540,7 @@ public struct CanvasPlan: Sendable {
             let one = Lasso.select(sheet.map { Point2D($0.x, $0.y - top) }, strokes: outlines(region), objects: region.scene.objects, settings: tool.lasso)
             found.strokeIDs.formUnion(one.strokeIDs); found.objectIDs.formUnion(one.objectIDs)
         }
+        onLasso(Lasso.polygon(sheet, shape: tool.lasso.shape))
         select(found)
     }
 
@@ -636,6 +646,17 @@ public struct CanvasPlan: Sendable {
     private func clearPointing() {
         pointMarks = 0
         for v in stage.tools.subviews where v.tag == Self.markTag { v.removeFromSuperview() }
+    }
+
+    /// 囲んだ印刷のブロックに、選んでいる間だけ枠を付けておく。nil で消す。
+    public func mark(_ frame: Rect2D?, in rid: String) {
+        marked = frame.map { (rid, $0) }
+        showMark()
+    }
+    private func showMark() {
+        guard let (rid, frame) = marked, let top = scene.top(of: rid) else { markView.isHidden = true; return }
+        markView.isHidden = false
+        markView.frame = CGRect(stage.viewport.toView(frame.offsetBy(Point2D(0, top)))).insetBy(dx: -4, dy: -4)
     }
 
     /// 問いの対象を光らせる（§5.6 の「対象は 100ms 以内に枠で光らせる」）。

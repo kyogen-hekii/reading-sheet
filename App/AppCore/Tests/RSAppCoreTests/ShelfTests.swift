@@ -110,4 +110,31 @@ import Testing
             for a in step.actions { #expect(AppCommand(a.name, a.args) != nil || a.args.members.contains { $0.value.stringValue?.hasPrefix("$") == true }) }
         }
     }
+
+    @Test func シートの中を探す() async throws {
+        let (_, d) = try await open(); defer { try? FileManager.default.removeItem(at: root) }
+        d.pick(PickDraft(kind: .term, source: "kocr://b1/b/1-1", text: "**ﾌｯﾄｳ**の条件", rid: "r-ch02"))
+        #expect(SheetSearch.find("ふっとう", in: d).map(\.kind) == ["拾い"])
+        #expect(SheetSearch.find("沸騰", in: d).map(\.rid) == ["r-ch02"])  // 章の名前
+        let hits = SheetSearch.find("温度 決まる", in: d)
+        #expect(hits.count == 1 && hits[0].kind == "本文" && hits[0].snippet.contains("温度だけで"))
+        #expect(SheetSearch.find(" ", in: d).isEmpty && SheetSearch.find("無い語", in: d).isEmpty)
+        #expect(SheetSearch.find("てがき", in: d, handwriting: [.init(rid: "r-ch01", frame: Rect2D(0, 0, 5, 5), text: "手書きテガキ")]).map(\.kind) == ["手書き"])
+        let long = String(repeating: "あ", count: 40) + "沸点" + String(repeating: "い", count: 40)
+        let shown = SheetSearch.snippet(long, SheetSearch.fold("沸点"))
+        #expect(shown.count == 40 && shown.hasPrefix("…") && shown.hasSuffix("…"))  // 前後 18 字と「…」
+    }
+
+    @Test func カードの対象を_保存した形から戻す() async throws {
+        let (s, d) = try await open(); defer { try? FileManager.default.removeItem(at: root) }
+        let frame = try #require(d.region("r-ch01")?.scene.block("b2")?.frame)
+        let pick = d.pick(PickDraft(kind: .term, source: "kocr://b1/b/1-1", text: "蒸気圧", rid: "r-ch02"))
+        for target in [d.target(rid: "r-ch01", at: frame.center), .pick(rid: "r-ch02", oid: pick), .region(rid: "r-ch02")] {
+            let card = UUID()
+            s.append(AskCard.begin(question: "q", engine: "t", confidence: nil, targets: [target], thread: "t", sheetID: s.manifest.sheetID.rsString, in: d.region(target.rid)!.scene, oid: card))
+            #expect(d.target(ofCard: card) == target)
+        }
+        s.append([.objDel(oid: pick)])
+        #expect(s.state.objects.filter { $0.objectKind == .qa }.compactMap { d.target(ofCard: $0.oid) }.contains(.region(rid: "r-ch02")))
+    }
 }

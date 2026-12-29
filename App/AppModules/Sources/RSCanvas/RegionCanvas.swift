@@ -127,6 +127,7 @@ final class InkCanvasView: PKCanvasView {
     // MARK: PencilKit から
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
+        if !isTouching { awaitsStroke = false }
         guard !isReplacing, rid != nil else { return }
         let strokes = view.drawing.strokes
         // 消しゴムと投げ縄はステージが受けるので、キャンバスの中で線が減ることは無い。減っていたら、状態から描き直す（§3.6）。
@@ -144,15 +145,18 @@ final class InkCanvasView: PKCanvasView {
     var onRestore: (RegionCanvas) -> Void = { _ in }
     private func restore() { shown = []; ledger.reset([]); onRestore(self) }
 
-    func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) { isTouching = true; onTouch(self, true) }
+    /// 離れたが、書いた線がまだ `drawing` に入っていない
+    private var awaitsStroke = false
+    func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) { isTouching = true; awaitsStroke = false; onTouch(self, true) }
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) { ended() }
 
     func ended() {
         isTouching = false
+        awaitsStroke = true
         onTouch(self, false)
-        // 書いた線の知らせ（drawingDidChange）が後から来ることがあるので、1 周待ってから入れる。
+        // 書いた線の知らせ（drawingDidChange）は、離れた後に来る。来る前に中身を入れ替えると、その線が消える。
         Task { [weak self] in
-            await Task.yield()
+            for _ in 0..<10 where self?.awaitsStroke == true { try? await Task.sleep(for: .milliseconds(10)) }
             guard let self, !self.isTouching, let w = self.waiting else { return }
             self.waiting = nil
             self.show(w.strokes, rid: w.rid, record: w.record)

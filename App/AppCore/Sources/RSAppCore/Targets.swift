@@ -28,6 +28,22 @@ extension SheetDocument {
         default: return .object(rid: rid, oid: oid)
         }
     }
+    /// 保存したカードが、何について聞いたものか（作り直し・送り直し）。もう無ければリージョン。
+    public func target(ofCard card: UUID) -> AskCard.Target? {
+        guard let o = session.state.object(card), let rid = session.state.effectiveAnchor(ofObject: card)?.rid else { return nil }
+        guard let first = o.prop("targets")?.arrayValue?.first, let ref = first["ref"]?.stringValue else { return .region(rid: rid) }
+        let last = String(ref.split(separator: "/").last ?? "")
+        switch first["kind"]?.stringValue {
+        case "pick": return UUID(rsString: last).flatMap { session.state.isObjectAlive($0) ? .pick(rid: rid, oid: $0) : nil } ?? .region(rid: rid)
+        case "object": return UUID(rsString: last).flatMap { session.state.isObjectAlive($0) ? .object(rid: rid, oid: $0) : nil } ?? .region(rid: rid)
+        case let kind? where kind == "block" || kind == "figure":
+            let eid = composed.regions[rid]?.scene.eid
+            let bid = eid.flatMap { e in resources.docs[e]?.nodes.first { uri(rid: rid, bid: $0.meta.bid, eid: e) == ref }?.meta.bid }
+            if kind == "figure" { return .figure(rid: rid, bid: bid, uri: ref) }
+            return bid.map { .block(rid: rid, bid: $0, uri: ref) } ?? .region(rid: rid)
+        default: return .region(rid: rid)
+        }
+    }
     /// 選んだもの。オブジェクトがあればいちばん上のもの、手書きだけなら、その下にあるブロック。
     public func target(of s: Selection) -> AskCard.Target? {
         for region in composed.scene.regions {
