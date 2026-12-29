@@ -1,7 +1,17 @@
 # アプリが使っている Apple の API。ここに無いものを使うと、型の検査で「無い」と言われる。
 # 書き方は stubgen.py の先頭。`|` の行は手で書いた写しで、ドキュメントとの照合はされない。
 
-@module CoreGraphics : Foundation
+@module DarwinFoundation : Foundation
+| // Linux の Foundation に無いもの。アプリのコードからは import しない（下の各モジュールが中で開く）
+| extension NotificationCenter {
+|     public struct Notifications: AsyncSequence, Sendable {
+|         public struct AsyncIterator: AsyncIteratorProtocol { public mutating func next(isolation: isolated (any Actor)? = #isolation) async -> Notification? { nil } }
+|         public func makeAsyncIterator() -> AsyncIterator { AsyncIterator() }
+|     }
+|     public func notifications(named: Notification.Name, object: AnyObject? = nil) -> Notifications { fatalError() }
+| }
+
+@module CoreGraphics : Foundation DarwinFoundation
 | // CF の型は、Linux では橋渡しが無いので Swift の型の別名にする
 | public typealias CFString = String
 | public typealias CFDictionary = [AnyHashable: Any]
@@ -557,3 +567,197 @@ PKCanvasView : UIScrollView
   drawing
   selection
   isDrawingEnabled
+
+@module CoreAudioTypes : Foundation DarwinFoundation
+| public typealias AudioFormatID = UInt32
+| public let kAudioFormatMPEG4AAC: AudioFormatID = 0
+
+@module CoreMedia : Foundation
+CMTime
+  | public var seconds: Double { fatalError() }
+CMTimeRange
+  | public var start: CMTime { fatalError() }
+  | public var end: CMTime { fatalError() }
+
+@module AVFAudio : Foundation CoreAudioTypes
+| public typealias AVAudioFrameCount = UInt32
+| public typealias AVAudioChannelCount = UInt32
+| public typealias AVAudioNodeBus = Int
+| public typealias AVAudioPacketCount = UInt32
+= avfaudio/avformatidkey
+= avfaudio/avsampleratekey
+= avfaudio/avnumberofchannelskey
+= avfaudio/avencoderbitratekey
+= avfaudio/avaudiosessioninterruptiontypekey
+= avfaudio/avaudiosessioninterruptionoptionkey
+AVAudioSession
+  sharedInstance()
+  setCategory(_:mode:options:)
+  setActive(_:options:)
+  interruptionNotification
+AVAudioSession.Category = avfaudio/avaudiosession/category-swift.struct
+  playback
+  playAndRecord
+AVAudioSession.Mode = avfaudio/avaudiosession/mode-swift.struct
+  default
+  measurement
+  spokenAudio
+AVAudioSession.CategoryOptions = avfaudio/avaudiosession/categoryoptions-swift.struct
+  duckOthers
+  defaultToSpeaker
+  allowBluetoothHFP
+AVAudioSession.SetActiveOptions
+  notifyOthersOnDeactivation
+AVAudioApplication
+  shared
+  recordPermission @ avfaudio/avaudioapplication/recordpermission-swift.property
+  requestRecordPermission(completionHandler:)
+  | public class func requestRecordPermission() async -> Bool { fatalError() }
+AVAudioApplication.recordPermission = avfaudio/avaudioapplication/recordpermission-swift.enum
+AVAudioCommonFormat
+AVAudioFormat
+  isEqual(_:)
+  sampleRate
+  channelCount
+  isInterleaved
+  commonFormat
+AVAudioBuffer
+  format
+AVAudioPCMBuffer : AVAudioBuffer
+  init(pcmFormat:frameCapacity:) @ avfaudio/avaudiopcmbuffer/init(pcmformat:framecapacity:)-5jhd5
+  init(copying:) @ avfaudio/avaudiopcmbuffer/init(copying:)-875xm
+  frameLength
+  frameCapacity
+  stride
+  floatChannelData
+  int16ChannelData
+  int32ChannelData
+AVReadOnlyAudioPCMBuffer
+  format
+  frameLength
+AVAudioTime
+AVAudioNode
+  outputFormat(forBus:)
+  installAudioTap(onBus:bufferSize:format:tapProvider:)
+  removeTap(onBus:)
+AVAudioIONode : AVAudioNode
+AVAudioInputNode : AVAudioIONode
+AVAudioEngine
+  init()
+  inputNode
+  prepare()
+  start()
+  stop()
+  isRunning
+AVAudioConverterInputStatus
+AVAudioConverterOutputStatus
+AVAudioConverterPrimeMethod
+AVAudioConverter
+  init(from:to:)
+  convert(to:error:withInputFrom:)
+  primeMethod
+| public typealias AVAudioConverterInputBlock = (AVAudioPacketCount, UnsafeMutablePointer<AVAudioConverterInputStatus>) -> AVAudioBuffer?
+| public typealias NSErrorPointer = UnsafeMutablePointer<NSError?>?
+AVAudioFile
+  init(forWriting:settings:commonFormat:interleaved:)
+  write(from:) @ avfaudio/avaudiofile/write(from:)-6qgec
+AVAudioPlayerDelegate
+  *
+AVAudioPlayer
+  init(contentsOf:)
+  prepareToPlay()
+  play()
+  pause()
+  stop()
+  isPlaying
+  enableRate
+  rate
+  currentTime
+  duration
+  delegate
+AVAudioRecorder
+  init(url:settings:) @ avfaudio/avaudiorecorder/init(url:settings:)-5whyq
+  record()
+  stop()
+  isRecording
+  isMeteringEnabled
+  updateMeters()
+  averagePower(forChannel:)
+  currentTime
+AVSpeechBoundary
+AVSpeechSynthesisVoiceQuality
+AVSpeechSynthesisVoice
+  init(identifier:)
+  init(language:)
+  speechVoices()
+  identifier
+  name
+  quality
+  language
+= avfaudio/avspeechutteranceminimumspeechrate
+= avfaudio/avspeechutterancemaximumspeechrate
+= avfaudio/avspeechutterancedefaultspeechrate
+AVSpeechUtterance
+  init(string:)
+  voice
+  rate
+  postUtteranceDelay
+AVSpeechSynthesisMarker
+AVSpeechSynthesizerDelegate
+  *
+AVSpeechSynthesizer
+  | public typealias BufferCallback = (AVAudioBuffer) -> Void
+  delegate
+  speak(_:)
+  pauseSpeaking(at:)
+  continueSpeaking()
+  stopSpeaking(at:)
+  isSpeaking
+  write(_:toBufferCallback:)
+
+@module Speech : Foundation AVFAudio CoreMedia
+SpeechModule
+AnalyzerInput
+  init(buffer:) @ speech/analyzerinput/init(buffer:)-2ysg3
+AnalysisContext
+  init()
+  contextualStrings
+AnalysisContext.ContextualStringsTag
+  general
+SpeechAnalyzer
+  init(modules:options:)
+  setContext(_:)
+  prepareToAnalyze(in:)
+  start(inputSequence:)
+  finalizeAndFinishThroughEndOfInput()
+  cancelAndFinishNow()
+  bestAvailableAudioFormat(compatibleWith:)
+SpeechAnalyzer.Options
+  init(priority:modelRetention:)
+SpeechAnalyzer.Options.ModelRetention = speech/speechanalyzer/options/modelretention-swift.enum
+DictationTranscriber
+  init(locale:contentHints:transcriptionOptions:reportingOptions:attributeOptions:)
+  supportedLocale(equivalentTo:)
+  | public var results: AsyncThrowingStream<Result, any Error> { fatalError() }
+DictationTranscriber.Preset
+  progressiveShortDictation
+  contentHints
+  transcriptionOptions
+  reportingOptions
+  attributeOptions
+DictationTranscriber.ContentHint
+DictationTranscriber.TranscriptionOption
+DictationTranscriber.ReportingOption
+DictationTranscriber.ResultAttributeOption
+DictationTranscriber.Result
+  text
+  range @ speech/speechmoduleresult/range
+  isFinal @ speech/speechmoduleresult/isfinal
+| extension DictationTranscriber: SpeechModule {}
+AssetInstallationRequest
+  downloadAndInstall()
+AssetInventory
+  status(forModules:)
+  assetInstallationRequest(supporting:)
+AssetInventory.Status
+| extension AttributedString.Runs.Run { public var transcriptionConfidence: Double? { fatalError() } }

@@ -161,7 +161,7 @@ def build(t):
     if 'OptionSet' in conforms or head.rstrip().endswith('OptionSet'):
         conforms = ['OptionSet'] + [c for c in conforms if c == 'Sendable']
         raws = ['public let rawValue: UInt', 'public init(rawValue: UInt) { self.rawValue = rawValue }'] + raws
-    if 'Comparable' in conforms and kind == 'struct' and 'OptionSet' not in conforms:
+    if 'Comparable' in conforms and kind in ('struct', 'enum') and 'OptionSet' not in conforms:
         raws = ['public static func < (a: Self, b: Self) -> Bool { fatalError() }'] + raws
     if 'Hashable' in conforms and 'Equatable' in conforms:
         conforms.remove('Equatable')
@@ -198,6 +198,8 @@ def build(t):
         if plat and not ({'iOS', 'iPadOS'} & set(plat)):
             errors.append(f'{module}.{name}: iOS に無い: {u}')
         line = emit(decl, kind, defaults)
+        if kind == 'actor':
+            line = line.replace('convenience ', '')
         if line not in seen:
             seen.add(line)
             body.append(line)
