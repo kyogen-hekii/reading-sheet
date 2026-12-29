@@ -57,11 +57,9 @@ public func nominate(_ sel: Selection, _ meta: NominationMeta) throws -> Nominat
     guard !blocks.isEmpty else { throw Issue("nominate.empty", "囲んだ部分に、印刷層のブロックが無い") }
 
     let level: Pattern.Level = blocks.count == total && total > 1 ? .region : blocks.count == 1 ? .block : .section
-    var kinds: [String] = []
-    for b in blocks { let n = kindNames[b.k] ?? b.k; if !kinds.contains(n) { kinds.append(n) } }
     let bids = blocks.map(\.bid)
     let pattern = Pattern(
-        format: Pattern.formatID, id: meta.patternID, name: meta.name ?? "\(meta.chapterTitle)の\(kinds.prefix(3).joined(separator: "・"))",
+        format: Pattern.formatID, id: meta.patternID, name: meta.name ?? meta.chapterTitle + kindList(blocks),
         level: level, rev: 1, status: .active,
         origin: .sheet(.init(bookId: meta.bookID, bookTitle: meta.bookTitle, sheetId: meta.sheetID, lap: meta.lap, lapKind: meta.lapKind,
                              rid: sel.doc.rid, eid: sel.doc.eid, bids: bids, sids: sel.sids, oids: sel.oids, focus: focus.isEmpty ? nil : focus, bbox: sel.bbox,
@@ -80,3 +78,67 @@ public func nominate(_ sel: Selection, _ meta: NominationMeta) throws -> Nominat
 private let kindNames = ["title": "題", "h": "見出し", "p": "段落", "lead": "論理行", "formula": "式", "fig": "図", "figtable": "図の比較表", "cases": "場合分け",
                          "strip": "連続図", "pair": "2 図の対照", "linked": "つないだ図", "callout": "注記", "ref": "参考", "steps": "手順", "example": "例題",
                          "list": "箇条", "space": "余白", "keep": "残したカード", "figslot": "図の空枠", "link": "参照"]
+
+/// 名前を付けずに指名したときの、名前の後ろの部分。
+private func kindList(_ blocks: [Block]) -> String {
+    var kinds: [String] = []
+    for b in blocks { let n = kindNames[b.k] ?? b.k; if !kinds.contains(n) { kinds.append(n) } }
+    return "の" + kinds.prefix(3).joined(separator: "・")
+}
+
+extension PatternCollection.Entry {
+    /// 名前が既定の「〈章名〉の〈ブロックの種類〉」のままか。
+    var hasDefaultName: Bool { pattern.name.hasSuffix(kindList(skeleton.blocks.map(\.block))) }
+}
+
+/// 版の無い 1 周目の部分（§7.5）。拾い帯・カード・手書きが、上から並んでいる。
+public struct DraftSelection: Sendable {
+    public enum Item: Sendable {
+        /// 続いて並ぶ拾い
+        case picks([String])
+        /// 問答や結論のカード
+        case card(String)
+        /// 手書きのまとまり
+        case ink(sids: [String], size: Size)
+    }
+    public var rid: String
+    public var items: [Item]
+    public var bbox: Rect
+    public init(rid: String, items: [Item], bbox: Rect) { self.rid = rid; self.items = items; self.bbox = bbox }
+
+    /// 拾いの並び → 箇条、カード → 残すカード、手書き → 余白。縦横とも大きい手書きは図とみなして、図の空枠にする。
+    var skeleton: Skeleton {
+        Skeleton(items.map { item in
+            switch item {
+            case .picks(let oids): Skeleton.Item(Block(Meta(""), .list([ListItem(Meta(""), smd: "〈拾った語や文〉")])), repeats: oids.count > 1 ? "items" : nil)
+            case .card: Skeleton.Item(Block(Meta(""), .keep(ref: "〈残すカード〉")))
+            case .ink(_, let s):
+                Skeleton.Item(Block(Meta(""), min(s.w, s.h) >= Self.figureSide ? .figslot(w: s.w, h: s.h, hint: "〈描く図〉") : .space(h: max(s.h, 1))))
+            }
+        })
+    }
+    static let figureSide = 72.0
+}
+
+/// 版の無い部分を型に昇格させる。`eid` と `bids` は無く、出所はオブジェクトとストロークで持つ。
+public func nominate(_ draft: DraftSelection, _ meta: NominationMeta) throws -> PatternCollection.Entry {
+    guard !draft.items.isEmpty else { throw Issue("nominate.empty", "囲んだ部分に、拾い・カード・手書きが無い") }
+    var oids: [String] = [], sids: [String] = []
+    for i in draft.items {
+        switch i {
+        case .picks(let l): oids += l
+        case .card(let o): oids.append(o)
+        case .ink(let l, _): sids += l
+        }
+    }
+    let skeleton = draft.skeleton, blocks = skeleton.blocks.map(\.block)
+    let pattern = Pattern(
+        format: Pattern.formatID, id: meta.patternID, name: meta.name ?? meta.chapterTitle + kindList(blocks), level: blocks.count == 1 ? .block : .section, rev: 1, status: .active,
+        origin: .sheet(.init(bookId: meta.bookID, bookTitle: meta.bookTitle, sheetId: meta.sheetID, lap: meta.lap, lapKind: meta.lapKind, rid: draft.rid, eid: nil,
+                             bids: [], sids: sids, oids: oids, focus: nil, bbox: draft.bbox, uri: "rs://sheet/\(meta.sheetID)/r/\(draft.rid)",
+                             nominatedAt: meta.at, nominatedBy: meta.device)),
+        description: blocks.map { kindNames[$0.k] ?? $0.k }.joined(separator: " → "), elements: elements(of: blocks), skeleton: "skeleton.json", example: "example.png",
+        when: .init(bookTypes: meta.bookTypes, lapKinds: [meta.lapKind]), stats: .init(), parents: [], supersededBy: nil, tidy: .pending,
+        changelog: [.init(rev: 1, at: meta.at, by: "user", reason: meta.goodPoint.map { "シートから指名: \($0)" } ?? "シートから指名")])
+    return .init(pattern: pattern, skeleton: skeleton)
+}

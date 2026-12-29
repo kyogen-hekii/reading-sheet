@@ -1,7 +1,8 @@
 import Foundation
 import RKTypeset
+import RSLLM
 
-/// 型コレクション（`_system/bible/patterns/`。§7.0）。読むだけで、書き込みは RSStore が受け持つ。
+/// 型コレクション（`_system/bible/patterns/`。§7.0）。読むだけで、書き込みは `Bible` が受け持つ。
 public struct PatternCollection: Sendable {
     public struct Entry: Equatable, Sendable {
         public var pattern: Pattern, skeleton: Skeleton
@@ -12,7 +13,18 @@ public struct PatternCollection: Sendable {
     /// 過去の版も含めた写し（`revisions/<rev>.json`）。
     let revisions: [PatternRef: Entry]
 
+    public init() { self.init(entries: [], revisions: [:]) }
+    init(entries: [Entry], revisions: [PatternRef: Entry]) { self.entries = entries; self.revisions = revisions }
+
     public func entry(_ id: String) -> Entry? { entries.first { $0.pattern.id == id } }
+
+    /// 1 件を差し替えるか足したもの。
+    func setting(_ e: Entry, revision: Bool) -> PatternCollection {
+        let list = (entries.filter { $0.pattern.id != e.pattern.id } + [e]).sorted { $0.pattern.id < $1.pattern.id }
+        var r = revisions
+        if revision { r[PatternRef(id: e.pattern.id, rev: e.pattern.rev)] = e }
+        return PatternCollection(entries: list, revisions: r)
+    }
 
     /// 版（edition）が指している版の型。古い版は `revisions/` から返す（§7.4「当時の型で解釈できる」）。
     public func entry(_ ref: PatternRef) -> Entry? {
@@ -25,18 +37,47 @@ public struct PatternCollection: Sendable {
         Dictionary(uniqueKeysWithValues: entries.filter { $0.pattern.status == .active }.map { ($0.pattern.id, $0.pattern.rev) })
     }
 
+    /// 1 つの型のフォルダの中身（`pattern.json`、`skeleton.json`、`revisions/<rev>.json`）。
+    typealias Folder = (name: String, files: [String: Data])
+
     /// `patterns/` を読む。読めない型は採用せず、理由を返す（§4.19「不正なら採用せずに知らせる」）。ほかの型は使える。
     public static func load(_ dir: URL) throws -> (PatternCollection, [Issue]) {
         let fm = FileManager.default
-        // 並びはファイルシステムによって違うので、名前の順にそろえる
-        let names = try fm.contentsOfDirectory(atPath: dir.path).sorted().filter { !$0.hasPrefix(".") }
-        var entries: [Entry] = [], revisions: [PatternRef: Entry] = [:], issues: [Issue] = []
-
-        for name in names {
+        func json(_ at: URL) -> [String] { ((try? fm.contentsOfDirectory(atPath: at.path)) ?? []).filter { $0.hasSuffix(".json") } }
+        var folders: [Folder] = []
+        for name in try fm.contentsOfDirectory(atPath: dir.path) where !name.hasPrefix(".") {
             let at = dir.appendingPathComponent(name)
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: at.path, isDirectory: &isDir), isDir.boolValue else { continue }
-            func read(_ file: String) throws -> Data { try Data(contentsOf: at.appendingPathComponent(file)) }
+            let paths = json(at) + json(at.appendingPathComponent("revisions")).map { "revisions/" + $0 }
+            folders.append((name, try Dictionary(uniqueKeysWithValues: paths.map { ($0, try Data(contentsOf: at.appendingPathComponent($0))) })))
+        }
+        return assemble(folders)
+    }
+
+    /// Vault の `_system/bible/patterns/` を読む。
+    public static func load(_ files: any SystemFiles, at path: String = BiblePath.patterns) async throws -> (PatternCollection, [Issue]) {
+        var folders: [Folder] = []
+        for name in try await files.list(path) where !name.contains(".") {
+            var found: [String: Data] = [:]
+            for sub in ["", "revisions/"] {
+                for f in try await files.list("\(path)/\(name)" + (sub.isEmpty ? "" : "/revisions")) where f.hasSuffix(".json") {
+                    found[sub + f] = try await files.read("\(path)/\(name)/\(sub)\(f)")
+                }
+            }
+            folders.append((name, found))
+        }
+        return assemble(folders)
+    }
+
+    static func assemble(_ folders: [Folder]) -> (PatternCollection, [Issue]) {
+        var entries: [Entry] = [], revisions: [PatternRef: Entry] = [:], issues: [Issue] = []
+        // 並びはファイルシステムによって違うので、名前の順にそろえる
+        for (name, files) in folders.sorted(by: { $0.name < $1.name }) {
+            func read(_ file: String) throws -> Data {
+                guard let d = files[file] else { throw Issue("pattern.read", "\(file) が無い") }
+                return d
+            }
             do {
                 let p = try PatternJSON.decode(Pattern.self, read("pattern.json"))
                 var found = p.problems()
@@ -49,7 +90,7 @@ public struct PatternCollection: Sendable {
                 entries.append(Entry(pattern: p, skeleton: s))
 
                 // 登録した型は、どの版の写しも要る。欠けていても今の版は使えるので警告にとどめる。
-                for rev in 1...p.rev where p.status != .candidate && p.status != .rejected {
+                for rev in p.changelog.map(\.rev) where p.status != .candidate && p.status != .rejected {
                     do {
                         let r = try Revision(read("revisions/\(rev).json"))
                         guard r.entry.pattern.id == p.id, r.entry.pattern.rev == rev else { throw Issue("revision", "中身の id か rev が違う") }
@@ -104,17 +145,5 @@ public struct Revision: Equatable, Sendable {
         let p = try JSONDecoder().decode(JSONValue.self, from: PatternJSON.encode(entry.pattern))
         let s = try JSONDecoder().decode(JSONValue.self, from: RSJSON.encode(entry.skeleton))
         return try RSJSON.encode(JSONValue.object(["pattern": p, "skeleton": s]), pretty: true)
-    }
-}
-
-public extension Application {
-    /// JSON Lines を読む。壊れた行（書きかけの最後の行など）は飛ばして知らせる。
-    static func readLines(_ data: Data) -> ([Application], [Issue]) {
-        var out: [Application] = [], issues: [Issue] = []
-        for (n, line) in data.split(separator: UInt8(ascii: "\n")).enumerated() {
-            do { out.append(try PatternJSON.decode(Application.self, Data(line))) }
-            catch { issues.append(Issue(.warning, "application.line", "適用の記録の \(n + 1) 行目を読めない")) }
-        }
-        return (out, issues)
     }
 }

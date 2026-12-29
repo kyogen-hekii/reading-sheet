@@ -9,7 +9,8 @@ let package = Package(
     dependencies: [.package(path: "../RSFormat"), .package(path: "../RSLLM"), .package(path: "../RKTypeset")],
     targets: [
         .target(
-            name: "RKBible", dependencies: ["RSFormat", "RSLLM", "RKTypeset"], resources: [.copy("Inventory")]),
+            name: "RKBible", dependencies: ["RSFormat", "RSLLM", "RKTypeset"],
+            resources: [.copy("Inventory"), .embedInCode("Defaults")]),
         .testTarget(name: "RKBibleTests", dependencies: ["RKBible", .product(name: "RSLLMTestSupport", package: "RSLLM")]),
     ]
 )

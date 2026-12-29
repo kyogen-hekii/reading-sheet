@@ -38,6 +38,8 @@ public struct Pattern: Codable, Equatable, Sendable {
     public struct Stats: Codable, Equatable, Sendable {
         public var offered = 0, used = 0, adopted = 0, akapenMarks = 0, lastUsedAt: String?
         public init() {}
+        /// 並べる順に使う採用率。渡された回数が少ないうちは、真ん中（0.5）に寄せる（ラプラス補正）。
+        public var smoothedRate: Double { Double(adopted + 1) / Double(offered + 2) }
     }
     /// 版ごとの理由（誰が・なぜ・どの提案やケースから）。
     public struct Change: Codable, Equatable, Sendable {
@@ -107,15 +109,6 @@ extension Origin: Codable {
     }
 }
 
-/// 適用の記録（`applications/<device_id>.jsonl` の 1 行）。
-public struct Application: Codable, Equatable, Sendable {
-    public enum Mode: String, Codable, Sendable { case auto, explicit }
-    public enum Outcome: String, Codable, Sendable { case adopted, discarded, edited }
-    public var at: String, patternId: String, rev: Int
-    public var sheetId: String, rid: String, eid: String, sid: String
-    public var mode: Mode, outcome: Outcome, akapenCase: String?
-}
-
 /// 型のファイルの読み書き（キーは snake_case）。骨格はブロックの形を使うので `RSJSON` で読み書きする。
 public enum PatternJSON {
     public static func decode<T: Decodable>(_ t: T.Type, _ data: Data) throws -> T {
@@ -148,7 +141,11 @@ public extension Pattern {
         if name.isEmpty { bad("pattern.name", "名前が空") }
         for e in elements where !Self.elementIDs.contains(e) { bad("pattern.elements", "知らない要素「\(e)」") }
         for k in when.lapKinds where !Self.lapKinds.contains(k) { bad("pattern.lap_kinds", "知らない周回の種類「\(k)」") }
-        if rev < 1 || changelog.map(\.rev) != Array(1...max(1, rev)) { bad("pattern.changelog", "changelog は 1 から rev（\(rev)）まで、版ごとに 1 つ要る") }
+        // 書いている途中で落ちると番号が 1 つ飛ぶことがあるので、続いていることまでは求めない
+        let revs = changelog.map(\.rev)
+        if revs.first != 1 || revs.last != rev || zip(revs, revs.dropFirst()).contains(where: { $0 >= $1 }) {
+            bad("pattern.changelog", "changelog は 1 で始まり rev（\(rev)）で終わる、版ごとの記録が要る")
+        }
         if supersededBy != nil && status != .retired { bad("pattern.superseded_by", "後継を指せるのは引退した型だけ") }
         switch origin {
         case .handout(let h):

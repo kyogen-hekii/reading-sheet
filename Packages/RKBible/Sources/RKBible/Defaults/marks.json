@@ -1,0 +1,12 @@
+{
+  "format": "rs-marks/1",
+  "marks": [
+    {"id": "underline", "name": "赤の下線", "origin": "H1 p.3、H2 p.1 の赤い下線", "fixes": ["emphasis"], "meaning": "その語句を強調する（重要語の囲みか太字）"},
+    {"id": "wave", "name": "波線と書き込み", "origin": "H1 p.1 の波線と「温度一定ならこれ！」", "fixes": ["note"], "meaning": "その書き込みを、その位置に注記（callout）か語りとして足す"},
+    {"id": "circle", "name": "丸・枠で囲む", "origin": "H2 p.4 の p_A の丸、H1 p.4 の図の枠のなぞり", "fixes": ["emphasis", "enlarge", "keep"], "meaning": "語なら重要語の囲みにする。図なら大きくするか、残す"},
+    {"id": "arrow", "name": "矢印", "origin": "handout-notes L15「矢印」", "fixes": ["move"], "meaning": "矢印の根元のものを先へ動かす"},
+    {"id": "strike", "name": "取り消し線・×", "origin": null, "fixes": ["delete"], "meaning": "消す"},
+    {"id": "question", "name": "余白の「?」", "origin": null, "fixes": ["explain"], "meaning": "説明を足す（問いとして扱い、答えを織り込む）"},
+    {"id": "writing", "name": "余白の書き込み", "origin": "handout-notes L15「補足語」", "fixes": ["instruct"], "meaning": "書かれた文を指示として読む"}
+  ]
+}

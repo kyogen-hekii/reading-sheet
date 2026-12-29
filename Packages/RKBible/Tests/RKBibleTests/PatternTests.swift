@@ -60,7 +60,8 @@ final class PatternTests: XCTestCase {
         XCTAssertEqual(try RSJSON.decode(Skeleton.self, RSJSON.encode(s)), s)
 
         let log = #"{"at":"2027-01-02T11:40:03+09:00","pattern_id":"pt-20261229-a1b2","rev":3,"sheet_id":"6b0e","rid":"r-ch03","eid":"e-1","sid":"s2","mode":"auto","outcome":"adopted","akapen_case":null}"#
-        let (rows, issues) = Application.readLines(Data((log + "\n" + log + "\n{\"at\":").utf8))
+        var usage = Usage()
+        let issues = usage.add(Data((log + "\n" + log + "\n{\"at\":").utf8)), rows = usage.applications
         XCTAssertEqual(rows.count, 2); XCTAssertEqual(rows[0].outcome, .adopted); XCTAssertEqual(issues.map(\.code), ["application.line"])
     }
 
