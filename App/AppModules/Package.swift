@@ -25,7 +25,7 @@ let package = Package(
         .target(name: "RSApp", dependencies: [
             "RSCanvas", "RSObjects", "RSSpeech", "RSExport", "RSPDF", "RKListen", format,
             core("RSCanvasCore"), core("RSObjectsCore"), core("RSSpeechCore"), core("RSAppCore"),
-            .product(name: "RKTypeset", package: "RKTypeset"), .product(name: "RSFlow", package: "RSFlow"),
+            .product(name: "RKTypeset", package: "RKTypeset"), .product(name: "RKBible", package: "RKTypeset"), .product(name: "RSFlow", package: "RSFlow"),
         ]),
     ],
     swiftLanguageModes: [.v6]

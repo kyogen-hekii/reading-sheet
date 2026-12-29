@@ -1,0 +1,276 @@
+import RSAppCore
+import RSCanvasCore
+import RSFormat
+import RSObjectsCore
+import RSSpeech
+import RSSpeechCore
+import UIKit
+
+/// 作っている途中の問い。
+struct AskDraft {
+    /// 選んだもの・囲んだもの・指さしたもの
+    var target: AskCard.Target?
+    /// 録音中に打った印。最初の印が対象になる
+    var marks: [AskRequest.Mark] = []
+    var options: AskRequest.Options = []
+    /// 続きを聞くカードのスレッド
+    var following: String?
+    /// 録音中に指したもの（指した順）
+    var pointed: [AskCard.Target] = []
+}
+
+/// 問う（§5.6）。
+extension SheetViewController {
+    func connectAsking() {
+        mic.onTap = { [weak self] in self?.micTapped() }
+        mic.onHold = { [weak self] in
+            guard let self, !self.isRecording else { return }
+            self.showMenu([
+                Command("深く問う", "brain") { [weak self] in self?.beginAsking(options: .deep) },
+                Command("本全体で問う", "books.vertical") { [weak self] in self?.beginAsking(options: .wholeBook) },
+                Command("画像なしで問う", "photo.badge.minus") { [weak self] in self?.beginAsking(options: .withoutImages) },
+                Command("文字で問う", "keyboard") { [weak self] in self?.askByText(nil) },
+            ], at: self.mic.frame)
+        }
+        transcript.onCancel = { [weak self] in self?.cancelRecording() }
+        asks.onStream = { [weak self] card in
+            guard let self else { return }
+            self.document.show(draft: self.asks.streaming[card], for: card)
+            self.follow(card)
+        }
+        asks.onEvent = { [weak self] event, card in self?.answered(event, card) }
+    }
+
+    func micTapped() { if isRecording { finishRecording() } else { beginAsking() } }
+
+    /// 明示した対象: 選んだもの、囲んだブロック。
+    private var chosenTarget: AskCard.Target? {
+        if let t = document.target(of: canvas.selection) { return t }
+        guard let c = circled, let bid = c.bids.first, let block = document.region(c.rid)?.scene.block(bid) else { return nil }
+        return document.target(rid: c.rid, at: block.frame.center)
+    }
+    /// 再生中なら、今出ている図。
+    private var playingTarget: AskCard.Target? {
+        guard services.player.isPlaying, let id = services.player.model.currentFigure, let chapter = services.player.playable?.chapter,
+              let figure = chapter.content.figures.first(where: { $0.id == id }), document.region(chapter.rid) != nil else { return nil }
+        return .figure(rid: chapter.rid, bid: nil, uri: figure.uri)
+    }
+
+    func beginAsking(_ target: AskCard.Target? = nil, options: AskRequest.Options = []) {
+        guard !isRecording, recording == nil, !session.state.isReadOnly else { return }
+        draft = AskDraft(target: target ?? chosenTarget, options: options)
+        // カードを選んでから押すと、続きの問いになる。
+        if case .object(_, let oid)? = draft.target, let card = session.state.object(oid), card.objectKind == .qa { draft.following = card.text("thread") }
+        // 決まる見込みの対象を、押した時点で光らせる。
+        let shown = draft.target ?? targeting.decide(explicit: nil, playing: playingTarget, current: here ?? "")
+        if let frame = document.frame(of: shown) { canvas.flash(frame, in: shown.rid) }
+        services.player.holdForAsking()
+        services.speaker.stop()
+        isArmed = false
+        transcript.show("")
+        send(.mic)
+        guard isRecording else { return services.player.resumeAfterAsking() }
+        recording = Task { [weak self] in await self?.listen() }
+    }
+
+    private func listen() async {
+        guard await AudioRoute.allowMicrophone() else { return fallBack("マイクを使えません。設定アプリで許可できます") }
+        do {
+            for await update in try await services.dictation.start(hints: hints()) {
+                guard isRecording, !Task.isCancelled else { return }
+                switch update {
+                case .partial(let text): transcript.show(text)
+                case .level(let level): mic.level = level
+                case .silence: return finishRecording()
+                case .nothingHeard:
+                    cancelRecording()
+                    return toast("聞き取れませんでした", action: Command("文字で問う") { [weak self] in self?.askByText(nil) })
+                case .failed: return fallBack("声の入力が止まりました")
+                }
+            }
+        } catch { if isRecording { fallBack(services.dictation.readiness == .downloading ? "日本語の音声認識を用意しています" : "声の入力を始められません") } }
+    }
+
+    /// 声が使えないときは、文字で問えるようにする。
+    private func fallBack(_ why: String) {
+        let kept = draft
+        cancelRecording()
+        askByText(why, kept)
+    }
+
+    /// 拾った用語と、章の見出し。
+    private func hints() -> [String] {
+        let picks = session.state.objects.filter { $0.objectKind == .pick }.map { $0.text("text") }
+        let heads = (chapterID.flatMap { chapterContents[$0] }?.blocks ?? []).filter { ["heading", "title"].contains($0.type) }.map(\.text) + document.composed.regions.values.map(\.title)
+        return SpeechHints.make(picks: picks, headings: heads)
+    }
+
+    func finishRecording() {
+        guard isRecording else { return }
+        send(.transcriptReady)
+        Task { [weak self] in
+            guard let self else { return }
+            let said = try? await self.services.dictation.stop()
+            self.recording = nil
+            self.services.player.resumeAfterAsking()
+            guard let said, !said.text.isEmpty else { self.send(.transcriptEmpty); return self.toast("聞き取れませんでした") }
+            self.submit(said.text, engine: "apple-dictation", confidence: said.confidence)
+        }
+    }
+    func cancelRecording() {
+        recording?.cancel(); recording = nil
+        send(.micCancelled)
+        Task { [weak self] in
+            await self?.services.dictation.cancel()
+            self?.services.player.resumeAfterAsking()
+        }
+    }
+    func askByText(_ message: String?, _ kept: AskDraft? = nil) {
+        draft = kept ?? AskDraft(target: chosenTarget)
+        ask("問う", message: message, placeholder: "これ、なんだっけ", done: "送る") { [weak self] text in
+            guard let self, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            self.send(.mic); self.send(.transcriptReady)
+            self.submit(text, engine: "keyboard", confidence: nil)
+        }
+    }
+
+    // MARK: 指さし
+
+    func pointed(_ n: Int, _ rid: String, _ p: Point2D) {
+        let target = document.target(rid: rid, at: p)
+        draft.marks.append(.init(number: n, rid: rid, x: p.x, y: p.y))
+        point(target)
+    }
+    func pointed(circle: [Point2D], _ rid: String) {
+        point(document.target(rid: rid, circle: circle))
+        if services.settings.keepsPointing { canvas.keep(circle, in: rid) }
+    }
+    private func point(_ target: AskCard.Target) {
+        // 録音中に指したものが、選んであったものより優先する。
+        if draft.pointed.isEmpty { draft.target = target }
+        if !draft.pointed.contains(target) { draft.pointed.append(target) }
+        if let frame = document.frame(of: target) { canvas.flash(frame, in: target.rid) }
+    }
+
+    // MARK: 送る
+
+    private func submit(_ question: String, engine: String, confidence: Double?) {
+        let first = targeting.decide(explicit: draft.target, playing: playingTarget, current: here ?? document.composed.scene.regions.first?.rid ?? "")
+        guard let region = document.region(first.rid)?.scene else { return send(.transcriptEmpty) }
+        let targets = [first] + draft.pointed.filter { $0 != first }, card = UUID()
+        let (thread, closed) = threads.next(first, following: draft.following)
+        if let closed { flow.close(closed) }
+        let bodies = AskCard.begin(question: question, engine: engine, confidence: confidence, targets: targets, thread: thread, sheetID: session.manifest.sheetID.rsString, in: region, oid: card)
+        isFollowing = true
+        clearSelection()
+        asks.begin(AskRequest(card: card, question: question, target: first, marks: draft.marks, options: draft.options), card: bodies)
+        follow(card)
+    }
+
+    /// 答えと対象の両方が見えるように、最小限だけ動かす。指で動かしたら、やめる。
+    func follow(_ card: UUID) {
+        guard isFollowing, let answer = document.frame(of: card) else { return }
+        var viewport = stage.viewport.visible
+        viewport.height = Double(panel.frame.minY) / stage.viewport.scale
+        let target = document.target(ofCard: card).flatMap { t in document.frame(of: t).flatMap { f in document.composed.scene.top(of: t.rid).map { f.offsetBy(Point2D(0, $0)) } } }
+        let d = LaunchTarget.follow(answer: answer, target: target, viewport: viewport)
+        if abs(d) > 1 { stage.move(to: Point2D(viewport.x, viewport.y + d), animated: true) }
+    }
+
+    private func answered(_ event: ScreenEvent, _ card: UUID) {
+        send(event)
+        switch event {
+        case .askDone:
+            document.show(draft: nil, for: card)
+            threads.answered()
+            if let e = FlowEvents.answered(card, state: session.state) { flow.emit(e) }
+            watchIdle()
+        case .askFailed(let why): document.show(draft: nil, for: card); toast(why)
+        case .askQueued: toast("問いはシートに残しました。つながったら「送る」を押してください")
+        case .askNeedsConfirm(let usd):
+            confirm("今日の予算を超えます", message: String(format: "この問いの見込みは $%.2f です", usd), done: "送る") { [weak self] in self?.asks.resend(card, confirmed: true) }
+        case .askDismissed: document.show(draft: nil, for: card)
+        default: break
+        }
+    }
+
+    /// 続きの問いが無いまま時間がたったら、スレッドを区切る（§15.3.3）。
+    private func watchIdle() {
+        idleWatch?.cancel()
+        idleWatch = Task { [weak self] in
+            let seconds = await self?.flow.idleSeconds() ?? 90
+            try? await Task.sleep(for: .seconds(seconds))
+            guard let self, !Task.isCancelled else { return }
+            // カードを選んでいる間は、続きを聞くところかもしれない。
+            guard self.canvas.selection.isEmpty else { return self.watchIdle() }
+            if let thread = self.threads.idle(seconds) { self.flow.close(thread) }
+        }
+    }
+
+    // MARK: カードの上の操作
+
+    func act(_ action: Hotspot.Action, on oid: UUID, _ rid: String) {
+        guard let object = session.state.object(oid) else { return }
+        switch action {
+        case .speak: speak(object.text("a.smd"))
+        case .retry: again(oid)
+        case .send: if asks.isWaiting(oid) { asks.resend(oid, confirmed: false) } else { again(oid) }
+        case .cancel: asks.cancel(oid)
+        case .more: showMenu(cardCommands(oid, object, rid), at: frameOnScreen(oid))
+        case .play: play(recording: object)
+        case .reveal: document.set(oid, ["props.revealed": .bool(!(object.prop("revealed")?.boolValue ?? false))])
+        case .keep: document.set(oid, ["props.state": "kept"])
+        case .discard: document.delete(Selection(objectIDs: [oid]))
+        case .open(let to): openLink(to)
+        case .node(let id): if let link = Mindmap(object.props).nodes.first(where: { $0.nid == id })?.link { openLink(link) }
+        }
+    }
+    private func again(_ card: UUID, _ options: AskRequest.Options = []) {
+        guard let object = session.state.object(card), let target = document.target(ofCard: card) else { return }
+        send(.askSend)
+        isFollowing = true
+        asks.restart(AskRequest(card: card, question: object.text("q.text"), target: target, options: options))
+    }
+    private func cardCommands(_ oid: UUID, _ object: SheetObject, _ rid: String) -> [Command] {
+        let isLocked = object.prop("locked")?.boolValue ?? false, thread = object.text("thread")
+        return [
+            Command("続けて聞く", "mic") { [weak self] in self?.beginAsking(.object(rid: rid, oid: oid)) },
+            Command("深く", "brain", isEnabled: !isLocked) { [weak self] in self?.again(oid, .deep) },
+            Command("本全体で", "books.vertical", isEnabled: !isLocked) { [weak self] in self?.again(oid, .wholeBook) },
+            Command("結論を落とす", "arrow.down.to.line", isEnabled: !thread.isEmpty) { [weak self] in self?.flow.close(thread) },
+            Command(isLocked ? "固定を外す" : "固定", "lock") { [weak self] in self?.document.set(oid, ["props.locked": .bool(!isLocked)]) },
+            Command("削除", "trash", isDestructive: true, isEnabled: !isLocked) { [weak self] in self?.document.delete(Selection(objectIDs: [oid])) },
+        ]
+    }
+    func frameOnScreen(_ oid: UUID) -> CGRect {
+        document.frame(of: oid).map { CGRect(stage.viewport.toView($0)).offsetBy(dx: stage.frame.minX, dy: 0).intersection(view.bounds) } ?? CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+    }
+
+    /// 答えを読み上げる。もう一度押すと止まる。
+    func speak(_ smd: String) {
+        if services.speaker.isSpeaking { return services.speaker.stop() }
+        services.player.holdForAsking()
+        try? AudioRoute.activate(.listening)
+        let s = services.settings
+        let events = services.speaker.speak(SpeechScript.answer(smd), settings: .init(voice: s.voice.isEmpty ? nil : s.voice, rate: s.speechRate))
+        Task { [weak self] in
+            for await _ in events {}
+            self?.services.player.resumeAfterAsking()
+        }
+    }
+
+    func openLink(_ to: String) {
+        // rs://sheet/<id>/r/<rid>/b/<bid>（または /o/<oid>）は、アプリの中の場所。
+        guard to.hasPrefix("rs://sheet/") else {
+            if let url = URL(string: to), ["http", "https"].contains(url.scheme ?? "") { UIApplication.shared.open(url) } else { toast("開けないリンクです") }
+            return
+        }
+        let parts = to.split(separator: "?")[0].split(separator: "/").map(String.init)
+        guard let id = parts.dropFirst(2).first.flatMap(UUID.init(rsString:)) else { return }
+        func after(_ key: String) -> String? { parts.firstIndex(of: key).flatMap { parts.indices.contains($0 + 1) ? parts[$0 + 1] : nil } }
+        guard id == session.manifest.sheetID else { router?.open(Place(.sheet(id), rid: after("r"))); return }
+        if let oid = after("o").flatMap(UUID.init(rsString:)), let rid = session.state.effectiveAnchor(ofObject: oid)?.rid, let f = document.region(rid)?.scene.object(oid)?.frame { return go(to: f, in: rid) }
+        guard let rid = after("r") else { return }
+        if let f = after("b").flatMap({ document.region(rid)?.scene.block($0)?.frame }) { go(to: f, in: rid) } else { go(to: rid) }
+    }
+}
