@@ -115,7 +115,8 @@ final class RowListView: UIView, UITableViewDataSource, UITableViewDelegate {
 }
 
 /// 一覧だけの画面。上に、切り替えか検索の欄を付けられる。
-class ListController: UIViewController, UISearchResultsUpdating {
+/// `@MainActor` を書いておく。親から暗黙に決まるだけだと、Swift 6.4（Xcode 27.3）ではクロージャを取る関数の記号名がファイルごとにずれて、リンクできない。
+@MainActor class ListController: UIViewController, UISearchResultsUpdating {
     let list = RowListView()
     /// 中身。`reload` のたびに作り直す
     var make: @MainActor () -> [RowSection] = { [] }
