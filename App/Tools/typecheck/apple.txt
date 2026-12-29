@@ -761,3 +761,30 @@ AssetInventory
   assetInstallationRequest(supporting:)
 AssetInventory.Status
 | extension AttributedString.Runs.Run { public var transcriptionConfidence: Double? { fatalError() } }
+
+@module MediaPlayer : Foundation DarwinFoundation
+= mediaplayer/mpmediaitempropertytitle
+= mediaplayer/mpmediaitempropertyalbumtitle
+= mediaplayer/mpmediaitempropertyplaybackduration
+= mediaplayer/mpnowplayinginfopropertyelapsedplaybacktime
+= mediaplayer/mpnowplayinginfopropertyplaybackrate
+MPNowPlayingInfoCenter
+  default()
+  nowPlayingInfo
+MPRemoteCommandEvent
+MPChangePlaybackPositionCommandEvent : MPRemoteCommandEvent
+  positionTime
+MPRemoteCommandHandlerStatus
+MPRemoteCommand
+  addTarget(handler:)
+MPSkipIntervalCommand : MPRemoteCommand
+  preferredIntervals
+MPChangePlaybackPositionCommand : MPRemoteCommand
+MPRemoteCommandCenter
+  shared()
+  playCommand
+  pauseCommand
+  togglePlayPauseCommand
+  skipForwardCommand
+  skipBackwardCommand
+  changePlaybackPositionCommand

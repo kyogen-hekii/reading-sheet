@@ -21,7 +21,7 @@ let package = Package(
         .target(name: "RSExport", dependencies: ["RSCanvas", format, core("RSCanvasCore")]),
         .target(name: "RSPDF", dependencies: ["RSCanvas", format, core("RSCanvasCore")]),
         // 読書の層
-        .target(name: "RKListen", dependencies: ["RSSpeech", format, core("RSSpeechCore")]),
+        .target(name: "RKListen", dependencies: ["RSSpeech", format, core("RSSpeechCore"), core("RSObjectsCore"), core("RSAppCore")]),
         .target(name: "RSApp", dependencies: [
             "RSCanvas", "RSObjects", "RSSpeech", "RSExport", "RSPDF", "RKListen", format,
             core("RSCanvasCore"), core("RSObjectsCore"), core("RSSpeechCore"), core("RSAppCore"),
