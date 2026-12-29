@@ -72,11 +72,13 @@ extension SheetViewController {
         let providers = services.clipboard.foreign
         Task { await receive(await Incoming.read(providers), at: p, origin: "paste") }
     }
-    private func pasteOwn(_ clip: Clipping, at p: Point2D) {
+    private func pasteOwn(_ clip: Clipping, at p: Point2D) { place(clip, at: p) { [services] in services.assetURL($0) } }
+    /// - Parameter file: このシートに無いアセットの、ある所
+    func place(_ clip: Clipping, at p: Point2D, file: @escaping @MainActor (String) -> URL?) {
         let missing = clip.assets.subtracting(session.state.assets.map(\.sha256))
         Task {
             // 別のシートで写したものは、絵の実体も持ってくる。
-            for sha in missing { if let url = services.assetURL(sha), let data = try? Data(contentsOf: url) {
+            for sha in missing { if let url = file(sha), let data = try? Data(contentsOf: url) {
                 let ext = url.pathExtension
                 if (try? await session.writeAsset(data, ext: ext)) != nil, let info = Incoming.info(data, ext: ext, sha256: sha) { session.append([info.op], group: .automatic) }
             } }
@@ -136,6 +138,7 @@ extension SheetViewController {
             Command("図の空枠", "rectangle.dashed") { [weak self] in
                 self?.ask("図の空枠", message: "あとで何を置くか", done: "置く") { [weak self] hint in self?.at(p) { ObjectFactory.figslot(hint: hint, at: $1, in: $0) } }
             },
+            Command("要素", "square.grid.2x2") { [weak self] in self?.openElements() },
             Command(services.recorder.isRecording ? "録音を止める" : "録音", services.recorder.isRecording ? "stop.circle" : "record.circle") { [weak self] in self?.toggleRecording() },
         ]
         if !isSheet { out += pageInsertCommands() }
@@ -167,6 +170,9 @@ extension SheetViewController {
             default: break
             }
         }
+        if s.count == 1, let sid = s.strokeIDs.first, let found = recording(behind: sid) {
+            out.append(Command("このときの録音", "waveform") { [weak self] in self?.play(recording: found.object, from: found.time) })
+        }
         if !s.strokeIDs.isEmpty {
             out.append(Command("色", "paintpalette", tool.presets.enumerated().map { n, p in
                 Command("ペン \(n + 1) の色", "circle.fill") { [weak self] in self?.document.recolor(s, p.color) }
@@ -178,6 +184,8 @@ extension SheetViewController {
             Command("そのほか", "ellipsis", [
                 Command("コピー", "doc.on.doc") { [weak self] in self?.copy(s) },
                 Command("カット", "scissors", isEnabled: !isLocked) { [weak self] in self?.copy(s); self?.document.delete(s); self?.clearSelection() },
+                Command("テキストにする", "character.cursor.ibeam", isEnabled: !isLocked && !s.strokeIDs.isEmpty) { [weak self] in self?.convertToText(s) },
+                Command("要素に残す", "square.grid.2x2") { [weak self] in self?.keepAsElement(s) },
                 Command("画像にして共有", "square.and.arrow.up") { [weak self] in self?.shareSelection() },
             ] + (s.objectIDs.count == 1 && s.strokeIDs.isEmpty ? [
                 Command("いちばん上へ", "square.3.layers.3d.top.filled") { [weak self] in self?.document.reorder(s.objectIDs.first!, toFront: true) },
@@ -292,12 +300,12 @@ extension SheetViewController {
     private func toggleRecording() {
         let recorder = services.recorder
         if recorder.isRecording {
+            let p = insertionPoint, startedAt = recorder.startedAt
             guard let (url, seconds) = recorder.stop() else { return }
-            let p = insertionPoint
             Task {
                 guard let data = try? Data(contentsOf: url), let sha = try? await session.writeAsset(data, ext: "m4a") else { return toast("録音を保存できませんでした") }
                 try? FileManager.default.removeItem(at: url)
-                at(p) { ObjectFactory.recording(AssetInfo(sha256: sha, ext: "m4a", bytes: data.count, mime: "audio/mp4"), seconds: seconds, at: $1, in: $0) }
+                at(p) { ObjectFactory.recording(AssetInfo(sha256: sha, ext: "m4a", bytes: data.count, mime: "audio/mp4"), seconds: seconds, startedAt: startedAt, at: $1, in: $0) }
             }
             return
         }
@@ -311,13 +319,6 @@ extension SheetViewController {
             } catch { toast("録音を始められませんでした") }
         }
     }
-    func play(recording object: SheetObject) {
-        guard let sha = object.asset, let url = session.assetURL(sha) else { return }
-        let file = services.memo
-        if file.isPlaying { return file.pause() }
-        services.player.pause()
-        do { try file.load(url); try file.play() } catch { toast("音声を開けませんでした") }
-    }
 
     // MARK: ⋯
 
@@ -325,6 +326,7 @@ extension SheetViewController {
         let s = services.settings
         var out = [
             Command("探す", "magnifyingglass") { [weak self] in self?.openSearch() },
+            Command("ズームウィンドウ", "plus.magnifyingglass", isOn: zoomWindow != nil) { [weak self] in self?.toggleZoomWindow() },
             Command("定規", "ruler", isOn: tool.isRulerActive) { [weak self] in if let self { var t = self.tool; t.isRulerActive.toggle(); self.choose(t) } },
             Command("レーザーポインタ", "cursorarrow.rays", isOn: tool.mode == .laser) { [weak self] in if let self { var t = self.tool; t.mode = t.mode == .laser ? .pen : .laser; self.choose(t) } },
             Command("読み取り専用", "lock", isOn: s.isReadOnly) { [weak self] in self?.services.change { $0.isReadOnly.toggle() } },

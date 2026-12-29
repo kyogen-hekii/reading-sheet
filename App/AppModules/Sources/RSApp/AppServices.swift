@@ -22,6 +22,8 @@ import UIKit
     public var flowActions: (any FlowActionHandler)?
     /// API キー・予算・使うモデルの設定の画面
     public var moreSettings: (@MainActor () -> UIViewController)?
+    /// 手書きの文字起こし（PNG → 文字）。端末の認識器が日本語を読めないときに使う（§6.7 の `transcribe`、レーン F）
+    public var transcribe: (@Sendable (Data) async -> String?)?
     /// S1・S2・S10 の結果で切り替える（`CanvasPlan.fallback`）
     public var canvasPlan = CanvasPlan.standard
 
@@ -35,6 +37,7 @@ import UIKit
     /// 型と運び方の置き場所（`_system/`）。Vault ができるまで、端末の中に置く
     let system: URL
     let shelf: PatternShelf
+    let elements: ElementShelf
     let flows: FlowStore
 
     let images = ImageStore()
@@ -81,6 +84,7 @@ import UIKit
         store = JournalStore(applicationSupport: support, vaultID: "local")
         system = store.root.appending(path: "_system", directoryHint: .isDirectory)
         shelf = PatternShelf(system: system)
+        elements = ElementShelf(system: system)
         flows = FlowStore(files: DiskFlowFiles(root: system.appending(path: "flows", directoryHint: .isDirectory)), author: OpAuthor(clock: HLC(device: device)))
         audio = ChapterAudio(caches: caches)
         audio.reading = settings.reading

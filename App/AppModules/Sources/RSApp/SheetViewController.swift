@@ -52,6 +52,8 @@ struct Place {
     var editor: UIView?
     var palette: RadialPalette?
     var heldRelay: AnyObject?
+    var historyBar: HistoryBar?
+    var zoomWindow: ZoomWindowView?
 
     // 状態
     private(set) var screen = SheetScreen.write
@@ -195,6 +197,7 @@ struct Place {
         topBar.onTitle = { [weak self] in self?.open(panel: .contents) }
         topBar.onUndo = { [weak self] in self?.undo() }
         topBar.onRedo = { [weak self] in self?.redo() }
+        topBar.onHistory = { [weak self] in self?.openHistoryBar() }
         topBar.onTool = { [weak self] in self?.choose($0) }
         topBar.onEditPen = { [weak self] n, source in self?.editPen(n, from: source) }
         topBar.insertMenu = { [weak self] in self?.insertCommands() ?? [] }
@@ -254,6 +257,8 @@ struct Place {
         toaster.frame = CGRect(x: room.midX - toast.width / 2, y: floor - toast.height - 12, width: toast.width, height: toast.height)
         jobBar.frame = CGRect(x: room.midX - min(520, room.width) / 2, y: floor - 64 - 12, width: min(520, room.width), height: 60)
         focusView?.frame = view.bounds
+        historyBar?.frame = CGRect(x: room.midX - min(520, room.width) / 2, y: floor - 80 - 12, width: min(520, room.width), height: 80)
+        if let zoomWindow { let h = size.height * ZoomWindow.share; zoomWindow.frame = CGRect(x: stage.frame.minX, y: floor - h, width: stage.frame.width, height: h) }
         placeCommands()
         placeChips()
 
@@ -305,6 +310,7 @@ struct Place {
         for a in session.state.assets { services.images.register(a.sha256, session.assetURL(a.sha256, ext: a.ext)) }
         let composed = document.composed
         canvas.apply(composed.scene, composed.regions.mapValues(\.stage))
+        zoomWindow?.refresh()
         minimap.titles = composed.regions.mapValues(\.title)
         minimap.show(composed.scene, stage.viewport.visible)
         topBar.show(canUndo: session.canUndo, canRedo: session.canRedo)
@@ -348,6 +354,7 @@ struct Place {
         var used = next
         if isRecording { used.mode = .pointing }
         canvas.setTool(used)
+        zoomWindow?.setTool(used, isReadOnly: canvas.isReadOnly)
         topBar.show(next, isReadOnly: services.settings.isReadOnly)
     }
     /// ユーザーが道具を選んだ。
@@ -428,6 +435,8 @@ struct Place {
         lastTouch = sheet
         palette?.removeFromSuperview()
         if let editor { return finishEditing(editor) }
+        // ズームウィンドウを出している間は、触った所を映す。
+        if let zoomWindow { return zoomWindow.aim(at: sheet) }
         // 画面の上端: バーを戻す
         if at.y < Double(view.safeAreaInsets.top) + 24 { bar.tapped(atTop: true); return showBar() }
         if screen == .overview {
@@ -471,6 +480,7 @@ struct Place {
 
     func undo() { finishEditingIfNeeded(); clearSelection(); afterUndo(session.undo()) }
     func redo() { finishEditingIfNeeded(); clearSelection(); afterUndo(session.redo()) }
+    func jump(to position: Int, in history: UndoHistory) { session.jump(to: position, in: history); afterUndo([]) }
     private func afterUndo(_ ops: [Op]) {
         topBar.show(canUndo: session.canUndo, canRedo: session.canRedo)
         // 型の指名を取り消したら、型も取り下げる（§7.4）。
@@ -531,6 +541,8 @@ struct Place {
         if isMine, services.player.isPlaying { services.player.pause() }
         loadingChapter?.cancel(); idleWatch?.cancel()
         if job != nil { closeJob() }
+        if zoomWindow != nil { closeZoomWindow() }
+        services.memo.onEvent = { _ in }
         flow.stop()
     }
     /// アプリが裏に回る。

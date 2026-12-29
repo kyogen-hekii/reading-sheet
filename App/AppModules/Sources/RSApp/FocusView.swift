@@ -49,6 +49,7 @@ extension SheetViewController {
     func openFocus(_ rid: String, _ sid: String) {
         guard document.reading(rid: rid, sid: sid, width: 400) != nil else { return toast("版のある節だけ、読む幅で開けます") }
         clearSelection()
+        if zoomWindow != nil { closeZoomWindow() }
         send(.openFocus(rid: rid, sid: sid))
         let focus = FocusView(document, rid: rid, sid: sid, renderer: services.renderer)
         focus.onClose = { [weak self] in self?.closeFocus() }

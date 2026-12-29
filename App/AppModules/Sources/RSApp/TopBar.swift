@@ -8,6 +8,8 @@ final class TopBar: UIView {
     var onTool: (ToolState) -> Void = { _ in }
     /// ＋ と ⋯ の中身
     var insertMenu: @MainActor () -> [Command] = { [] }, moreMenu: @MainActor () -> [Command] = { [] }
+    /// undo の長押し
+    var onHistory: () -> Void = {}
     /// ペンの細かい設定（長押し）
     var onEditPen: (Int, UIView) -> Void = { _, _ in }
 
@@ -35,6 +37,7 @@ final class TopBar: UIView {
         for v in [library, title] + pens + [eraser, lasso, shape, plus, undo, redo, more] { addSubview(v) }
         plus.setMenu(isPrimary: true) { [weak self] in self?.insertMenu() ?? [] }
         more.setMenu(isPrimary: true) { [weak self] in self?.moreMenu() ?? [] }
+        undo.addInteraction(HoldInteraction { [weak self] in self?.onHistory() })
         eraser.setMenu(isPrimary: false) { [weak self] in self?.eraserMenu() ?? [] }
         lasso.setMenu(isPrimary: false) { [weak self] in self?.lassoMenu() ?? [] }
     }
