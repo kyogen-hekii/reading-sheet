@@ -49,6 +49,22 @@ private func ellipse(_ a: Double, _ b: Double, _ turn: Double = 0) -> [Point2D] 
         // 水平にそろう
         #expect(abs(fit.vertices[0].y - fit.vertices[1].y) < 1e-9)
     }
+    @Test func 角が丸くても長方形と三角形() throws {
+        /// 角ごとに、両どなりの辺の `cut` の所を結んで面取りする。
+        func rounded(_ p: [Point2D], _ cut: Double) -> [Point2D] {
+            p.indices.flatMap { i -> [Point2D] in
+                let a = p[(i + p.count - 1) % p.count], b = p[i], d = p[(i + 1) % p.count]
+                return [b + (a - b) * (cut / a.distance(to: b)), b + (d - b) * (cut / d.distance(to: b))]
+            }
+        }
+        let fit = try #require(ShapeRecognizer.recognize(shaky(rounded([Point2D(0, 0), Point2D(160, 0), Point2D(160, 90), Point2D(0, 90)], 16), closed: true, amount: 0.6)))
+        #expect(fit.kind == .rectangle)
+        let box = try #require(Rect2D(enclosing: fit.vertices))
+        #expect(abs(box.width - 160) < 6 && abs(box.height - 90) < 6)
+        #expect(ShapeRecognizer.recognize(shaky(rounded(polygon(3, 80), 14), closed: true, amount: 0.6))?.kind == .triangle)
+        // もともと角の多いものは、角を減らさない
+        #expect(ShapeRecognizer.recognize(shaky(polygon(6), closed: true))?.vertices.count == 6)
+    }
     @Test func 傾いた長方形は傾いたまま_直角でない四角形は多角形() throws {
         let tilted = [Point2D(-80, -40), Point2D(80, -40), Point2D(80, 40), Point2D(-80, 40)].map { Linear2D.rotation(0.4).apply($0) }
         let fit = try #require(ShapeRecognizer.recognize(shaky(tilted, closed: true)))

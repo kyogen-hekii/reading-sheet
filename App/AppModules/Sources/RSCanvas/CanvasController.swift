@@ -287,21 +287,30 @@ public struct CanvasPlan: Sendable {
             guard !view.isHidden else { continue }
             let strokes = region.strokes(marker: isMarker)
             let top = scene.top(of: rid) ?? 0, seen = stage.viewport.visible
-            let rows = Int(max(0, seen.y - top) / InkSnapshots.rowHeight)...Int(max(0, min(region.scene.height, seen.maxY - top)) / InkSnapshots.rowHeight)
-            for case let old as UIImageView in view.subviews where !rows.contains(old.tag) { old.removeFromSuperview() }
+            // 線は、題名の横のようにリージョンの外へはみ出していることがある。線のある所まで写す。
+            let ink = strokes.reduce(Rect2D(0, 0, region.scene.width, region.scene.height)) { $0.union($1.bounds.insetBy(-24)) }
+            let row = { (y: Double) in Int((min(max(y, ink.y), ink.maxY) / InkSnapshots.rowHeight).rounded(.down)) }
+            let rows = row(seen.y - top)...max(row(seen.y - top), row(seen.maxY - top))
+            for case let old as InkTile in view.subviews where !rows.contains(old.tag) { old.removeFromSuperview() }
             guard !strokes.isEmpty else { for v in view.subviews { v.removeFromSuperview() }; continue }
             // 倍率は 1.25 倍刻みに丸める。ピンチのたびに作り直さないため。
             let scale = Int((pow(1.25, (log(stage.viewport.scale * Double(stage.traitCollection.displayScale)) / log(1.25)).rounded(.up)) * 100).rounded())
             for row in rows {
-                let image = snapshots.image(.init(rid: rid, isMarker: isMarker, row: row, scale: scale, isDark: renderer.tone == .dark), width: region.scene.width, drawing: { [weak self] in
-                    PKDrawing(strokes: strokes.compactMap { s in self?.record(s.sid).map { StrokeBridge.stroke($0, s) } })
-                }, ready: { [weak self] in self?.showCopies(rid) })
-                let tile = view.subviews.compactMap { $0 as? UIImageView }.first { $0.tag == row } ?? {
-                    let t = UIImageView(frame: CGRect(x: 0, y: Double(row) * InkSnapshots.rowHeight, width: region.scene.width, height: InkSnapshots.rowHeight))
+                let rect = CGRect(x: ink.x, y: Double(row) * InkSnapshots.rowHeight, width: ink.width, height: InkSnapshots.rowHeight)
+                let key = InkSnapshots.Key(rid: rid, isMarker: isMarker, row: row, scale: scale, isDark: renderer.tone == .dark), name = snapshots.name(key, rect: rect)
+                let tile = view.subviews.compactMap { $0 as? InkTile }.first { $0.tag == row } ?? {
+                    let t = InkTile(frame: rect)
                     t.tag = row; view.addSubview(t)
                     return t
                 }()
-                if let image { tile.image = image }
+                guard tile.shown != name else { continue }
+                let put = { @MainActor [weak tile] (image: UIImage) in
+                    tile?.image = image; tile?.frame = rect; tile?.shown = name
+                }
+                let image = snapshots.image(key, rect: rect, drawing: { [weak self] in
+                    PKDrawing(strokes: strokes.compactMap { s in self?.record(s.sid).map { StrokeBridge.stroke($0, s) } })
+                }, ready: put)
+                if let image { put(image) }
             }
         }
     }

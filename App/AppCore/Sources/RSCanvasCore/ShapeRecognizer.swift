@@ -62,10 +62,12 @@ public enum ShapeRecognizer {
         // 閉じているか: 始点と終点のすき間が、長さの 1/6 以内。
         guard gap < length / 6 else { return nil }
 
-        let corners = corners(raw, tolerance: size * 0.045)
+        let bends = corners(raw, tolerance: size * 0.045)
         // 五芒星は角が 5 つなので、多角形より先に見る。
-        if let star = star(raw, corners, box: box, size: size) { return star }
+        if let star = star(raw, bends, box: box, size: size) { return star }
+        let corners = sharpened(bends, size: size)
         let ellipse = ellipse(raw, size: size)
+        if corners.count != 3, let box = boxed(raw, bends, size: size), box.error < (ellipse?.error ?? 1) { return box }
         if (3...8).contains(corners.count) {
             let error = meanDistance(raw, polygon: corners) / size
             if error < 0.035, error < (ellipse?.error ?? 1) {
@@ -138,6 +140,46 @@ public enum ShapeRecognizer {
             if bend < 20 * .pi / 180 || b.distance(to: d) < tolerance * 1.6 { c.remove(at: i); i = max(0, i - 1) } else { i += 1 }
         }
         return c
+    }
+
+    /// 丸く描かれた角は、短い辺をはさんだ 2 つの角に見える。両どなりの辺を延ばして、1 つの角に戻す。
+    private static func sharpened(_ corners: [Point2D], size: Double) -> [Point2D] {
+        var c = corners
+        let short = size * 0.2
+        while c.count > 3 {
+            let n = c.count
+            var best: (i: Int, tip: Point2D, length: Double)?
+            for i in 0..<n {
+                let b = c[i], d = c[(i + 1) % n], u = b - c[(i + n - 1) % n], v = d - c[(i + 2) % n], w = d - b
+                let length = b.distance(to: d), cross = u.x * v.y - u.y * v.x
+                // 両どなりより、はっきり短い辺だけ。もともと短い辺は角の丸みではない。
+                guard length < min(short, best?.length ?? .infinity), abs(cross) > 1e-9,
+                      min(Point2D.zero.distance(to: u), Point2D.zero.distance(to: v)) > length * 1.5 else { continue }
+                // b + u·s ＝ d + v·t。どちらも延ばした先（正）で交わるときだけ。
+                let s = (w.x * v.y - w.y * v.x) / cross, t = (w.x * u.y - w.y * u.x) / cross, tip = b + u * s
+                if s > 0, t > 0, tip.distance(to: b) < short, tip.distance(to: d) < short { best = (i, tip, length) }
+            }
+            guard let best else { break }
+            c[best.i] = best.tip
+            c.remove(at: (best.i + 1) % n)
+        }
+        return c
+    }
+
+    /// 角が丸くても、線が外接する長方形の辺にほぼ沿っていれば、長方形とみなす。向きはいちばん長い辺に合わせる。
+    private static func boxed(_ p: [Point2D], _ corners: [Point2D], size: Double) -> ShapeFit? {
+        guard corners.count >= 4 else { return nil }
+        let edges = corners.indices.map { (corners[$0], corners[($0 + 1) % corners.count]) }
+        guard let (a, b) = edges.max(by: { $0.0.distance(to: $0.1) < $1.0.distance(to: $1.1) }) else { return nil }
+        let angle = atan2(b.y - a.y, b.x - a.x), quarter = (angle / (.pi / 2)).rounded() * (.pi / 2), tilt = angle - quarter
+        // 傾きが小さければ水平に、大きければその傾きのまま（`rectangle` と同じ）。
+        let turn = abs(tilt) < 8 * .pi / 180 ? 0 : tilt
+        let back = Linear2D.rotation(-tilt), local = p.map { back.apply($0) }
+        guard let box = Rect2D(enclosing: local) else { return nil }
+        let error = meanDistance(local, polygon: box.corners) / size
+        guard error < 0.025, box.corners.allSatisfy({ c in local.contains { $0.distance(to: c) < size * 0.12 } }) else { return nil }
+        let center = Linear2D.rotation(tilt).apply(box.center), forth = Linear2D.rotation(turn)
+        return ShapeFit(kind: .rectangle, vertices: box.corners.map { center + forth.apply($0 - box.center) }, error: error)
     }
 
     /// 4 つの角がどれもほぼ直角なら、長方形に直す。

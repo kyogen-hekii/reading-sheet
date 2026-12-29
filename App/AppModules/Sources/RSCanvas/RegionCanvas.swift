@@ -206,8 +206,12 @@ struct WrittenStroke {
 
     /// 離れたが、書いた線がまだ `drawing` に入っていない
     private var awaitsStroke = false
-    /// 書いているか、書いた線がまだ届いていない。この間に中身や受け持ちを替えると、その線が消えるので、替えずに待つ。
-    var isBusy: Bool { isTouching || awaitsStroke }
+    /// 書いた直後。次の線がすぐ続くかもしれない
+    private var isSettling = false
+    /// 書いているか、書いた線がまだ届いていないか、書いた直後。この間に中身や受け持ちを替えると、その線や次の線が消えることがあるので、替えずに待つ。
+    var isBusy: Bool { isTouching || awaitsStroke || isSettling }
+    /// 書いた後、中身を替えずに待つ長さ（10 ミリ秒の何回分か）
+    private static let settling = 25
     /// 離れた回数。続けて書いたとき、前の回の後始末が次の線を待たずに走らないようにする
     private var lifts = 0
     private var isCancelling = false
@@ -217,14 +221,19 @@ struct WrittenStroke {
     private func ended(expectsStroke: Bool) {
         isTouching = false
         awaitsStroke = expectsStroke
+        isSettling = expectsStroke
         lifts += 1
         onTouch(self, false)
         // 書いた線の知らせ（drawingDidChange）は、離れた後に来る。触れただけで線にならなかったときは来ないので、待つのは 0.3 秒まで。
         let mine = lifts
         Task { [weak self] in
-            for _ in 0..<30 where self?.awaitsStroke == true && self?.lifts == mine { try? await Task.sleep(for: .milliseconds(10)) }
+            var n = 0
+            while expectsStroke, self?.lifts == mine, n < Self.settling || (n < 30 && self?.awaitsStroke == true) {
+                try? await Task.sleep(for: .milliseconds(10))
+                n += 1
+            }
             guard let self, !self.isTouching, self.lifts == mine else { return }
-            self.awaitsStroke = false
+            self.awaitsStroke = false; self.isSettling = false
             self.dashWritten()
             if let w = self.waiting { self.show(w.strokes, rid: w.rid, record: w.record) }
             self.onSettled(self)
