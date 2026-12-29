@@ -29,6 +29,11 @@ extension Rect2D {
         self.init(minX: b.0, minY: b.1, maxX: b.2, maxY: b.3)
     }
 
+    /// 重なっている所。離れていれば nil。
+    public func intersection(_ o: Rect2D) -> Rect2D? {
+        let l = max(x, o.x), t = max(y, o.y), r = min(maxX, o.maxX), b = min(maxY, o.maxY)
+        return r >= l && b >= t ? Rect2D(l, t, r - l, b - t) : nil
+    }
     public func union(_ o: Rect2D) -> Rect2D {
         Rect2D(minX: min(x, o.x), minY: min(y, o.y), maxX: max(maxX, o.maxX), maxY: max(maxY, o.maxY))
     }

@@ -184,13 +184,17 @@ def build(t):
         key = w.lower().replace(' ', '')
         same = [u for u, f, r in listing if norm(u).lower() == key and not foreign(f)]
         picks += same or [path + '/' + key]
+    # 名指しでないケースは、iOS に無いもの（tvOS だけ、など）を黙って飛ばす。
+    extra = set()
     if kind == 'enum':
+        extra = {u for u, f, r in listing if re.match(r'(indirect )?case ', f)} - set(picks)
         picks += [u for u, f, r in listing if re.match(r'(indirect )?case ', f) and not r.get('deprecated')]
     for u in dict.fromkeys(picks):
         p = find(u, ['-swift.property', '-swift.type.property'])
         decl = p and declaration(p)
         if not decl:
-            errors.append(f'{module}.{name}: メンバーが無い: {u}')
+            if u not in extra:
+                errors.append(f'{module}.{name}: メンバーが無い: {u}')
             continue
         if foreign(decl):
             continue

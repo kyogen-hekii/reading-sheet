@@ -30,7 +30,7 @@ extension UIColor {
 }
 
 extension SVGPath {
-    static func path(_ elements: [Element]) -> CGPath {
+    public static func path(_ elements: [Element]) -> CGPath {
         let path = CGMutablePath()
         for e in elements {
             switch e {

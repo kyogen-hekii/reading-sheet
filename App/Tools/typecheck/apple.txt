@@ -10,6 +10,10 @@
 |     }
 |     public func notifications(named: Notification.Name, object: AnyObject? = nil) -> Notifications { fatalError() }
 | }
+NSItemProvider = foundation/nsitemprovider
+  registeredTypeIdentifiers
+  suggestedName
+  loadDataRepresentation(forTypeIdentifier:completionHandler:)
 
 @module CoreGraphics : Foundation DarwinFoundation
 | // CF の型は、Linux では橋渡しが無いので Swift の型の別名にする
@@ -49,6 +53,7 @@ CGPath
   boundingBox
 CGMutablePath : CGPath
   init()
+  | public func addRect(_ r: CGRect, transform: CGAffineTransform = .identity) {}
   | public func move(to p: CGPoint, transform: CGAffineTransform = .identity) {}
   | public func addLine(to p: CGPoint, transform: CGAffineTransform = .identity) {}
   | public func addQuadCurve(to p: CGPoint, control: CGPoint, transform: CGAffineTransform = .identity) {}
@@ -62,6 +67,7 @@ CGInterpolationQuality
 CGImage
   width
   height
+  bytesPerRow
   cropping(to:)
 CGPDFBox
 CGPDFDocument
@@ -76,6 +82,18 @@ CGLineCap
 CGLineJoin
 CGPathFillRule
 CGBlendMode
+CGColorSpace
+  init(name:)
+  sRGB
+CGImageAlphaInfo
+CGImageComponentInfo
+CGImageByteOrderInfo
+CGBitmapInfo
+  init(alpha:component:byteOrder:)
+CGDataConsumer
+  init(url:)
+= coregraphics/kcgpdfcontexttitle
+= coregraphics/kcgpdfcontextcreator
 CGContext
   saveGState()
   restoreGState()
@@ -107,6 +125,14 @@ CGContext
   makeImage()
   | public func fillPath(using rule: CGPathFillRule = .winding) {}
   | public func strokePath() {}
+  | public func clip(using rule: CGPathFillRule = .winding) {}
+  | public func addLines(between points: [CGPoint]) {}
+  closePath()
+  beginPage(mediaBox:)
+  endPage()
+  closePDF()
+  init(consumer:mediaBox:_:)
+  init(data:width:height:bitsPerComponent:bytesPerRow:space:bitmapInfo:)
   | public func draw(_ image: CGImage, in rect: CGRect, byTiling: Bool = false) {}
 
 @module CoreText : Foundation CoreGraphics
@@ -159,11 +185,14 @@ CAShapeLayer : CALayer
   fillColor
   strokeColor
   lineWidth
+  fillRule
   lineCap
   lineJoin
   lineDashPattern
 CAShapeLayerLineCap
   round
+CAShapeLayerFillRule
+  evenOdd
 CAShapeLayerLineJoin
   round
 CAMediaTimingFillMode
@@ -328,7 +357,47 @@ UILayoutGuide : NSObject
   trailingAnchor
   heightAnchor
   widthAnchor
+UIModalPresentationStyle
 UIViewController : UIResponder
+  init(nibName:bundle:)
+  | public convenience init() { self.init(nibName: nil, bundle: nil) }
+  view
+  viewDidLoad()
+  viewWillAppear(_:)
+  viewDidAppear(_:)
+  viewWillDisappear(_:)
+  viewDidLayoutSubviews()
+  title
+  | open func present(_ c: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {}
+  | open func dismiss(animated: Bool, completion: (() -> Void)? = nil) {}
+  presentedViewController
+  popoverPresentationController
+  modalPresentationStyle
+UIPresentationController
+UIPopoverPresentationController : UIPresentationController
+  sourceView
+  sourceRect
+UIActivity
+UIActivityViewController : UIViewController
+  init(activityItems:applicationActivities:)
+UIPrintInfo.OutputType = uikit/uiprintinfo/outputtype-swift.enum
+UIPrintInfo
+  printInfo()
+  jobName
+  outputType @ uikit/uiprintinfo/outputtype-swift.property
+UIPrintInteractionController
+  | public typealias CompletionHandler = (UIPrintInteractionController, Bool, (any Error)?) -> Void
+  shared
+  isPrintingAvailable
+  printInfo
+  printingItem
+  present(animated:completionHandler:)
+UIPasteboard
+  general
+  items
+  numberOfItems
+  changeCount
+  itemProviders
 UIWindow : UIView
   makeKeyAndVisible()
   rootViewController
@@ -463,6 +532,7 @@ UILongPressGestureRecognizer : UIGestureRecognizer
   minimumPressDuration
 UIPanGestureRecognizer : UIGestureRecognizer
   translation(in:)
+  setTranslation(_:in:)
   velocity(in:)
   maximumNumberOfTouches
 UIPinchGestureRecognizer : UIGestureRecognizer
@@ -500,6 +570,16 @@ UIImpactFeedbackGenerator.FeedbackStyle
 UIImpactFeedbackGenerator : UIFeedbackGenerator
   | public init(style: UIImpactFeedbackGenerator.FeedbackStyle) { fatalError() }
   impactOccurred()
+= uikit/uigraphicspushcontext(_:)
+= uikit/uigraphicspopcontext()
+UITextViewDelegate : UIScrollViewDelegate
+  textViewDidChange(_:)
+  textViewDidEndEditing(_:)
+# 本物の delegate は UITextViewDelegate?。継いだ宣言（UIScrollViewDelegate?）で代わりにしている
+UITextView : UIScrollView
+  text
+  font
+  textColor
 
 @module PencilKit : Foundation UIKit
 PKContentVersion
@@ -788,3 +868,85 @@ MPRemoteCommandCenter
   skipForwardCommand
   skipBackwardCommand
   changePlaybackPositionCommand
+
+@module ImageIO : Foundation CoreGraphics
+CGImageSource
+= imageio/cgimagesourcecreatewithurl(_:_:)
+= imageio/cgimagesourcecreatewithdata(_:_:)
+= imageio/cgimagesourcecreatethumbnailatindex(_:_:_:)
+= imageio/cgimagesourcecopypropertiesatindex(_:_:_:)
+= imageio/kcgimagesourceshouldcache
+= imageio/kcgimagesourceshouldcacheimmediately
+= imageio/kcgimagesourcecreatethumbnailfromimagealways
+= imageio/kcgimagesourcecreatethumbnailwithtransform
+= imageio/kcgimagesourcethumbnailmaxpixelsize
+= imageio/kcgimagepropertypixelwidth
+= imageio/kcgimagepropertypixelheight
+= imageio/kcgimagepropertyorientation
+
+@module UniformTypeIdentifiers : Foundation
+UTType = uniformtypeidentifiers/uttype-swift.struct
+  init(_:)
+  identifier
+  conforms(to:)
+  png
+  jpeg
+  heic
+  gif
+  tiff
+  webP
+  image
+  pdf
+  url
+  plainText
+  utf8PlainText
+
+@module PDFKit : Foundation UIKit
+PDFDisplayBox
+PDFDocumentAttribute
+  titleAttribute
+PDFAnnotation
+  url
+  destination
+PDFDestination
+  page
+PDFSelection
+  string
+  bounds(for:)
+PDFOutline
+  numberOfChildren
+  child(at:)
+  label
+  destination
+PDFPage
+  init(image:)
+  bounds(for:)
+  rotation
+  string
+  annotation(at:)
+  selection(for:) @ pdfkit/pdfpage/selection(for:)-2ckpi
+  selectionForWord(at:)
+  thumbnail(of:for:)
+PDFDocument
+  init()
+  init(url:) @ pdfkit/pdfdocument/init(url:)-98jte
+  init(data:)
+  pageCount
+  page(at:)
+  index(for:)
+  insert(_:at:)
+  outlineRoot
+  documentAttributes
+  isLocked
+  dataRepresentation()
+
+@module VisionKit : Foundation UIKit
+VNDocumentCameraScan
+  title
+  pageCount
+  imageOfPage(at:)
+VNDocumentCameraViewControllerDelegate
+  *
+VNDocumentCameraViewController : UIViewController
+  delegate
+  isSupported
