@@ -195,3 +195,35 @@ private func face(_ n: Int, id: UUID = UUID()) -> StrokeFace { StrokeFace(id: id
         #expect(after.rid == "b" && after.origin == Point2D(50, 376))
     }
 }
+
+@Suite struct ズームウィンドウ {
+    private func window(_ p: Point2D = Point2D(100, 200)) -> ZoomWindow { ZoomWindow(at: p, pane: (744, 330), scale: 4.65, paper: 600) }
+
+    @Test func 書き始める所が_帯の左の上寄りに来る() {
+        let w = window()
+        #expect(w.target.contains(Point2D(100, 200)) && w.target.width == 160 && w.target.x == 84 && w.target.y < 200)
+        // 紙の外は映さない
+        #expect(window(Point2D(0, 0)).target.origin == Point2D(0, 0) && window(Point2D(590, 10)).target.maxX == 600)
+    }
+    @Test func 右の端に近づいたら進み_紙の端では止まる() {
+        var w = window()
+        let stays = w.wrote(Rect2D(100, 200, 40, 10))
+        #expect(!stays && w.target.x == 84)
+        let moves = w.wrote(Rect2D(200, 200, 20, 10))
+        #expect(moves && abs(w.target.x - 172) < 0.01)
+        for n in 0..<20 { w.wrote(Rect2D(200 + Double(n) * 40, 200, 30, 10)) }
+        #expect(w.target.maxX == 600)
+        let more = w.wrote(Rect2D(560, 200, 40, 10))
+        #expect(!more)
+    }
+    @Test func 改行すると_行の頭に戻って下がる() {
+        var w = window(), y = w.target.y
+        w.wrote(Rect2D(200, 200, 20, 10)); w.newline()
+        #expect(w.target.x == 84 && w.target.y > y)
+        y = w.target.y
+        w.step(right: true)
+        #expect(w.target.x == 164 && w.target.y == y)
+        w.step(right: false); w.step(right: false)
+        #expect(w.target.x == 4)
+    }
+}

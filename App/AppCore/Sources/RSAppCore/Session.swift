@@ -39,6 +39,8 @@ public struct JournalStatus: Equatable, Sendable {
     var journal: JournalStatus { get }
     var canUndo: Bool { get }
     var canRedo: Bool { get }
+    /// undo の履歴。戻せる方は、新しい `limit` 段まで
+    func history(limit: Int) -> UndoHistory
 
     /// 新しい行為の名前。続けて書き足す行為（問い、清書）で使う。
     func beginGroup() -> String
@@ -165,6 +167,8 @@ actor JournalWriter {
     private var records: [UUID: StrokeRecord]
     /// グループごとの op。undo のときに、何が変わるかを引く
     private var groups: [String: [OpBody]] = [:]
+    /// グループごとの、最初の op の時刻（ミリ秒）
+    private var times: [String: Int64] = [:]
     private var pendingOps: [Op] = []
     private var pendingInk: [StrokeRecord] = []
     private var timer: Task<Void, Never>?
@@ -178,6 +182,7 @@ actor JournalWriter {
         var state: SheetState
         var stack: UndoStack
         var groups: [String: [OpBody]]
+        var times: [String: Int64]
         var ink: [UUID: StrokeRecord]
         var issues: Int
     }
@@ -187,12 +192,12 @@ actor JournalWriter {
         let loaded = try package.loadOps()
         var state = SheetState()
         state.merge(loaded.ops)
-        var groups: [String: [OpBody]] = [:]
-        for op in loaded.ops { if let grp = op.grp { groups[grp, default: []].append(op.body) } }
+        var groups: [String: [OpBody]] = [:], times: [String: Int64] = [:]
+        for op in loaded.ops { if let grp = op.grp { groups[grp, default: []].append(op.body); times[grp] = min(times[grp] ?? .max, op.hlc.wallMS) } }
         // undo で消えているストロークの実体も要る（redo で戻すため）。undo を除いて再生すると、全部が見える。
         var all = SheetState()
         all.merge(loaded.ops.filter { if case .inkAdd = $0.body { true } else { false } })
-        return Loaded(manifest: package.manifest, state: state, stack: UndoStack(device: device, ops: loaded.ops), groups: groups,
+        return Loaded(manifest: package.manifest, state: state, stack: UndoStack(device: device, ops: loaded.ops), groups: groups, times: times,
                       ink: try package.loadInk(for: all.strokes).records, issues: loaded.issues.count)
     }
 
@@ -204,7 +209,7 @@ actor JournalWriter {
     }
 
     private init(url: URL, device: String, loaded: Loaded) {
-        self.url = url; manifest = loaded.manifest; state = loaded.state; stack = loaded.stack; records = loaded.ink; groups = loaded.groups
+        self.url = url; manifest = loaded.manifest; state = loaded.state; stack = loaded.stack; records = loaded.ink; groups = loaded.groups; times = loaded.times
         clock = HLC(device: device, last: loaded.state.latestHLC)
         author = OpAuthor(clock: clock)
         writer = JournalWriter(package: url, device: device)
@@ -213,6 +218,13 @@ actor JournalWriter {
 
     public var canUndo: Bool { stack.undoTarget != nil }
     public var canRedo: Bool { stack.redoTarget != nil }
+    public func history(limit: Int) -> UndoHistory {
+        let done = stack.undoable.suffix(limit)
+        let steps = (Array(done) + stack.redoable.reversed().prefix(limit)).map { grp in
+            UndoStep(id: grp, title: UndoTitle.make(groups[grp] ?? []) { rid in state.region(rid)?.title }, at: times[grp].map { Date(timeIntervalSince1970: Double($0) / 1000) })
+        }
+        return UndoHistory(steps: steps, position: done.count, isTruncated: stack.undoable.count > done.count)
+    }
     public func observe(_ handler: @escaping @MainActor (SheetChange) -> Void) { handlers.append(handler) }
     public func ink(_ sid: UUID) -> StrokeRecord? { records[sid] }
     public func beginGroup() -> String { author.beginGroup() }
@@ -256,7 +268,7 @@ actor JournalWriter {
         var regions = touched.regions(in: state)
         state.merge(ops)
         regions.formUnion(touched.regions(in: state))
-        for op in ops { stack.record(op); if let grp = op.grp { groups[grp, default: []].append(op.body) } }
+        for op in ops { stack.record(op); if let grp = op.grp { groups[grp, default: []].append(op.body); if times[grp] == nil { times[grp] = op.hlc.wallMS } } }
         if source != .foreign {
             pendingOps += ops; pendingInk += ink
             journal.pending = pendingOps.count

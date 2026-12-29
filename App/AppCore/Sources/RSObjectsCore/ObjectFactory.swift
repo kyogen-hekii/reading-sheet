@@ -104,8 +104,11 @@ public enum ObjectFactory {
     public static func figslot(hint: String, at point: Point2D, in region: RegionScene) -> [OpBody] {
         [.objAdd(add(.figslot, inside(Rect2D(point.x - 110, point.y - 70, 220, 140), region), in: region, props: ["w": 220, "h": 140, "hint": .string(hint)]))]
     }
-    public static func recording(_ asset: AssetInfo, seconds: Double, at point: Point2D, in region: RegionScene) -> [OpBody] {
-        [asset.op, .objAdd(add(.audio, inside(Rect2D(point.x, point.y, 90, 18), region), in: region, props: ["asset": .string(asset.sha256), "ak": "recording", "dur": .double(seconds)]))]
+    /// - Parameter startedAt: 録り始めた時刻（UNIX 秒）。そのとき書いた線を、再生に合わせて強調するのに使う
+    public static func recording(_ asset: AssetInfo, seconds: Double, startedAt: Double? = nil, at point: Point2D, in region: RegionScene) -> [OpBody] {
+        var props: JSONObject = ["asset": .string(asset.sha256), "ak": "recording", "dur": .double(seconds)]
+        props.put("t0", startedAt.map(JSONValue.double))
+        return [asset.op, .objAdd(add(.audio, inside(Rect2D(point.x, point.y, 90, 18), region), in: region, props: props))]
     }
 
     /// 図形の塗り（§5.9）: インクの下に、同じ形の塗りを置く。

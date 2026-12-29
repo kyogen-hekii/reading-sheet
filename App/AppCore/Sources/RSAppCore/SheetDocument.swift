@@ -160,6 +160,14 @@ import RSObjectsCore
                 + region.objects.filter { s.objectIDs.contains($0.oid) }.map { $0.bounds.offsetBy(down) }
         }.reduce(nil as Rect2D?) { $0?.union($1) ?? $1 }
     }
+    /// 手書きを、読み取った文字に置き換える（§5.9 の「手書きのテキスト化」）。1 回の undo で手書きに戻る。
+    @discardableResult public func replace(_ strokes: Set<UUID>, with text: String) -> UUID? {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty, let box = bounds(of: Selection(strokeIDs: strokes)), let (rid, p) = locate(box.origin), let region = composed.scene.region(rid) else { return nil }
+        let oid = UUID()
+        session.append([.inkDel(sids: strokes.sorted { $0.uuidString < $1.uuidString })] + ObjectFactory.text(Smd.escape(words), at: p, in: region, width: max(120, box.width + 16), oid: oid))
+        return oid
+    }
     /// 重なりのいちばん上・いちばん下へ。
     @discardableResult public func reorder(_ oid: UUID, toFront: Bool) -> [Op] {
         guard let region = composed.scene.regions.first(where: { $0.object(oid) != nil }) else { return [] }
