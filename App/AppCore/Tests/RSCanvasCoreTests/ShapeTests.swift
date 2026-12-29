@@ -121,6 +121,8 @@ private func ellipse(_ a: Double, _ b: Double, _ turn: Double = 0) -> [Point2D] 
         }
         #expect(boxes.count > 1 && boxes.count < 40)
         for i in boxes.indices { for j in boxes.indices where j > i { #expect(!boxes[i].intersects(boxes[j])) } }
+        // いちばん上の章題も、リージョンの上端で切れない
+        #expect(boxes.allSatisfy { $0.y >= -1e-9 })
     }
     @Test func 暗い紙でも読める_コントラスト() {
         for tone in PaperTone.allCases {

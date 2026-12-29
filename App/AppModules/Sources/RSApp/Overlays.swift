@@ -292,6 +292,7 @@ final class PlaceLabel: UILabel {
     }
     required init?(coder: NSCoder) { fatalError("コードからだけ作る") }
     func flash(_ title: String) {
+        guard !title.isEmpty else { return }  // 題名の無い所（表紙など）では、丸だけが見えてしまう
         text = title
         alpha = 1
         superview?.setNeedsLayout()

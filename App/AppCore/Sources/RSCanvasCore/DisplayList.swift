@@ -153,11 +153,13 @@ public enum SemanticZoom {
         for level in [GlyphSpan.Emphasis.heading, .keyword] {
             for g in spans where g.emphasis == level && g.kind == .text {
                 let size = max(g.size, minimum), k = size / g.size
-                let box = Rect2D(g.origin.x, g.origin.y - size, g.width * k, size * 1.2)
+                // 大きくした章題が、リージョンの上端（y = 0）で切れないように下げる。
+                let y = max(g.origin.y, size)
+                let box = Rect2D(g.origin.x, y - size, g.width * k, size * 1.2)
                 guard !taken.contains(where: { $0.intersects(box) }) else { bars.append(bar(g)); continue }
                 taken.append(box)
                 var big = g
-                big.size = size; big.width = g.width * k; big.offsets = g.offsets.map { $0 * k }
+                big.origin.y = y; big.size = size; big.width = g.width * k; big.offsets = g.offsets.map { $0 * k }
                 labels.append(.glyphs(big))
             }
         }
