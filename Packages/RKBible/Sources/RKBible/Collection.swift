@@ -117,10 +117,23 @@ public struct PatternCollection: Sendable {
 
     private static func describe(_ e: Error) -> String { (e as? Issue)?.message ?? "\(e)" }
 
-    /// 組み込みの初期在庫 C01〜C20（§7.3）。実物の矩形と PDF のハッシュを付けて登録済み（`active`）なので、清書に渡る。
+    /// 組み込みの初期在庫 C01〜C20（§7.3）。実物の矩形と PDF のハッシュがそろった、登録済み（`active`）の形をしている。
+    /// Vault には、ユーザーが登録するまで候補として置く（`Bible.installDefaults`）。
     public static func initialInventory() throws -> (PatternCollection, [Issue]) {
         guard let u = Bundle.rkBibleInventory else { throw Issue("inventory", "初期在庫が組み込まれていない") }
         return try load(u.appendingPathComponent("patterns"))
+    }
+}
+
+extension PatternCollection.Entry {
+    /// 初期在庫の、ユーザーが登録する前の形（§7.3）。候補に戻し、登録の日時と端末を外す。
+    var unregistered: Self {
+        guard case .handout(var h) = pattern.origin else { return self }
+        var e = self
+        h.registeredAt = nil; h.registeredBy = nil
+        e.pattern.origin = .handout(h)
+        e.pattern.status = .candidate
+        return e
     }
 }
 

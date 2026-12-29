@@ -117,11 +117,13 @@ public actor Bible {
     }
 
     /// 初めての Vault に、初期在庫とスキル文書の初版を置く。もうあるファイルには触らない。
+    ///
+    /// 初期在庫は候補（`candidate`）として置く。ユーザーが登録するまでは型ではなく、清書には渡らない（§7.3）。
     public func installDefaults() async throws {
         func put(_ path: String, _ data: Data) async throws {
             if try await files.read(path) == nil { try await files.write(path, data, expectedHash: nil) }
         }
-        for e in try PatternCollection.initialInventory().0.entries {
+        for e in try PatternCollection.initialInventory().0.entries.map(\.unregistered) {
             let id = e.pattern.id
             // pattern.json があれば、その型はもうこの Vault のもの
             guard try await files.read(BiblePath.pattern(id, "pattern.json")) == nil else { continue }

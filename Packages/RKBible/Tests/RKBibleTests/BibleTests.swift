@@ -20,19 +20,53 @@ private func path(_ id: String, _ file: String) -> String { "_system/bible/patte
 @Suite("型コレクションの操作")
 struct BibleTests {
     @Test func 初めての置き方() async throws {
-        let files = MemoryFiles(), bible = try await makeBible(files)
+        let files = MemoryFiles(), bible = try await makeBible(files, registered: false)
         #expect(await bible.issues.isEmpty)
-        #expect(await bible.collection.activeRevs.count == 20)
-        let inventory = try PatternCollection.initialInventory().0.entries
-        #expect(await bible.collection.entries == inventory)
+        #expect(await bible.collection.entries.count == 20)
         #expect(await files.text("_system/skills/kumihan/SKILL.md")?.components(separatedBy: "\n## ").count == 9)  // 8 節
         #expect(await bible.skills.marks.marks.count == 7)
         // もう一度置いても、直したものは戻さない
         try await bible.revise(c06, [.name("直した名前")], reason: "分かりやすく")
         await files.set("_system/skills/akapen/SKILL.md", Data("# 手で直した\n".utf8))
-        let again = try await makeBible(files)
+        let again = try await makeBible(files, registered: false)
         #expect(await again.collection.entry(c06)?.pattern.name == "直した名前")
         #expect(await again.skills.akapen.text == "# 手で直した\n")
+    }
+
+    /// ユーザーが登録するまでは型ではない（§7.3）。初期在庫は候補として書き、清書には渡さない。
+    @Test func 初期在庫は候補で書く() async throws {
+        let files = MemoryFiles(), bible = try await makeBible(files, registered: false)
+        let inventory = try PatternCollection.initialInventory().0.entries
+        #expect(inventory.count == 20)
+        for stock in inventory {
+            let id = stock.pattern.id, data = try #require(await files.read(path(id, "pattern.json")))
+            #expect(Schema.validate(data, kind: .pattern).map(\.description) == [], "\(id)")
+            // 状態と、登録の日時・端末のほかは、組み込みのまま
+            var wanted = stock.pattern
+            guard case .handout(var h) = wanted.origin else { Testing.Issue.record("\(id) の出所が塾プリントではない"); continue }
+            h.registeredAt = nil; h.registeredBy = nil
+            wanted.origin = .handout(h); wanted.status = .candidate
+            #expect(try PatternJSON.decode(Pattern.self, data) == wanted, "\(id)")
+            #expect(try Revision(#require(await files.read(path(id, "revisions/1.json")))).entry == .init(pattern: wanted, skeleton: stock.skeleton), "\(id)")
+        }
+        #expect(await bible.collection.activeRevs.isEmpty)
+        for kind in ["pass", "deepen", "reharvest"] {
+            #expect(try await bible.catalog(.init(scope: .region, bookTypes: [], lapKind: kind)).patterns.isEmpty, "\(kind)")
+        }
+        let index = try #require(await files.text("_system/bible/INDEX.md"))
+        #expect(index.contains("## 登録前の候補") && !index.contains("## 使う型"))
+    }
+
+    /// もう登録した型は、もう一度置いても候補に戻らない。
+    @Test func 登録した型は候補に戻さない() async throws {
+        let all = MemoryFiles()
+        try await registerInventory(all)
+        // C20 だけは、まだ置いていない
+        let files = MemoryFiles(await all.contents.filter { !$0.key.contains("pt-20261229-0c20") })
+        let bible = try await makeBible(files, registered: false)
+        #expect(await bible.issues.isEmpty)
+        #expect(await bible.collection.activeRevs.count == 19)
+        #expect(await bible.collection.entries.filter { $0.pattern.status == .candidate }.map(\.pattern.id) == ["pt-20261229-0c20"])
     }
 
     @Test func 直して引退させる() async throws {

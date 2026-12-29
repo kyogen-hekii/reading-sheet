@@ -17,8 +17,21 @@ final class Ticking: @unchecked Sendable {
     var next: Date { lock.withLock { t += 1; return t } }
 }
 
-func makeBible(_ files: any SystemFiles, device: String = ipad, install: Bool = true) async throws -> Bible {
+/// 初期在庫 20 件を登録済みにする。登録の操作は画面と一緒に作る（§7.3）ので、登録した後のファイルを直に置く。
+func registerInventory(_ files: any SystemFiles) async throws {
+    for e in try PatternCollection.initialInventory().0.entries {
+        let id = e.pattern.id
+        guard try await files.read(BiblePath.pattern(id, "pattern.json")) == nil else { continue }
+        try await files.write(BiblePath.revision(id, e.pattern.rev), Revision(e).encoded(), expectedHash: nil)
+        try await files.write(BiblePath.pattern(id, e.pattern.skeleton), RSJSON.encode(e.skeleton, pretty: true), expectedHash: nil)
+        try await files.write(BiblePath.pattern(id, "pattern.json"), PatternJSON.encode(e.pattern), expectedHash: nil)
+    }
+}
+
+/// - Parameter registered: 初期在庫を登録済みにしておくか。偽なら、アプリが初めて置いたまま（候補）
+func makeBible(_ files: any SystemFiles, device: String = ipad, install: Bool = true, registered: Bool = true) async throws -> Bible {
     let clock = Ticking()
+    if install, registered { try await registerInventory(files) }
     let b = Bible(files: files, device: device, timeZone: tokyo) { clock.next }
     if install { try await b.installDefaults() } else { try await b.load() }
     return b
