@@ -287,3 +287,21 @@ public actor Budget {
     /// `load` で同じ行を読んでも、2 度数えないようにする。
     func markCounted(_ xid: String) { seen.insert(xid) }
 }
+
+extension Budget {
+    /// 続けて送るものを、合計で確かめる。始めてはいけなければ `BudgetStop` を投げる。
+    /// - Parameter estimates: 1 つずつの見込み（USD）。単価が分からなければ nil
+    /// - Returns: 1 つずつ送るときに使う範囲。合計で見たので、1 つごとの上限はもう確かめない
+    public func begin(_ estimates: [Double?], scope: BudgetScope) throws -> BudgetScope {
+        let known = estimates.compactMap { $0 }
+        if known.count < estimates.count, !scope.confirmed.contains(.unpriced) { throw BudgetStop(excess: BudgetExcess(estimateUSD: nil, items: [.init(limit: .unpriced)]), isDenied: false) }
+        switch check(BulkEstimate(estimates: known), scope: scope) {
+        case .allow: break
+        case .confirm(let e): throw BudgetStop(excess: e, isDenied: false)
+        case .deny(let e): throw BudgetStop(excess: e, isDenied: true)
+        }
+        var scope = scope
+        scope.confirmed.formUnion(BudgetScope.shownEstimate)
+        return scope
+    }
+}

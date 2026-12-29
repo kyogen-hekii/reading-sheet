@@ -118,6 +118,9 @@ public struct LLMSettings: Sendable {
         let list = [
             Prompt(role: "ask", version: 1, text: String(decoding: PackageResources.ask_1_md, as: UTF8.self)),
             Prompt(role: "conclude", version: 1, text: String(decoding: PackageResources.conclude_1_md, as: UTF8.self)),
+            Prompt(role: "transcribe", version: 1, text: String(decoding: PackageResources.transcribe_1_md, as: UTF8.self)),
+            Prompt(role: "mindmap", version: 1, text: String(decoding: PackageResources.mindmap_1_md, as: UTF8.self)),
+            Prompt(role: "commentary", version: 1, text: String(decoding: PackageResources.commentary_1_md, as: UTF8.self)),
         ]
         return Dictionary(uniqueKeysWithValues: list.map { ($0.role, $0) })
     }()
