@@ -42,6 +42,9 @@ extension UIGestureRecognizer {
     /// ほかの認識器（キャンバスの描画）と同時に動き、邪魔をしない
     var isPassive = false { didSet { cancelsTouchesInView = !isPassive; delaysTouchesEnded = false } }
     private weak var tracked: UITouch?
+    /// 指で触れて、まだ始めていない分。2 本目が来たらスクロールかピンチ、動かずに離したらタップなので、少し動くまで待つ。
+    private var pending: [Sample] = []
+    private static let slop: CGFloat = 6
 
     init() {
         super.init(target: nil, action: nil)
@@ -55,29 +58,51 @@ extension UIGestureRecognizer {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        let isFinger = touches.contains { $0.type == .direct }
+        if isFinger, tracked?.type != .pencil, tracked != nil || touches.count > 1 { return twoFingers() }
         guard tracked == nil, let touch = touches.first else { for t in touches { ignore(t, for: event) }; return }
         tracked = touch
+        let s = Sample(point: touch.preciseLocation(in: view), time: touch.timestamp)
+        if isFinger, !isPassive { pending = [s]; return }
         if !isPassive { state = .began }
-        onBegin(Sample(point: touch.preciseLocation(in: view), time: touch.timestamp))
+        onBegin(s)
+    }
+    private func twoFingers() {
+        let hadBegun = tracked != nil && pending.isEmpty
+        tracked = nil; pending = []
+        if hadBegun { onEnd(false) }
+        state = hadBegun && !isPassive ? .cancelled : .failed
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch = tracked, touches.contains(touch) else { return }
+        let samples = (event.coalescedTouches(for: touch) ?? [touch]).map { Sample(point: $0.preciseLocation(in: view), time: $0.timestamp) }
+        if let first = pending.first {
+            pending += samples
+            guard samples.contains(where: { hypot($0.point.x - first.point.x, $0.point.y - first.point.y) > Self.slop }) else { return }
+            let rest = Array(pending.dropFirst())
+            pending = []
+            state = .began
+            onBegin(first); onMove(rest)
+            return
+        }
         if !isPassive { state = .changed }
-        onMove((event.coalescedTouches(for: touch) ?? [touch]).map { Sample(point: $0.preciseLocation(in: view), time: $0.timestamp) })
+        onMove(samples)
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch = tracked, touches.contains(touch) else { return }
         tracked = nil
+        guard pending.isEmpty else { pending = []; state = .failed; return }
         onEnd(true)
         state = isPassive ? .failed : .ended
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch = tracked, touches.contains(touch) else { return }
         tracked = nil
+        guard pending.isEmpty else { pending = []; state = .failed; return }
         onEnd(false)
         state = isPassive ? .failed : .cancelled
     }
-    override func reset() { super.reset(); tracked = nil }
+    override func reset() { super.reset(); tracked = nil; pending = [] }
     override func canPrevent(_ other: UIGestureRecognizer) -> Bool { !isPassive }
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { !isPassive }
 }

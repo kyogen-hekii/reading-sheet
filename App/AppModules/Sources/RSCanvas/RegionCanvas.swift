@@ -83,7 +83,10 @@ struct WrittenStroke {
         var made: [PKStroke] = [], placed: [PlacedStroke] = []
         for s in strokes {
             if var stroke = kept[s.sid], let before = old[s.sid], before.color == s.color, before.inkType == s.inkType {
-                stroke.transform = CGAffineTransform(s.transform)
+                // 書いたばかりの線は、点列そのものが置き場所を含んでいる（transform は恒等）。上書きせず、前の置き場所からの動きだけを足す。
+                if before.transform != s.transform {
+                    stroke.transform = stroke.transform.concatenating(CGAffineTransform(before.transform).inverted()).concatenating(CGAffineTransform(s.transform))
+                }
                 made.append(stroke)
             } else if let r = record(s.sid) {
                 made.append(StrokeBridge.stroke(r, s))
@@ -96,10 +99,17 @@ struct WrittenStroke {
     /// 中身を丸ごと入れ替える。この間の変化の知らせは、書かれた・消されたとはみなさない。
     func replace(rid: String?, _ strokes: [PKStroke], _ placed: [PlacedStroke]) {
         isReplacing = true
+        // PKCanvasView は、同じ ID の線を入れ直しても描き直さない（iOS 27.3 で確認）。置き場所や色が変わった線があるときは、いったん空にする。
+        let before = Dictionary(view.drawing.strokes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        if strokes.contains(where: { s in before[s.id].map { !Self.looksSame($0, s) } ?? false }) { view.drawing = PKDrawing() }
         self.rid = rid; shown = placed; solid = [:]
         view.drawing = PKDrawing(strokes: strokes)
         ledger.reset(zip(placed, strokes).map { .init(sid: $0.sid, face: StrokeBridge.face($1)) })
         isReplacing = false
+    }
+
+    private static func looksSame(_ a: PKStroke, _ b: PKStroke) -> Bool {
+        a.transform == b.transform && a.ink.inkType == b.ink.inkType && a.ink.color == b.ink.color && a.mask?.cgPath == b.mask?.cgPath
     }
 
     /// 書き終えた線を、破線・点線に替える。Pencil が触れている間は `drawing` を差し替えないので（§3.6）、続けて書いた分は離れたときにまとめて替わる。

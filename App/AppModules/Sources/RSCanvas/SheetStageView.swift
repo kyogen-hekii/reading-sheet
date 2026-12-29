@@ -186,6 +186,7 @@ import UIKit
     /// 上に載っているもの（選択のハンドル、カードのボタン）に触れたら、紙のタップにはしない。
     public func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let view = touch.view else { return true }
-        return view === self || view === tools || view is PKCanvasView || view === penCanvases || view === markerCanvases
+        // キャンバスは、触れた所を中の部品で受けることがある（描けなくしてあるとき）。
+        return view === self || view === tools || view.isDescendant(of: penCanvases) || view.isDescendant(of: markerCanvases)
     }
 }

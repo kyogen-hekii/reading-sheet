@@ -327,7 +327,10 @@ public struct CanvasPlan: Sendable {
     /// 指でも書けるようにする（Pencil の無いとき。設定）
     public var allowsFingerDrawing = false {
         didSet {
-            for c in pens + markers { c.view.drawingPolicy = allowsFingerDrawing ? .anyInput : .pencilOnly }
+            for c in pens + markers {
+                c.view.drawingPolicy = allowsFingerDrawing ? .anyInput : .pencilOnly
+                for case let watch as PencilTracker in c.view.gestureRecognizers ?? [] { watch.allowsFinger = allowsFingerDrawing }
+            }
             stage.tracker.allowsFinger = allowsFingerDrawing
             // 1 本指は書くのに使うので、スクロールは 2 本指にする。
             stage.scrollsWithTwoFingers = allowsFingerDrawing
@@ -568,11 +571,8 @@ public struct CanvasPlan: Sendable {
     public func select(_ next: Selection) {
         guard next != selection else { return }
         selection = next
-        for c in pens + markers where c.rid != nil {
-            let mine = next.strokeIDs.intersection(c.shown.map(\.sid))
-            // 要Mac確認: 代入しただけで、PencilKit の選択の表示やメニューが出るか。出るなら、自前の枠と二重になる。
-            if plan.identity == .stableID, c.view.selection != mine { c.view.selection = mine }
-        }
+        // PKCanvasView の選択（iOS 27 の `selection`）には写さない。代入すると PencilKit の選択の表示が出て、自前の枠と二重になり、
+        // 入力の受け手も移ってキーボードが出る（iOS 27.3 のシミュレータで確認）。
         showSelection()
         onSelection(next)
     }

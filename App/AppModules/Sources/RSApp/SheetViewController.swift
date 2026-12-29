@@ -328,6 +328,8 @@ struct Place {
         for a in session.state.assets { services.images.register(a.sha256, session.assetURL(a.sha256, ext: a.ext)) }
         let composed = document.composed
         canvas.apply(composed.scene, composed.regions.mapValues(\.stage))
+        // 選んだものが動いた・消えたら、ボタンの並びも付いていく。
+        if !commandBar.isHidden { showCommands() }
         zoomWindow?.refresh()
         minimap.titles = composed.regions.mapValues(\.title)
         minimap.show(composed.scene, stage.viewport.visible)
