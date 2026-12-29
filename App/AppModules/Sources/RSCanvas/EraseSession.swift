@@ -125,11 +125,18 @@ import UIKit
 enum PlacedShape {
     static func stroke(_ fit: ShapeFit, preset: PenPreset) -> PKStroke { stroke(fit.path(), preset: preset) }
     static func stroke(_ path: [Point2D], preset: PenPreset) -> PKStroke {
-        let tool = StrokeBridge.tool(preset), size = CGSize(width: tool.width, height: tool.width)
+        let tool = StrokeBridge.tool(preset), w = pointSize(tool), size = CGSize(width: w, height: w)
         let points = path.enumerated().map { n, p in
             PKStrokePoint(location: CGPoint(p), timeOffset: TimeInterval(n) * 0.008, size: size, opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
         }
         return PKStroke(ink: tool.ink, path: PKStrokePath(controlPoints: points, creationDate: Date()), transform: .identity, mask: nil)
+    }
+    /// 手で書いた線と同じ太さに見える、点の大きさ。
+    ///
+    /// ペンと均一の線は、点の大きさ s が 2 × (s − 2) の太さで描かれる（iOS 27.3 で画像にして測った。太さ 2.2 のペンで書いた線の点は 3.2）。
+    /// ほかのインクは測れていないので、太さをそのまま使う（要確認）。
+    private static func pointSize(_ tool: PKInkingTool) -> CGFloat {
+        [.pen, .monoline].contains(tool.inkType) ? tool.width / 2 + 2 : tool.width
     }
     static func json(_ fit: ShapeFit) -> JSONValue {
         ["kind": .string(fit.kind.rawValue), "points": .array(fit.vertices.map { .array([.double($0.x), .double($0.y)]) }), "rot": .double(fit.rotation)]
