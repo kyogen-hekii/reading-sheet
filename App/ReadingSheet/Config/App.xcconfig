@@ -1,0 +1,6 @@
+// 署名と Bundle ID（U-22 は未決）。自分の値は Local.xcconfig に書く。Local.xcconfig はコミットしない。
+//   RS_BUNDLE_PREFIX = jp.example
+//   DEVELOPMENT_TEAM = XXXXXXXXXX
+RS_BUNDLE_PREFIX = com.example
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"
