@@ -10,14 +10,15 @@ import UIKit
     var title: String
     var subtitle: String?
     var symbol: String?
-    var picture: UIImage?
+    /// 見えるときに作る絵（長い一覧で、全部を先に読まないため）
+    var picture: (@MainActor () -> UIImage?)?
     var accessory = Accessory.none
     var isDimmed = false
     var isHeading = false
     /// 左へスワイプしたときの操作
     var swipe: [Command] = []
-    /// 長押しのメニュー
-    var menu: [Command] = []
+    /// 長押しのメニュー。開くときに作る
+    var menu: @MainActor () -> [Command] = { [] }
     var action: (@MainActor () -> Void)?
 
     init(_ title: String, _ subtitle: String? = nil, symbol: String? = nil, accessory: Accessory = .none, action: (@MainActor () -> Void)? = nil) {
@@ -71,8 +72,9 @@ final class RowListView: UIView, UITableViewDataSource, UITableViewDelegate {
         c.textProperties.color = r.isDimmed ? .secondaryLabel : .label
         c.secondaryTextProperties.color = .secondaryLabel
         if r.isHeading { c.textProperties.font = .preferredFont(forTextStyle: .headline) }
-        c.image = r.picture ?? r.symbol.flatMap { UIImage(systemName: $0) }
-        if r.picture != nil { c.imageProperties.maximumSize = CGSize(width: 72, height: 72); c.imageProperties.cornerRadius = 4 }
+        let picture = r.picture?()
+        c.image = picture ?? r.symbol.flatMap { UIImage(systemName: $0) }
+        if picture != nil { c.imageProperties.maximumSize = CGSize(width: 72, height: 72); c.imageProperties.cornerRadius = 4 }
         cell.contentConfiguration = c
         cell.backgroundColor = .clear
         cell.selectionStyle = r.action == nil ? .none : .default
@@ -106,9 +108,9 @@ final class RowListView: UIView, UITableViewDataSource, UITableViewDelegate {
         })
     }
     func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
-        let r = row(indexPath)
-        guard !r.menu.isEmpty else { return nil }
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in UIMenu(children: r.menu.map(\.element)) }
+        let menu = row(indexPath).menu()
+        guard !menu.isEmpty else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in UIMenu(children: menu.map(\.element)) }
     }
 }
 

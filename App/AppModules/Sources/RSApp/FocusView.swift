@@ -30,9 +30,9 @@ final class FocusView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         scroll.frame = bounds
-        close.frame = CGRect(x: bounds.width - safeAreaInsets.right - 52, y: safeAreaInsets.top + 4, width: 44, height: 44)
+        close.frame = CGRect(x: bounds.width - safeAreaInsets.right - 52, y: safeAreaInsets.top + CGFloat(Chrome.barHeight) + 4, width: 44, height: 44)
         let size = write.sizeThatFits(bounds.size)
-        write.frame = CGRect(x: 16 + safeAreaInsets.left, y: bounds.height - safeAreaInsets.bottom - 60, width: size.width + 12, height: 44)
+        write.frame = CGRect(x: 16 + safeAreaInsets.left, y: bounds.height - safeAreaInsets.bottom - CGFloat(Chrome.handleHeight) - 60, width: size.width + 12, height: 44)
         guard shown != bounds.width, bounds.width > 0 else { return }
         shown = bounds.width
         // 本文 17pt。行が長くなりすぎないように、広い画面でも 640pt までにする。
@@ -40,7 +40,7 @@ final class FocusView: UIView {
         guard let made = document.reading(rid: rid, sid: sid, width: Double(width)) else { return }
         page.frame = CGRect(x: (bounds.width - width) / 2, y: 0, width: width, height: made.height)
         page.show(made.planes, renderer: renderer)
-        scroll.contentInset = UIEdgeInsets(top: 48, left: 0, bottom: 96, right: 0)
+        scroll.contentInset = UIEdgeInsets(top: CGFloat(Chrome.barHeight) + 52, left: 0, bottom: CGFloat(Chrome.handleHeight) + 80, right: 0)
         scroll.contentSize = CGSize(width: bounds.width, height: made.height)
     }
 }
@@ -77,7 +77,7 @@ extension SheetViewController {
 
     func openSearch() {
         let list = ListController(title: "探す")
-        var query = ""
+        var query = "", words: [String] = []
         list.list.emptyText = "本文・問答・拾い・テキスト・章の名前を探します"
         list.onSearch = { [weak list] in query = $0; list?.reload() }
         list.make = { [weak self] in
@@ -89,14 +89,26 @@ extension SheetViewController {
                     self?.go(to: hit.frame, in: hit.rid)
                 }
             })]
-            if let pages = self.pdf?.reader.strings() {
+            if !words.isEmpty {
                 let word = SheetSearch.fold(query)
-                let found = pages.enumerated().filter { SheetSearch.fold($0.element).contains(word) }
+                let found = words.enumerated().filter { $0.element.contains(word) }
                 out.append(RowSection("PDF の本文", found.prefix(200).map { n, _ in
                     Row("\(n + 1) ページ") { [weak self] in self?.dismiss(animated: true); self?.go(to: PageOps.pdfPage(n)) }
                 }))
             }
             return out.filter { !$0.rows.isEmpty }
+        }
+        // PDF の本文は、検索を開いている間に少しずつ読む。1 度に読むと、大きな文書で画面が止まる。
+        if let reader = pdf?.reader {
+            Task { [weak list] in
+                for n in 0..<reader.pageCount {
+                    guard list != nil else { return }
+                    words.append(SheetSearch.fold(reader.string(page: n)))
+                    if n % 4 == 3 { try? await Task.sleep(for: .milliseconds(1)) }
+                    if n % 100 == 99 { list?.reload() }
+                }
+                list?.reload()
+            }
         }
         presentSheet(list, startsLarge: true)
     }

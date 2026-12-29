@@ -57,12 +57,12 @@ final class LibraryController: ListController {
     private func row(_ s: JournalStore.Summary) -> Row {
         let id = s.id.rsString
         return Row(s.title, Self.day(s.modifiedAt), symbol: services.settings.favorites.contains(id) ? "star.fill" : "book.closed") { [weak self] in self?.open(Place(.sheet(s.id))) }.with {
-            $0.menu = [star(id), Command("新しいウィンドウで開く", "macwindow.badge.plus") { SceneRequest.open(Place(.sheet(s.id))) }]
+            $0.menu = { [weak self] in [self?.star(id), Command("新しいウィンドウで開く", "macwindow.badge.plus") { SceneRequest.open(Place(.sheet(s.id))) }].compactMap { $0 } }
         }
     }
     private func row(_ d: PDFDocManifest) -> Row {
         Row(d.title, "PDF・\(d.createdAt.prefix(10))", symbol: services.settings.favorites.contains(d.id) ? "star.fill" : "doc.richtext") { [weak self] in self?.open(Place(.document(d.id))) }.with {
-            $0.menu = [star(d.id), Command("新しいウィンドウで開く", "macwindow.badge.plus") { SceneRequest.open(Place(.document(d.id))) }]
+            $0.menu = { [weak self] in [self?.star(d.id), Command("新しいウィンドウで開く", "macwindow.badge.plus") { SceneRequest.open(Place(.document(d.id))) }].compactMap { $0 } }
         }
     }
     private static func day(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }

@@ -28,8 +28,8 @@ extension SheetViewController {
         out.append(RowSection("ページ", footer: "長押しで、移動・複製・削除", pages.enumerated().map { n, page in
             let index: Int? = if case .pdf(let i) = page.source { i } else { nil }
             return Row("\(n + 1)", index == nil ? "白紙" : nil, symbol: "doc", accessory: page.id == here ? .check : .none) { [weak self] in self?.go(to: page.id) }.with {
-                if let index { $0.picture = thumbnail(index) }
-                $0.menu = pageCommands(page.id, .zero)
+                if let index { $0.picture = { [weak self] in self?.thumbnail(index) } }
+                $0.menu = { [weak self] in self?.pageCommands(page.id, .zero) ?? [] }
             }
         }))
         return out

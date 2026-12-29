@@ -62,7 +62,7 @@ extension SheetViewController {
     }
     /// 見出し帯のチップは章の見出しの右、ほかはパネルの取っ手の上に積む。
     func placeChips() {
-        let floor = view.bounds.width > view.bounds.height ? view.bounds.height - view.safeAreaInsets.bottom - 48 : panel.frame.minY
+        let floor = CGFloat(self.floor) - (view.bounds.width > view.bounds.height ? 48 : 0)
         var y = floor - 52
         for chip in chips {
             chip.isHidden = hidesChips || isRecording || focusView != nil
@@ -167,11 +167,11 @@ final class FlowSheetController: ListController {
             if run.isPatched { note += "・この周回だけの変更あり" }
             if notice != nil { note += "・新しい版があります" }
             return Row(slot.title, note, accessory: .open) { [weak self] in self?.openSteps(slot) }.with {
-                $0.menu = [Command("差し替える", "arrow.left.arrow.right") { [weak self] in self?.chooseSwap(slot) }]
-                    + (notice.map { n in [Command("新しい版に乗り換える", "arrow.up.circle") { [weak self] in
-                        self?.host?.flow.change("乗り換えられませんでした", { try await $0.switchTo(run: n.run, n.to, mode: .now, cause: .revision) }, then: { [weak self] in self?.reload() })
+                $0.menu = { [weak self] in [Command("差し替える", "arrow.left.arrow.right") { self?.chooseSwap(slot) }]
+                    + (notice.map { n in [Command("新しい版に乗り換える", "arrow.up.circle") {
+                        self?.host?.flow.change("乗り換えられませんでした", { try await $0.switchTo(run: n.run, n.to, mode: .now, cause: .revision) }, then: { self?.reload() })
                     }] } ?? [])
-                    + (run.isPatched ? [Command("この周回の運び方を残す", "tray.and.arrow.down") { [weak self] in self?.save(run, definition) }] : [])
+                    + (run.isPatched ? [Command("この周回の運び方を残す", "tray.and.arrow.down") { self?.save(run, definition) }] : []) }
             }
         }))
         let patched = runs.filter(\.run.isPatched)
@@ -272,7 +272,7 @@ final class StepsController: ListController {
             if let stopped { note.append(stopped) } else if !step.isEnabled { note.append("止めています") } else if let state { note.append(Self.name(state)) }
             return Row(step.title, note.filter { !$0.isEmpty }.joined(separator: "・"), accessory: step.isEnabled ? .none : .value("停止中")) { [weak self] in self?.edit(step) }.with {
                 $0.isDimmed = !step.isEnabled || stopped != nil
-                $0.menu = [Command("この後にステップを足す", "plus") { [weak self] in self?.add(after: step.sid) }]
+                $0.menu = { [weak self] in [Command("この後にステップを足す", "plus") { self?.add(after: step.sid) }] }
             }
         } + [Row("ステップを足す", symbol: "plus") { [weak self] in self?.add(after: self?.definition.steps.last?.sid) }])]
         if !params.members.isEmpty {

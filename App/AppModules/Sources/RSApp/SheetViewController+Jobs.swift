@@ -107,12 +107,12 @@ extension SheetViewController {
     /// - Parameter id: 運び方の「開く」から来たとき、どのジョブか
     @discardableResult func openPreview(_ id: String? = nil) -> Bool {
         guard let job, job.state == .preview, id == nil || id == job.request.id else { return false }
-        if presentedViewController != nil { dismiss(animated: false) }
         let changes = job.editions.map { e in PreviewController.Change(edition: e, plan: Result { try document.preview(e) }) }
         let preview = PreviewController(self, changes, onAdopt: { [weak self] chosen in self?.adopt(chosen) }, onDiscard: { [weak self] in self?.closeJob() })
         let nav = UINavigationController(rootViewController: preview)
         nav.modalPresentationStyle = .fullScreen
-        present(nav, animated: true)
+        if presentedViewController != nil { dismiss(animated: false) }
+        presentSoon(nav)
         return true
     }
     /// 運び方が自動で採用する（WS3 の T6）。不変条件に掛かったら、採用しない。
@@ -187,11 +187,12 @@ final class PreviewController: UIViewController, UIScrollViewDelegate {
         side.selectedSegmentIndex = 1
         side.addAction(UIAction { [weak self] _ in self?.showSide() }, for: .valueChanged)
         navigationItem.titleView = side
-        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "やめる", primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) { [weak self] in self?.onDiscard() } })
-        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "採用", primaryAction: UIAction { [weak self] _ in
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "やめる", primaryAction: UIAction { [weak self, onDiscard] _ in self?.dismiss(animated: true) { onDiscard() } })
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "採用", primaryAction: UIAction { [weak self, onAdopt] _ in
             guard let self else { return }
             let editions = self.chosen.sorted().map { self.changes[$0].edition }
-            self.dismiss(animated: true) { [weak self] in self?.onAdopt(editions) }
+            // 閉じ終えたとき、この画面はもう無いかもしれない。渡す先だけを持っておく。
+            self.dismiss(animated: true) { onAdopt(editions) }
         })
         for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
             let swipe = UISwipeGestureRecognizer()

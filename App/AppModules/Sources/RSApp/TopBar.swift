@@ -146,7 +146,7 @@ final class PenEditor: ListController {
             RowSection("太さ", widths.map { w in Row(String(format: "%.1fpt", w), accessory: preset.width == w ? .check : .none) { [weak self] in self?.change { $0.width = w } } }),
             RowSection("色", Self.colors.map { name, c in
                 Row(name, accessory: Array(preset.color.prefix(3)) == c ? .check : .none) { [weak self] in self?.change { $0.color = c + [$0.color.last ?? 1] } }.with { row in
-                    row.picture = UIImage(systemName: "circle.fill")?.withTintColor(UIColor(red: c[0], green: c[1], blue: c[2], alpha: 1), renderingMode: .alwaysOriginal)
+                    row.picture = { UIImage(systemName: "circle.fill")?.withTintColor(UIColor(red: c[0], green: c[1], blue: c[2], alpha: 1), renderingMode: .alwaysOriginal) }
                 }
             }),
             RowSection("濃さ", [0.3, 0.5, 0.8, 1].map { a in Row("\(Int(a * 100))%", accessory: preset.color.last == a ? .check : .none) { [weak self] in self?.change { $0.color[3] = a } } }),

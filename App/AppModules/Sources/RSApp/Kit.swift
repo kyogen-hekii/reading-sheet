@@ -55,6 +55,18 @@ extension UIButton {
 }
 
 extension UIViewController {
+    /// 今いちばん手前の画面の上に出す。前の画面が閉じている途中なら、閉じきるのを待つ（途中に出そうとすると、UIKit は何もしない）。
+    func presentSoon(_ controller: UIViewController) {
+        guard let front = presentedViewController else { return present(controller, animated: true) }
+        guard front.isBeingDismissed else { return front.presentSoon(controller) }
+        Task { [weak self] in
+            for _ in 0..<40 {
+                try? await Task.sleep(for: .milliseconds(50))
+                if self?.presentedViewController == nil { break }
+            }
+            self?.present(controller, animated: true)
+        }
+    }
     /// 触れた点から出すメニュー。
     func showMenu(_ commands: [Command], at rect: CGRect, title: String? = nil) {
         let sheet = UIAlertController(title: title, message: nil, preferredStyle: .actionSheet)
@@ -67,7 +79,7 @@ extension UIViewController {
         }
         sheet.popoverPresentationController?.sourceView = view
         sheet.popoverPresentationController?.sourceRect = rect
-        present(sheet, animated: true)
+        presentSoon(sheet)
     }
     /// 1 行を書いてもらう。
     func ask(_ title: String, message: String? = nil, text: String = "", placeholder: String = "", done: String = "保存", _ action: @escaping @MainActor (String) -> Void) {
@@ -75,13 +87,13 @@ extension UIViewController {
         alert.addTextField { $0.text = text; $0.placeholder = placeholder }
         alert.addAction(UIAlertAction(title: "やめる", style: .cancel))
         alert.addAction(UIAlertAction(title: done, style: .default) { [weak alert] _ in action(alert?.textFields?.first?.text ?? "") })
-        present(alert, animated: true)
+        presentSoon(alert)
     }
     func confirm(_ title: String, message: String? = nil, done: String, isDestructive: Bool = false, _ action: @escaping @MainActor () -> Void) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "やめる", style: .cancel))
         alert.addAction(UIAlertAction(title: done, style: isDestructive ? .destructive : .default) { _ in action() })
-        present(alert, animated: true)
+        presentSoon(alert)
     }
     /// 下から出すシート（中の高さから、大きくもできる）。
     func presentSheet(_ controller: UIViewController, startsLarge: Bool = false) {
@@ -93,7 +105,7 @@ extension UIViewController {
             sheet.selectedDetentIdentifier = startsLarge ? .large : .medium
             sheet.prefersGrabberVisible = true
         }
-        present(nav, animated: true)
+        presentSoon(nav)
     }
 }
 

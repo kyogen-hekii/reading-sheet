@@ -19,7 +19,7 @@ private let lapKinds = [("pass", "通し"), ("deepen", "詰め"), ("reharvest", 
     if p.stats.used > 0 { notes.append("使った \(p.stats.used)・採用 \(p.stats.adopted)") }
     if p.status != .active { notes.append(p.status.title) }
     return Row(p.name, notes.joined(separator: "・"), symbol: "square.on.square.dashed", accessory: .open, action: action).with {
-        $0.picture = shelf.example(of: p).flatMap { UIImage(contentsOfFile: $0.path) }
+        $0.picture = { shelf.example(of: p).flatMap { UIImage(contentsOfFile: $0.path) } }
         $0.isDimmed = p.status != .active
     }
 }
@@ -200,7 +200,7 @@ final class PatternDetailController: ListController {
         let p = entry.pattern, isOwn = p.status != .candidate
         let laps = p.when.lapKinds.map { k in lapKinds.first { $0.0 == k }?.1 ?? k }
         var out = [RowSection([
-            Row(p.name, p.description).with { $0.picture = host.services.shelf.example(of: p).flatMap { UIImage(contentsOfFile: $0.path) }; $0.isHeading = true },
+            Row(p.name, p.description).with { $0.picture = { [shelf = host.services.shelf] in shelf.example(of: p).flatMap { UIImage(contentsOfFile: $0.path) } }; $0.isHeading = true },
             Row("状態", accessory: .value(p.status.title)), Row("大きさ", accessory: .value(p.level.title)), Row("要素", accessory: .value(p.elements.joined(separator: "・"))),
             Row("いつ使うか", accessory: .value(laps.isEmpty ? "いつでも" : laps.joined(separator: "・"))), Row("使われ方", accessory: .value("使った \(p.stats.used)・採用 \(p.stats.adopted)")),
         ])]

@@ -36,6 +36,7 @@ public final class PDFReader {
 
     public var title: String? { (document.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String).flatMap { $0.isEmpty ? nil : $0 } }
 
+    public var pageCount: Int { document.pageCount }
     private func space(_ page: PDFPage) -> PDFSpace { PDFSpace(crop: page.bounds(for: .cropBox).core, rotation: page.rotation) }
 
     /// 各ページの大きさ（画面での向き）。`PageOps.importing` に渡す。
@@ -85,7 +86,8 @@ public final class PDFReader {
     }
 
     /// 検索の索引に渡す、ページごとの文字（レーン G の RSSearch 用）。
-    public func strings() -> [String] { (0..<document.pageCount).map { document.page(at: $0)?.string ?? "" } }
+    public func strings() -> [String] { (0..<document.pageCount).map(string) }
+    public func string(page n: Int) -> String { document.page(at: n)?.string ?? "" }
 }
 
 /// PDF から本のシートへ送るもの（§5.3 の画面E）。

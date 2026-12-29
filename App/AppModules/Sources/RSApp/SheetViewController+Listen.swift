@@ -246,11 +246,12 @@ extension SheetViewController {
                 if let chapter { self.select(chapter: chapter) }
                 if region != nil { self.go(to: rid) }
             }.with {
-                $0.menu = [Command("聞く", "play", isEnabled: chapter != nil) { [weak self] in if let chapter { self?.play(chapter: chapter) } }]
-                    + (self.isSheet && region != nil ? [
-                        Command("この章を清書", "wand.and.stars") { [weak self] in self?.startJob(.typeset, .region(rid)) },
-                        Command("版の履歴", "clock.arrow.circlepath") { [weak self] in self?.openHistory(rid) },
-                    ] : [])
+                let isSheet = self.isSheet
+                $0.menu = { [weak self] in [Command("聞く", "play", isEnabled: chapter != nil) { if let chapter { self?.play(chapter: chapter) } }]
+                    + (isSheet && region != nil ? [
+                        Command("この章を清書", "wand.and.stars") { self?.startJob(.typeset, .region(rid)) },
+                        Command("版の履歴", "clock.arrow.circlepath") { self?.openHistory(rid) },
+                    ] : []) }
             }
         }
         var out: [RowSection] = []

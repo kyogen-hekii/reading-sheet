@@ -260,11 +260,14 @@ struct Place {
         if !isLaidOut, size.width > 0 { isLaidOut = true; view.layoutIfNeeded(); restorePlace() }
     }
 
+    /// パネルに隠れない所の、下の端。横持ちではパネルが左に来るので、画面の下まで見えている。
+    var floor: Double { Double(view.bounds.width > view.bounds.height ? view.bounds.height - view.safeAreaInsets.bottom : panel.frame.minY) }
+
     /// 選んだものの上に置く。上に場所が無ければ、下に。
     private func placeCommands() {
         guard !commandBar.isHidden, let box = canvas.selectionBounds ?? circledFrame else { return }
         let r = CGRect(stage.viewport.toView(box)).offsetBy(dx: stage.frame.minX, dy: 0), size = commandBar.sizeThatFits(CGSize(width: view.bounds.width - 16, height: 0))
-        let above = r.minY - size.height - 28, limit = (view.bounds.width > view.bounds.height ? view.bounds.height : panel.frame.minY) - size.height - 8
+        let above = r.minY - size.height - 28, limit = CGFloat(floor) - size.height - 8
         let y = above > topBar.frame.maxY + 4 ? above : r.maxY + 28
         commandBar.frame = CGRect(x: min(view.bounds.width - size.width - 8, max(8, r.midX - size.width / 2)), y: min(limit, max(topBar.frame.maxY + 4, y)), width: size.width, height: size.height)
     }
@@ -350,6 +353,8 @@ struct Place {
     /// ユーザーが道具を選んだ。
     func choose(_ next: ToolState) {
         editor.map(finishEditing)
+        // 読む幅のままでは書けないので、道具を選んだら紙に戻す。
+        if focusView != nil { closeFocus() }
         if next.mode != .lasso { clearSelection() }
         setTool(next)
         send(.tool(next.mode))
@@ -399,13 +404,15 @@ struct Place {
 
     func go(to rid: String, at point: AppCommand.FocusPoint = .header, animated: Bool = true) {
         let v = stage.viewport, scale = stage.zoom.usesSemanticZoom(v.scale) ? stage.zoom.scale(.read) : v.scale
-        guard let to = LaunchTarget.offset(rid: rid, at: point, scene: document.composed.scene, zoom: stage.zoom, scale: scale, visibleHeight: Double(panel.frame.minY)) else { return }
+        guard let to = LaunchTarget.offset(rid: rid, at: point, scene: document.composed.scene, zoom: stage.zoom, scale: scale, visibleHeight: floor) else { return }
+        if focusView != nil { closeFocus() }
         isFollowing = false
         stage.move(to: to, scale: scale, animated: animated)
     }
     /// その枠が見える所へ動いて、光らせる。
     func go(to frame: Rect2D, in rid: String) {
         guard let top = document.composed.scene.top(of: rid) else { return }
+        if focusView != nil { closeFocus() }
         let v = stage.viewport, scale = max(v.scale, stage.zoom.scale(.read)), h = v.height / scale
         stage.move(to: Point2D(max(0, frame.center.x - v.width / scale / 2), top + frame.y - h * 0.3), scale: scale, animated: true)
         Task { [weak self] in
@@ -522,7 +529,8 @@ struct Place {
     /// 別のシートに移る。
     func leave() {
         if isMine, services.player.isPlaying { services.player.pause() }
-        loadingChapter?.cancel(); idleWatch?.cancel(); job?.task?.cancel()
+        loadingChapter?.cancel(); idleWatch?.cancel()
+        if job != nil { closeJob() }
         flow.stop()
     }
     /// アプリが裏に回る。

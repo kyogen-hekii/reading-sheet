@@ -126,6 +126,7 @@ extension SheetViewController {
         }
     }
     func askByText(_ message: String?, _ kept: AskDraft? = nil) {
+        guard !session.state.isReadOnly else { return }
         draft = kept ?? AskDraft(target: chosenTarget)
         ask("問う", message: message, placeholder: "これ、なんだっけ", done: "送る") { [weak self] text in
             guard let self, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -171,7 +172,7 @@ extension SheetViewController {
     func follow(_ card: UUID) {
         guard isFollowing, let answer = document.frame(of: card) else { return }
         var viewport = stage.viewport.visible
-        viewport.height = Double(panel.frame.minY) / stage.viewport.scale
+        viewport.height = floor / stage.viewport.scale
         let target = document.target(ofCard: card).flatMap { t in document.frame(of: t).flatMap { f in document.composed.scene.top(of: t.rid).map { f.offsetBy(Point2D(0, $0)) } } }
         let d = LaunchTarget.follow(answer: answer, target: target, viewport: viewport)
         if abs(d) > 1 { stage.move(to: Point2D(viewport.x, viewport.y + d), animated: true) }

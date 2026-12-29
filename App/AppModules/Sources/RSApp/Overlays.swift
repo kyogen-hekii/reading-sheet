@@ -7,7 +7,7 @@ import UIKit
 final class MicButton: UIView {
     enum Look: Equatable { case idle, armed, recording, sending }
     var onTap: () -> Void = {}, onHold: () -> Void = {}
-    /// 動かし終えた。0〜1 の、置ける範囲の中での位置
+    /// 動かし終えた。親の座標での中心
     var onMove: (CGPoint) -> Void = { _ in }
     var look = Look.idle { didSet { if look != oldValue { redraw() } } }
     /// 声の大きさ（0〜1）
