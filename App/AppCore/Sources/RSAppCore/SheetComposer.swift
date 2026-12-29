@@ -60,7 +60,7 @@ public struct SheetComposer: Sendable {
     }
 
     private var column: Double { width - styles.page.marginLeft - styles.page.marginRight }
-    private var art: ObjectArt { ObjectArt(text: PrintTextLayouter(styles: styles, metrics: metrics), showsControls: showsControls) }
+    var art: ObjectArt { ObjectArt(text: PrintTextLayouter(styles: styles, metrics: metrics), showsControls: showsControls) }
 
     /// - Parameters:
     ///   - only: 組み直すリージョン。nil なら全部。ほかは `previous` のものを使う
@@ -121,13 +121,13 @@ public struct SheetComposer: Sendable {
         let head = region.title.map { Head(num: number(region), style: .boxed, text: Smd.escape($0)) }
         var input = RegionInput(rid: region.rid, head: head, laps: laps, hasAudio: hasAudio, print: layout, picks: strip.map(\.item))
         var frame = assembleRegion(input, styles: styles, width: width, metrics: metrics)
-        var placedAll = place(region, state, resources, objects, strokes, layout, frame, flowing, pieces, strip)
+        var placedAll = place(region.rid, state, resources, objects, strokes, layout, frame, flowing, pieces, strip)
         for _ in 0..<2 {
             let bottom = placedAll.freeBottom - frame.free.y, margin = placedAll.marginBottom - frame.margin.y
             guard bottom > input.freeExtent + 0.5 || margin > input.marginExtent + 0.5 else { break }
             input.freeExtent = max(input.freeExtent, bottom); input.marginExtent = max(input.marginExtent, margin)
             frame = assembleRegion(input, styles: styles, width: width, metrics: metrics)
-            placedAll = place(region, state, resources, objects, strokes, layout, frame, flowing, pieces, strip)
+            placedAll = place(region.rid, state, resources, objects, strokes, layout, frame, flowing, pieces, strip)
         }
 
         // 5. 描く一覧
@@ -164,7 +164,7 @@ public struct SheetComposer: Sendable {
         return String(n)
     }
 
-    private struct StripItem { var item: PickItem; var object: SheetObject }
+    struct StripItem { var item: PickItem; var object: SheetObject }
 
     private func strip(_ objects: [SheetObject], _ sizes: [String: Size], unused: Set<String>) -> [StripItem] {
         func isInStrip(_ o: SheetObject) -> Bool {
@@ -201,7 +201,7 @@ public struct SheetComposer: Sendable {
 
     // MARK: 置く
 
-    private struct PlacedAll {
+    struct PlacedAll {
         var scene: RegionScene
         var pieces: [UUID: ObjectArt.Piece]
         var strokes: [PlacedStroke] = []
@@ -211,11 +211,11 @@ public struct SheetComposer: Sendable {
         var marginBottom = 0.0
     }
 
-    private func place(
-        _ region: Region, _ state: SheetState, _ resources: ComposerResources, _ objects: [SheetObject], _ strokes: [Stroke], _ layout: RegionLayout?,
+    func place(
+        _ rid: String, _ state: SheetState, _ resources: ComposerResources, _ objects: [SheetObject], _ strokes: [Stroke], _ layout: RegionLayout?,
         _ frame: RegionFrame, _ flowing: [UUID: Rect], _ pieces: [UUID: ObjectArt.Piece], _ strip: [StripItem]
     ) -> PlacedAll {
-        let rid = region.rid, eid = layout?.eid
+        let eid = layout?.eid
         var scene = RegionScene(
             rid: rid, eid: eid, width: frame.width, height: frame.height,
             bands: [.head: Rect2D(frame.head), .picks: Rect2D(frame.picks), .margin: Rect2D(frame.margin), .free: Rect2D(frame.free)],
@@ -232,7 +232,7 @@ public struct SheetComposer: Sendable {
 
         // ほかの版に付いているものを、今の版に移す（§7.7）
         var moved: [RKTypeset.AnchoredItem.ID: RSFormat.Anchor] = [:]
-        reanchor(region, state, resources, objects.filter { found[$0.oid] == nil }, strokes, to: layout, &moved, &out.derived)
+        reanchor(state, resources, objects.filter { found[$0.oid] == nil }, strokes, to: layout, &moved, &out.derived)
 
         // 自由に置いたもの。オブジェクトに付いたオブジェクトは、付き先が決まってから
         var marginY = frame.margin.y
@@ -361,7 +361,7 @@ public struct SheetComposer: Sendable {
 
     /// 有効なアンカーがほかの版に付いているものを、版ごとにまとめて `RKTypeset.reanchor` に渡す。
     private func reanchor(
-        _ region: Region, _ state: SheetState, _ resources: ComposerResources, _ objects: [SheetObject], _ strokes: [Stroke], to new: RegionLayout?,
+        _ state: SheetState, _ resources: ComposerResources, _ objects: [SheetObject], _ strokes: [Stroke], to new: RegionLayout?,
         _ moved: inout [RKTypeset.AnchoredItem.ID: RSFormat.Anchor], _ derived: inout [OpBody]
     ) {
         guard let new, let newDoc = resources.docs[new.eid] else { return }
