@@ -16,10 +16,14 @@ import UIKit
     private let picture = UIImageView()
     private let canvas = RegionCanvas(isMarker: false, identity: .stableID)
     private let known: Set<UUID>
+    /// 書いているペンの線種。この画面では実線で見え、シートに引き渡すと破線・点線になる
+    public let dash: InkDash?
 
     public init(_ loaded: BootstrapStore.Loaded, tool: ToolState, tone: PaperTone, allowsFinger: Bool) {
         meta = loaded.meta
         known = Set(loaded.drawing.strokes.map(\.id))
+        let pen = tool.inking.flatMap { $0.isMarker ? nil : $0 } ?? PenPreset.standard[0]
+        dash = pen.dash
         super.init(frame: CGRect(x: 0, y: 0, width: loaded.meta.viewWidth, height: loaded.meta.viewHeight))
         backgroundColor = tone.paper.uiColor
         picture.image = loaded.frame
@@ -31,7 +35,7 @@ import UIKit
         view.overrideUserInterfaceStyle = tone == .dark ? .dark : .light
         view.drawingPolicy = allowsFinger ? .anyInput : .pencilOnly
         view.drawing = loaded.drawing
-        view.tool = StrokeBridge.tool(tool.inking.flatMap { $0.isMarker ? nil : $0 } ?? PenPreset.standard[0])
+        view.tool = StrokeBridge.tool(pen)
         view.isDrawingEnabled = tool.inking != nil
         addSubview(view)
     }

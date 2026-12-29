@@ -101,10 +101,11 @@ struct SheetPainter {
     }
 
     private func outline(_ s: PlacedStroke, _ ctx: CGContext) {
-        guard let record = sheet.records[s.sid], let trace = InkOutline.trace(record) else { return }
+        // 破線・点線は、描く区間ごとの形になって来る（U-28）。PDF でも 1 区間ずつベクタになる。
+        guard let record = sheet.records[s.sid], case let traces = InkOutline.traces(record), let opacity = traces.first?.opacity else { return }
         let rgba = s.color ?? record.color.map(Double.init)
         guard var c = Paint.RGBA(rgba) else { return }
-        c.a *= trace.opacity
+        c.a *= opacity
         ctx.saveGState()
         ctx.concatenate(CGAffineTransform(s.transform))
         if let mask = record.mask.flatMap(SVGPath.parse) { ctx.addPath(SVGPath.path(mask)); ctx.clip() }
@@ -112,11 +113,13 @@ struct SheetPainter {
         if s.isMarker { ctx.setBlendMode(.multiply) }
         ctx.setFillColor(c.cgColor); ctx.setStrokeColor(c.cgColor)
         ctx.setLineCap(.round); ctx.setLineJoin(.round)
-        switch trace.shape {
-        case .dot(let p, let r): ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
-        case .line(let points, let width):
-            ctx.setLineWidth(width); ctx.addLines(between: points.map { CGPoint($0) }); ctx.strokePath()
-        case .area(let points): ctx.addLines(between: points.map { CGPoint($0) }); ctx.closePath(); ctx.fillPath()
+        for trace in traces {
+            switch trace.shape {
+            case .dot(let p, let r): ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+            case .line(let points, let width):
+                ctx.setLineWidth(width); ctx.addLines(between: points.map { CGPoint($0) }); ctx.strokePath()
+            case .area(let points): ctx.addLines(between: points.map { CGPoint($0) }); ctx.closePath(); ctx.fillPath()
+            }
         }
         ctx.restoreGState()
     }

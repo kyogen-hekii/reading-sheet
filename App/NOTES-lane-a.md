@@ -127,7 +127,7 @@ App/Tools/typecheck/check.sh
 ## 7. していないこと
 
 **レーン A の範囲で、まだ無いもの**
-- 線の種類（破線・点線。U-28）
+- 線の種類（破線・点線。U-28）→ 後で実装した。`Packages/NOTES-decisions-2.md`
 - PDF のシステム標準の検索（`UIFindInteraction`）。代わりにシート内検索の一覧を出す
 - Focus（読む幅の画面）からの「拾う」と、書くこと
 - 清書などを裏で長く続けること（`BGContinuedProcessingTask`）。今は `beginBackgroundTask` だけ

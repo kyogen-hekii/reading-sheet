@@ -118,7 +118,7 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
         next.view.layoutIfNeeded()
         if let quick {
             let written = quick.written
-            if !written.isEmpty, let top = next.document.composed.scene.top(of: quick.meta.rid) { next.canvas.take(written, origin: top) }
+            if !written.isEmpty, let top = next.document.composed.scene.top(of: quick.meta.rid) { next.canvas.take(written, origin: top, dash: quick.dash) }
             quick.removeFromSuperview()
             self.quick = nil
         }

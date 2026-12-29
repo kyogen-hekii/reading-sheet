@@ -12,6 +12,34 @@ public struct InkHeader: Equatable, Sendable {
     }
 }
 
+/// 破線・点線の区切り方（§4.6 の `ink.dash`、U-28）。無ければ実線。
+///
+/// 点列は元の線のまま持ち、区切るのは描くときだけにする。だから破線も 1 本の線で、`sid`・選択・undo は実線と変わらない。
+/// 長さは点列と同じローカル座標の pt で、線の中心に沿って測る。拡縮（`xf`）すれば、太さと同じだけ伸び縮みする。
+public struct InkDash: Equatable, Sendable {
+    /// 描く長さと空ける長さを、交互に並べたもの（偶数個）。描く区間の端は丸く、太さの半分だけ外に出る。
+    /// 描く長さが 0 なら、丸い点になる。
+    public var pattern: [Float]
+    /// 線の始まりが、繰り返しの頭からどれだけ進んだ所か。部分消去で残った後ろ側の線が、元の区切りの位置を保つために使う。
+    public var phase: Float
+
+    public init(_ pattern: [Float], phase: Float = 0) { self.pattern = pattern; self.phase = phase }
+
+    /// 繰り返しの長さ
+    public var period: Double { pattern.reduce(0) { $0 + Double($1) } }
+    /// 区切れる値か。描く長さと空ける長さが対になっていて、空ける所があること。
+    public var isValid: Bool {
+        !pattern.isEmpty && pattern.count.isMultiple(of: 2) && pattern.allSatisfy { $0.isFinite && $0 >= 0 } && phase.isFinite && phase >= 0
+            && period.isFinite && stride(from: 1, to: pattern.count, by: 2).contains { pattern[$0] > 0 }
+    }
+    /// 線の始まりを `length` だけ先に進めたときの区切り方。
+    public func advanced(by length: Double) -> InkDash {
+        guard isValid, length.isFinite else { return self }
+        let rest = (Double(phase) + length).truncatingRemainder(dividingBy: period)
+        return InkDash(pattern, phase: Float(rest < 0 ? rest + period : rest))
+    }
+}
+
 /// ストローク 1 本の実体（§4.6）。書いた後は変えない。
 ///
 /// 点列はストロークのローカル座標（外接矩形の左上が原点）で持つ。シートのどこにあるかは、ここには無い。
@@ -23,6 +51,8 @@ public struct StrokeRecord: Equatable, Sendable {
     public var color: [Float]
     /// HDR 露出の上限
     public var hdr: Float?
+    /// 破線・点線の区切り方。実線なら nil
+    public var dash: InkDash?
     /// 書いたときのローカル変形（回転と拡縮だけ）。
     public var xf: Linear2D
     /// 部分消去などのマスク。SVG のパス文字列で、点列と同じローカル座標。
@@ -53,15 +83,15 @@ public struct StrokeRecord: Equatable, Sendable {
     public var unknown: [CBORValue.Pair]
 
     public init(
-        sid: UUID, inkType: String, color: [Float], hdr: Float? = nil, xf: Linear2D = .identity, mask: String? = nil,
+        sid: UUID, inkType: String, color: [Float], hdr: Float? = nil, dash: InkDash? = nil, xf: Linear2D = .identity, mask: String? = nil,
         seed: UInt64 = 0, createdAt: Double, contentVersion: UInt64 = 1, renderGroupID: UUID? = nil,
         renderState: [CBORValue.Pair]? = nil, x: [Float], y: [Float], time: [Float], width: [Float], height: [Float],
         opacity: [Float], force: [Float], azimuth: [Float], altitude: [Float], secondaryScale: [Float]? = nil,
         threshold: [Float]? = nil, lateralJitter: [Float]? = nil, ext: [CBORValue.Pair]? = nil,
         unknown: [CBORValue.Pair] = []
     ) {
-        self.sid = sid; self.inkType = inkType; self.color = color; self.hdr = hdr; self.xf = xf.float32; self.mask = mask
-        self.seed = seed; self.createdAt = createdAt; self.contentVersion = contentVersion
+        self.sid = sid; self.inkType = inkType; self.color = color; self.hdr = hdr; self.dash = dash; self.xf = xf.float32
+        self.mask = mask; self.seed = seed; self.createdAt = createdAt; self.contentVersion = contentVersion
         self.renderGroupID = renderGroupID; self.renderState = renderState
         self.x = x; self.y = y; self.time = time; self.width = width; self.height = height
         self.opacity = opacity; self.force = force; self.azimuth = azimuth; self.altitude = altitude
@@ -82,6 +112,7 @@ public struct StrokeRecord: Equatable, Sendable {
         }
         guard color.count == 4 else { throw .lengthMismatch(sid: sid, field: "c") }
         guard xf.isFinite else { throw .notFinite(sid: sid, field: "xf") }
+        guard dash?.isValid ?? true else { throw .badDash(sid: sid) }
         for (name, column) in [("x", x), ("y", y), ("t", time)] {
             guard column.allSatisfy(\.isFinite) else { throw .notFinite(sid: sid, field: name) }
         }
@@ -96,6 +127,8 @@ public enum InkError: Error, Equatable, Sendable {
     case notFinite(sid: UUID, field: String)
     /// 点列がローカル座標になっていない（`min(x) = min(y) = 0` でない）。
     case notLocal(sid: UUID)
+    /// 破線・点線の区切り方が成り立たない（`InkDash.isValid`）。
+    case badDash(sid: UUID)
     /// ファイルの中のレコードが読めない。
     case damaged(offset: Int, String)
     case unsupportedFormat(String)
@@ -153,10 +186,15 @@ public enum Ink {
                 s.lateralJitter != nil, s.ext != nil].count { $0 }
         e.head(5, UInt64(16 + optionalCount + s.unknown.count))
         e.text("sid"); e.bytes(s.sid.rsBytes)
-        e.text("ink"); e.head(5, s.hdr == nil ? 2 : 3)
+        e.text("ink"); e.head(5, 2 + (s.hdr == nil ? 0 : 1) + (s.dash == nil ? 0 : 1))
         e.text("t"); e.text(s.inkType)
         e.text("c"); e.head(4, 4); s.color.forEach { e.float($0) }
         if let hdr = s.hdr { e.text("hdr"); e.float(hdr) }
+        if let dash = s.dash {
+            e.text("dash"); e.head(5, dash.phase == 0 ? 1 : 2)
+            e.text("p"); e.head(4, UInt64(dash.pattern.count)); dash.pattern.forEach { e.float($0) }
+            if dash.phase != 0 { e.text("o"); e.float(dash.phase) }
+        }
         e.text("xf"); e.head(4, 4)
         for v in [s.xf.a, s.xf.b, s.xf.c, s.xf.d] { e.float(Float(v)) }
         if let mask = s.mask { e.text("mask"); e.text(mask) }
@@ -279,12 +317,20 @@ public enum Ink {
         }
         return StrokeRecord(
             sid: sid, inkType: type, color: color.map(Float.init), hdr: ink["hdr"]?.doubleValue.map(Float.init),
-            xf: Linear2D(xf[0], xf[1], xf[2], xf[3]), mask: fields["mask"]?.textValue, seed: seed, createdAt: created,
+            dash: ink["dash"].flatMap(dash(from:)), xf: Linear2D(xf[0], xf[1], xf[2], xf[3]), mask: fields["mask"]?.textValue, seed: seed, createdAt: created,
             contentVersion: version, renderGroupID: group, renderState: fields["rs"]?.mapValue,
             x: try column("x"), y: try column("y"), time: try column("t"), width: try column("w"), height: try column("h"),
             opacity: try column("op"), force: try column("f"), azimuth: try column("az"), altitude: try column("al"),
             secondaryScale: try optionalColumn("ss"), threshold: try optionalColumn("th"),
             lateralJitter: try optionalColumn("lj"), ext: fields["ext"]?.mapValue, unknown: unknown)
+    }
+
+    /// 読めない区切り方なら nil（実線で描く）。区切り方だけが壊れたときに、線ごと見えなくしないため。
+    private static func dash(from value: CBORValue) -> InkDash? {
+        guard let items = value["p"]?.arrayValue else { return nil }
+        let pattern = items.compactMap(\.doubleValue)
+        let dash = InkDash(pattern.map(Float.init), phase: Float(value["o"]?.doubleValue ?? 0))
+        return pattern.count == items.count && dash.isValid ? dash : nil
     }
 
     private static let knownKeys: Set<String> = [

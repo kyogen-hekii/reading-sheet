@@ -40,7 +40,8 @@ public enum StrokeBridge {
         stroke(r, inkType: placed.inkType, color: placed.color, transform: placed.transform)
     }
 
-    public static func stroke(_ r: StrokeRecord, inkType: String? = nil, color: [Double]? = nil, transform: Affine2D) -> PKStroke {
+    /// - Parameter isDashed: 破線・点線を区切って見せるか。手書きの読み取りと部分消去には、区切らない線を渡す
+    public static func stroke(_ r: StrokeRecord, inkType: String? = nil, color: [Double]? = nil, transform: Affine2D, isDashed: Bool = true) -> PKStroke {
         func value(_ column: [Float]?, _ n: Int, _ standard: CGFloat) -> CGFloat { column.map { n < $0.count ? CGFloat($0[n]) : standard } ?? standard }
         let points = r.x.indices.map { n in
             PKStrokePoint(
@@ -51,10 +52,45 @@ public enum StrokeBridge {
         }
         let ink = PKInk(Self.inkType(inkType ?? r.inkType), color: color.map(UIColor.init(rgba:)) ?? UIColor(rgba: r.color.map(Double.init)))
         let path = PKStrokePath(controlPoints: points, creationDate: Date(timeIntervalSince1970: r.createdAt))
-        let mask = r.mask.flatMap(SVGPath.parse).map { UIBezierPath(cgPath: SVGPath.path($0)) }
         // iOS 27: 決まった ID を持つ PKStroke を作れる（S1 (a) の、紙の上での答え。端末での確認は残る）。
-        return PKStroke(ink: ink, path: path, transform: CGAffineTransform(transform), mask: mask, randomSeed: UInt32(truncatingIfNeeded: r.seed), id: r.sid,
-                        renderGroupID: r.renderGroupID, renderState: renderState(r))
+        let whole = PKStroke(ink: ink, path: path, transform: CGAffineTransform(transform), mask: mask(r), randomSeed: UInt32(truncatingIfNeeded: r.seed), id: r.sid,
+                             renderGroupID: r.renderGroupID, renderState: renderState(r))
+        return isDashed ? dashed(whole, r.dash) : whole
+    }
+
+    /// 部分消去で残った形。点列と同じローカル座標。
+    private static func mask(_ r: StrokeRecord) -> UIBezierPath? { r.mask.flatMap(SVGPath.parse).map { UIBezierPath(cgPath: SVGPath.path($0)) } }
+
+    // MARK: 破線・点線（U-28）
+
+    /// 線を、破線・点線に見せる。
+    ///
+    /// PencilKit には線種が無いので、1 本の線のまま `mask`（iOS 14 からある、描いた結果を切り抜く窓）で、描く所だけを見せる。
+    /// 点列・`id`・`renderGroupID` は変わらないので、差分の検出・選択・undo は実線と同じに動く。保存するのは `ink.dash` で、この窓は保存しない。
+    /// 要Mac確認 S1 (c): 窓の内側だけが見えるか（非ゼロ規則か）、8 種のインクでの見え方、窓の付いた線が多いときの速さ。
+    public static func dashed(_ stroke: PKStroke, _ dash: InkDash?) -> PKStroke {
+        guard let dash else { return stroke }
+        let points = Array(stroke.path)
+        guard let window = InkOutline.dashMask(points.map { $0.location.core }, widths: points.map { Double(max($0.size.width, $0.size.height)) }, dash: dash)
+            .map(SVGPath.path) else { return stroke }
+        var out = stroke
+        // 部分消去で残った形があれば、両方に入る所だけを見せる。
+        out.mask = UIBezierPath(cgPath: stroke.mask.map { window.intersection($0.cgPath, using: .winding) } ?? window)
+        return out
+    }
+
+    /// キャンバスの線を、区切る前に戻す。窓が付いたまま消去パスを掛けると、区切りの数だけの切れ端に分かれかねない。
+    static func undashed(_ stroke: PKStroke, _ r: StrokeRecord?) -> PKStroke {
+        guard let r, r.dash != nil else { return stroke }
+        var out = stroke
+        out.mask = mask(r)
+        return out
+    }
+
+    /// 部分消去で残った線の区切り方。元の線と同じ所で区切れるように、始まりをずらす。
+    static func dash(of piece: PKStroke, cutFrom whole: PKStroke, _ dash: InkDash?) -> InkDash? {
+        guard let dash, let start = piece.path.first?.location.applying(piece.transform).applying(whole.transform.inverted()) else { return nil }
+        return dash.advanced(by: InkOutline.length(of: whole.path.map { $0.location.core }, near: start.core))
     }
 
     private static func renderState(_ r: StrokeRecord) -> PKStroke.RenderState? {

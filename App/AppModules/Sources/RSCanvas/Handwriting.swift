@@ -28,7 +28,7 @@ extension CanvasController {
                 guard sids.contains(s.sid), let r = record(s.sid) else { return nil }
                 var t = s.transform
                 t.translation = t.translation + Point2D(0, top)
-                return (r.createdAt, StrokeBridge.stroke(r, inkType: s.inkType, color: s.color, transform: t))
+                return (r.createdAt, StrokeBridge.stroke(r, inkType: s.inkType, color: s.color, transform: t, isDashed: false))
             }
         }.sorted { $0.0 < $1.0 }.map(\.1)
     }

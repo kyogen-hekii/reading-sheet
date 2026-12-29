@@ -19,6 +19,13 @@ final class InkCanvasView: PKCanvasView {
     }
 }
 
+/// 書かれた線を op にしたもの。
+struct WrittenStroke {
+    var sid: UUID
+    var placed: PlacedStroke
+    var dash: InkDash?
+}
+
 /// キャンバス 1 枚と、それが受け持つリージョン（§3.6 の「割り当て中」）。
 @MainActor final class RegionCanvas: NSObject, PKCanvasViewDelegate {
     let view = InkCanvasView()
@@ -32,9 +39,11 @@ final class InkCanvasView: PKCanvasView {
     /// 触れている間に届いた中身。離れたら入れる
     private var waiting: (rid: String, strokes: [PlacedStroke], record: (UUID) -> StrokeRecord?)?
     private var isReplacing = false
+    /// 書き終えたが、まだ実線のままの破線・点線（U-28）。PencilKit の道具は線種を持てないので、書いている間は実線で見える
+    private var solid: [UUID: InkDash] = [:]
 
-    /// 新しく書かれた線（キャンバスの中の PKStroke）。戻り値は、付けた sid と、入れ直した後の姿。
-    var onWrite: (RegionCanvas, [PKStroke]) -> [(sid: UUID, placed: PlacedStroke)] = { _, _ in [] }
+    /// 新しく書かれた線（キャンバスの中の PKStroke）。戻り値は、付けた sid と、入れ直した後の姿と、線種。
+    var onWrite: (RegionCanvas, [PKStroke]) -> [WrittenStroke] = { _, _ in [] }
     var onTouch: (RegionCanvas, Bool) -> Void = { _, _ in }
     var onSelection: (RegionCanvas, Set<UUID>) -> Void = { _, _ in }
 
@@ -68,7 +77,7 @@ final class InkCanvasView: PKCanvasView {
         var kept: [UUID: PKStroke] = [:]
         if self.rid == rid {
             let now = view.drawing.strokes
-            for (n, entry) in ledger.entries.enumerated() where n < now.count { kept[entry.sid] = now[n] }
+            for (n, entry) in ledger.entries.enumerated() where n < now.count && solid[entry.sid] == nil { kept[entry.sid] = now[n] }
         }
         let old = Dictionary(shown.map { ($0.sid, $0) }, uniquingKeysWith: { a, _ in a })
         var made: [PKStroke] = [], placed: [PlacedStroke] = []
@@ -87,10 +96,18 @@ final class InkCanvasView: PKCanvasView {
     /// 中身を丸ごと入れ替える。この間の変化の知らせは、書かれた・消されたとはみなさない。
     func replace(rid: String?, _ strokes: [PKStroke], _ placed: [PlacedStroke]) {
         isReplacing = true
-        self.rid = rid; shown = placed
+        self.rid = rid; shown = placed; solid = [:]
         view.drawing = PKDrawing(strokes: strokes)
         ledger.reset(zip(placed, strokes).map { .init(sid: $0.sid, face: StrokeBridge.face($1)) })
         isReplacing = false
+    }
+
+    /// 書き終えた線を、破線・点線に替える。Pencil が触れている間は `drawing` を差し替えないので（§3.6）、続けて書いた分は離れたときにまとめて替わる。
+    /// 要Mac確認 S1 (c): 替わる瞬間にちらつかないか。
+    private func dashWritten() {
+        let strokes = view.drawing.strokes
+        guard !solid.isEmpty, !isTouching, strokes.count == shown.count else { return }
+        replace(rid: rid, zip(shown, strokes).map { StrokeBridge.dashed($1, solid[$0.sid]) }, shown)
     }
 
     func release() { waiting = nil; replace(rid: nil, [], []); view.isHidden = true }
@@ -137,9 +154,10 @@ final class InkCanvasView: PKCanvasView {
             for (n, w) in zip(delta.added, written) {
                 ledger.add(.init(sid: w.sid, face: StrokeBridge.face(strokes[n])))
                 shown.append(w.placed)
+                solid[w.sid] = w.dash
             }
         }
-        if delta.needsRestore { restore() }
+        if delta.needsRestore { restore() } else { dashWritten() }
     }
 
     var onRestore: (RegionCanvas) -> Void = { _ in }
@@ -157,7 +175,9 @@ final class InkCanvasView: PKCanvasView {
         // 書いた線の知らせ（drawingDidChange）は、離れた後に来る。来る前に中身を入れ替えると、その線が消える。
         Task { [weak self] in
             for _ in 0..<10 where self?.awaitsStroke == true { try? await Task.sleep(for: .milliseconds(10)) }
-            guard let self, !self.isTouching, let w = self.waiting else { return }
+            guard let self, !self.isTouching else { return }
+            self.dashWritten()
+            guard let w = self.waiting else { return }
             self.waiting = nil
             self.show(w.strokes, rid: w.rid, record: w.record)
         }
