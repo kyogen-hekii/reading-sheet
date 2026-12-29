@@ -1,6 +1,7 @@
 import XCTest
 import RKTypeset
 @testable import RKBible
+import struct RKBible.Pattern  // macOS の MacTypes.h にも同じ名前がある
 
 final class PatternTests: XCTestCase {
     // MARK: 初期在庫

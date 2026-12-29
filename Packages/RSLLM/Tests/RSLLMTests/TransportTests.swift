@@ -97,7 +97,8 @@ struct TransportTests {
     }
 
     @Test func 途中で切れたら失敗にする() async throws {
-        let server = try LoopbackServer([["HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n", "short"]])
+        // 種類が無いと、macOS の URLSession は中身を見て決めるまで応答を渡さず、切れたことが `send` の失敗になる。
+        let server = try LoopbackServer([["HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 100\r\n\r\n", "short"]], gap: 0.05)
         let r = try await URLSessionTransport().send(request(server))
         await #expect(throws: (any Error).self) { for try await _ in r.body {} }
     }

@@ -1,6 +1,7 @@
 import XCTest
 import RKTypeset
 @testable import RKBible
+import struct RKBible.Pattern  // macOS の MacTypes.h にも同じ名前がある
 // `Issue`・`JSONValue` は RKTypeset にも同じ名前の型があるので、使うものだけ取り込む
 import enum RSFormat.Digest
 import enum RSFormat.Schema

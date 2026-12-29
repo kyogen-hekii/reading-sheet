@@ -8,6 +8,7 @@ import enum RSFormat.OpBody
 import struct RSFormat.PatternNomination
 import enum RSFormat.Schema
 @testable import RKBible
+import struct RKBible.Pattern  // macOS の MacTypes.h にも同じ名前がある
 
 private let selection = Selection(doc: sampleDoc(), bids: ["b2", "b5"], oids: ["0b6c1a52-1111-4222-8333-444455556666"], bbox: Rect(28, 100, 539, 400))
 private func meta(_ id: String, name: String? = nil) -> NominationMeta {
