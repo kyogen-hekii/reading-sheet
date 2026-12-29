@@ -87,12 +87,23 @@ public struct PatternShelf: Sendable {
         }
         if let (stock, _) = try? PatternCollection.initialInventory() {
             let known = Set(entries.compactMap { Self.candidate($0.pattern) }), ids = Set(entries.map(\.pattern.id))
-            entries += stock.entries.filter { !ids.contains($0.pattern.id) && !(Self.candidate($0.pattern).map(known.contains) ?? false) }
+            entries += stock.entries.filter { !ids.contains($0.pattern.id) && !(Self.candidate($0.pattern).map(known.contains) ?? false) }.map(Self.unregistered)
         }
         func rank(_ s: Pattern.Status) -> Int { switch s { case .active: 0; case .paused: 1; case .candidate: 2; default: 3 } }
         return (entries.enumerated().sorted { (rank($0.element.pattern.status), $0.offset) < (rank($1.element.pattern.status), $1.offset) }.map(\.element), problems)
     }
     private static func candidate(_ p: Pattern) -> String? { if case .handout(let h) = p.origin { h.candidateId } else { nil } }
+    /// 組み込みの在庫のデータは登録済み（`active`）の形をしているが、ユーザーが登録するまでは型ではない（§7.3）。
+    /// この Vault にはまだファイルも無いので、登録の記録を外して候補に戻す。
+    private static func unregistered(_ entry: Entry) -> Entry {
+        var e = entry
+        e.pattern.status = .candidate
+        if case .handout(var h) = e.pattern.origin {
+            h.registeredAt = nil; h.registeredBy = nil
+            e.pattern.origin = .handout(h)
+        }
+        return e
+    }
 
     /// 出所のバッジ（§7.6）。
     public static func badge(_ p: Pattern) -> String {

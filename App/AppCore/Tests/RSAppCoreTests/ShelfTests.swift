@@ -100,6 +100,27 @@ import Testing
         #expect(shelf.load().entries.first?.pattern.status == .active)
     }
 
+    @Test func 初期在庫は_登録するまで候補のまま() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let shelf = PatternShelf(system: root.appending(path: "_system")), stock = try PatternCollection.initialInventory().0.entries
+        let fresh = shelf.load()
+        #expect(fresh.problems.isEmpty && fresh.entries.map(\.pattern.id) == stock.map(\.pattern.id))
+        for e in fresh.entries {
+            #expect(e.pattern.status == .candidate && e.pattern.problems().isEmpty)
+            #expect(throws: PatternShelf.Failure.notEditable) { try shelf.set(.paused, e) }
+            #expect(throws: PatternShelf.Failure.notEditable) { try shelf.revise(e, name: "別の名前", description: "") }
+        }
+        #expect(!FileManager.default.fileExists(atPath: shelf.folder.path))  // 読むだけでは、Vault に何も置かない
+
+        // Vault に登録したものは、候補と二重に並ばず、状態も変えられる
+        let c20 = try #require(stock.last)
+        try shelf.write(c20)
+        let (entries, problems) = shelf.load()
+        #expect(problems.isEmpty && entries.count == stock.count && entries.first == c20 && entries.dropFirst().allSatisfy { $0.pattern.status == .candidate })
+        try shelf.set(.paused, c20)
+        #expect(shelf.load().entries.first { $0.pattern.id == c20.pattern.id }?.pattern.status == .paused)
+    }
+
     @Test func 材料が増えたときだけ知らせる() async throws {
         let (s, d) = try await open(); defer { try? FileManager.default.removeItem(at: root) }
         func facts() -> FlowFacts { SheetFacts.make(s.state, .init(), today: "2027-01-01") }
