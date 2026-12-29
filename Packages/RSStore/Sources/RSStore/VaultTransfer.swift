@@ -92,6 +92,7 @@ public final class VaultTransfer: @unchecked Sendable {
         public var missingPackages: [UUID] = []
         /// 書けずに待っている間に、ほかの書き手が変えていた `_system/` のファイル
         public var systemConflicts: [String] = []
+        public init() {}
 
         /// 移せないまま時間がたった（24 時間）。バナーで知らせる。
         public func isStale(at now: Int64, tuning: StoreTuning = .proposed) -> Bool {

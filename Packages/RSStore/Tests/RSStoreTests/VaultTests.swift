@@ -266,4 +266,35 @@ import Testing
         try write("{", w.home.launchState)
         #expect(try w.launch(open: false).launchState == nil)
     }
+
+    @Test func 一覧には端末の中のシートとVaultのシートが出る() throws {
+        let w = try World(), (store, sheet) = try w.start()
+        try sheet.draw()
+        w.settle()
+        #expect(try store.catalog().map(\.ref) == [sheet.ref])
+        // 入れ直すと、端末の中には無くなる。Vault の分から出る。
+        w.reinstall()
+        let again = try w.launch(), listed = try again.catalog()
+        #expect(listed.map(\.ref) == [sheet.ref] && listed[0].title == sheet.manifest.title && listed[0].modifiedAt > 0)
+    }
+
+    @Test func よその置き場所のシートを何度足しても同じになる() throws {
+        let w = try World(), (store, sheet) = try w.start()
+        try sheet.draw()
+        try sheet.flush()
+        w.settle()
+        let strokes = sheet.state.strokes.map(\.sid), source = store.home.journal.appending(path: store.openedVault!.id.rsString + "/sheets/" + sheet.ref.sheetID.rsString)
+        let other = w.root.appending(path: "other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        #expect(throws: StoreError.sheetsOpen) { try store.adoptPackage(source) }
+        try store.close(sheet)
+        try store.openVault(.folder(other), switching: true)
+        #expect(try store.catalog().isEmpty)
+        for _ in 0..<2 { #expect(try store.adoptPackage(source) == sheet.ref) }
+        let moved = try store.openSheet(sheet.ref)
+        #expect(moved.state.strokes.map(\.sid) == strokes && moved.loadInk(moved.state.strokes).waiting.isEmpty)
+        // 次の移し替えで、新しい Vault に入る。
+        w.settle()
+        #expect(try SheetPackage(opening: other.appending(path: "library").appending(path: SheetPackage.directoryName(title: sheet.manifest.title, bookID: sheet.ref.bookID))).manifest.sheetID == sheet.ref.sheetID)
+    }
 }

@@ -107,6 +107,8 @@ public struct SheetCache: Sendable {
         return (snapshot, meta.latest.flatMap(HLCTime.init))
     }
 
+    func removeCheckpoint() { Files.remove(root.appending(path: "state")) }
+
     func saveCheckpoint(_ snapshot: Snapshot, latest: HLCTime?) throws {
         let data = try snapshot.encoded(), directory = root.appending(path: "state")
         // 間で落ちればハッシュが合わず、使われないだけで済む。

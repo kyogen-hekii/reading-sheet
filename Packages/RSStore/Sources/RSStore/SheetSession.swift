@@ -7,6 +7,14 @@ public struct SheetRef: Hashable, Sendable {
     public init(sheetID: UUID, bookID: String) { self.sheetID = sheetID; self.bookID = bookID }
 }
 
+/// 一覧に出す 1 行。
+public struct SheetInfo: Equatable, Sendable {
+    public var ref: SheetRef
+    public var title: String
+    /// 最後に書いた時刻（UNIX ミリ秒）
+    public var modifiedAt: Int64
+}
+
 public enum SessionUpdate: Sendable {
     /// この端末で書いた。
     case appended([Op])
@@ -161,6 +169,12 @@ public final class SheetSession: @unchecked Sendable {
     public var issues: [LogIssue] { lock.withLock { logIssues } }
     /// inkc の置き場所。`ink.add` の `chunk` に入れる（空なら `perform` が入れる）。
     public var chunk: String { lock.withLock { author.chunk } }
+    /// ジャーナルの中のパッケージ。
+    public var journal: URL { env.journal }
+    /// まだジャーナルに書いていない op の数（画面H とバナー）。
+    public var unwrittenOps: Int { lock.withLock { buffer.reduce(0) { $0 + $1.ops.count } } }
+    /// 戻せる行為と、やり直せる行為。履歴の画面が使う。履歴を途中までしか読んでいない間は、読んだ分だけ。
+    public var undoStack: UndoStack { lock.withLock { view.undo } }
     /// どこまで反映したか。キャッシュの `meta.json` に入れる。
     public var watermark: [String: Int] { lock.withLock { view.positions.mapValues(\.lines).filter { $0.value > 0 } } }
 

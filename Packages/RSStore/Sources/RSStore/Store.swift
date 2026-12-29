@@ -234,6 +234,77 @@ public final class Store: @unchecked Sendable {
         return out.sorted { $0.bookID.utf8.lexicographicallyPrecedes($1.bookID.utf8) }
     }
 
+    /// 一覧（画面D）に出すシート。最後に書いた順。ファイルの日時を見るので、裏から呼ぶこと。
+    public func catalog() throws -> [SheetInfo] {
+        let bound = try requireBound()
+        var out: [UUID: SheetInfo] = [:]
+        func add(_ id: UUID, _ bookID: String, _ title: String, _ package: URL) {
+            let paths = ["sheet.json"] + Files.tree(package.appending(path: "ops")).map { "ops/" + $0 }
+            let modified = paths.compactMap { Files.stamp(package.appending(path: $0))?.modified }.max() ?? 0
+            var info = out[id] ?? SheetInfo(ref: SheetRef(sheetID: id, bookID: bookID), title: title, modifiedAt: 0)
+            info.modifiedAt = max(info.modifiedAt, modified / 1000)
+            out[id] = info
+        }
+        for id in bound.paths.sheetIDs() {
+            let package = bound.paths.sheet(id)
+            if let manifest = try? SheetPackage(opening: package).manifest { add(id, manifest.bookID, manifest.title, package) }
+        }
+        if let vault = openedVault {
+            for entry in bound.index.packages(in: vault) { add(entry.sheetID, entry.bookID, entry.title, vault.library.appending(path: entry.path)) }
+        }
+        return out.values.sorted { ($0.modifiedAt, $0.ref.bookID) > ($1.modifiedAt, $1.ref.bookID) }
+    }
+
+    /// 全部のシートの交換ログ（§4.14）。使った額を数え直すために、起動したときに読む。裏から呼ぶこと。
+    ///
+    /// 手元のジャーナルと Vault の両方を読むので、同じ行が 2 度出ることがある（`xid` で見分ける）。
+    public func exchangeLogs() throws -> [(bookID: String, data: Data)] {
+        let bound = try requireBound()
+        var out: [(bookID: String, data: Data)] = []
+        func add(_ bookID: String, _ package: URL) {
+            let folder = package.appending(path: "llm")
+            for name in Files.tree(folder) where name.hasSuffix(".jsonl") {
+                if let data = try? Data(contentsOf: folder.appending(path: name)) { out.append((bookID, data)) }
+            }
+        }
+        for id in bound.paths.sheetIDs() {
+            let package = bound.paths.sheet(id)
+            if let manifest = try? SheetPackage(opening: package).manifest { add(manifest.bookID, package) }
+        }
+        if let vault = openedVault { for entry in bound.index.packages(in: vault) { add(entry.bookID, vault.library.appending(path: entry.path)) } }
+        return out
+    }
+
+    /// よその置き場所にあるパッケージを、いまの Vault のジャーナルに足す（保存場所を後から選んだとき）。
+    ///
+    /// 足すだけのログと、名前が中身で決まるファイルしか無いので、何度呼んでも、途中で落ちても同じ結果になる。
+    /// もうあるファイルは、長い方を残す。シートは閉じておくこと。Vault には、次の移し替えで入る。
+    @discardableResult
+    public func adoptPackage(_ source: URL) throws -> SheetRef {
+        opening.lock()
+        defer { opening.unlock() }
+        let bound = try requireBound()
+        let manifest = try SheetPackage(opening: source).manifest
+        guard lock.withLock({ sessions[manifest.sheetID] }) == nil else { throw StoreError.sheetsOpen }
+        let journal = bound.paths.sheet(manifest.sheetID)
+        var bytes = 0
+        // op から先に見えないように、指される側から写す。`sheet.json` は、行き先にもうあればそちらを残す。
+        for file in JournalFile.list(source) where file.kind != .snapshot && file.kind != .view {
+            let target = journal.appending(path: file.path)
+            if let have = Files.size(target), !file.kind.isAppendOnly || have >= file.size { continue }
+            if file.kind == .manifest, let theirs = manifestInVault(manifest.sheetID, bound) {
+                try Files.write(theirs, to: target)
+                continue
+            }
+            try Files.write(try Data(contentsOf: source.appending(path: file.path)), to: target)
+            bytes += file.size
+        }
+        // 前に作ったチェックポイントは、足した分を含まない。
+        try cache(manifest.sheetID).removeCheckpoint()
+        if bytes > 0 { bound.transfer.journalChanged(bytes) }
+        return SheetRef(sheetID: manifest.sheetID, bookID: manifest.bookID)
+    }
+
     /// この端末にあるシートか。Vault が開いていなくても分かる。
     public func hasSheet(_ sheetID: UUID) -> Bool {
         lock.withLock { bound }.map { Files.exists($0.paths.sheet(sheetID).appending(path: "sheet.json")) } ?? false
