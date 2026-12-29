@@ -2,43 +2,43 @@
 
 - 作業日: 2026-12-29 〜
 - ブランチ: `mac-first-build`
-- **状態: 部品はすべて画面につながった。Xcode でのビルド・シミュレータ・実機は、まだ 1 度も試していない。**
-  この Mac（MacBook Air M3、16GB）は macOS 14.5 で、Xcode 27 は macOS 26.6 以降でしか動かないため。macOS の更新と Xcode の導入は、ユーザーが行う。
+- **状態: Xcode 27.3 でビルドが通り、iPadOS 27.3 のシミュレータで主な操作が動く。実機にはまだ入れていない。**
+  残りは、iPad を iPadOS 27 にすることと、Xcode に Apple ID を入れること（どちらもユーザー）。
 
 ## 1. 確かめたこと
 
-Swift 6.4.4（Linux、公式の Docker イメージ）で確かめた。
+MacBook Air M3（16GB）、macOS 27.3.1、Xcode 27.3（27C47）、iPadOS 27.3 のシミュレータ（iPad mini A17 Pro）で確かめた。
 
-| 確かめたこと | 結果 | 何が言えるか |
-|---|---|---|
-| `Packages/` 9 つの `swift test` | すべて通過 | 部品は動く |
-| `App/AppCore` の `swift test` | 205 件、すべて通過 | 判断と、保存・本・Claude のつなぎは動く。Claude との通信は、台本どおりに答える偽物で確かめた |
-| iOS のモジュール・コントロール・殻の型検査 | 誤り 0、警告 0 | 公開ドキュメントから作った写しと型が合う。**Xcode で通る証明にはならない**（`NOTES-lane-a.md` §2） |
-| `pbxcheck.py` | 通過（部品 36、ターゲット 2） | 参照切れが無い |
+| 確かめたこと | 結果 |
+|---|---|
+| `Packages/` 9 つの `swift test` | すべて通過（4 件は、要るものが無いので飛ばす） |
+| `App/AppCore` の `swift test` | すべて通過。Claude との通信は、台本どおりに答える偽物で確かめた |
+| シミュレータ向けのビルド | 誤り 0、警告 0 |
+| 実機向けのビルド（署名なし） | 通過 |
+| 画面の操作 | §5 |
 
-確かめていないこと: Xcode でのビルド、画面の見た目、Pencil、音声、実際の API の呼び出し。`Tools/notectl` の試験は、この Mac に Python 3.13 が無いので回していない（notectl と、その試験が読むファイルは変えていない）。
+確かめていないこと: 実機、Pencil、マイクと書き起こし、実際の Claude の API、印刷、写真とリンクの挿入、定規、赤ペン、型と運び方。`Tools/notectl` の試験は、この Mac に Python 3.13 が無いので回していない。
 
-## 2. Mac を更新した後の手順
+## 2. iPad に入れる手順
 
-1. **macOS を 26.6 以降にする**（ユーザー）。先に Time Machine などでバックアップを取る。
-2. **App Store から Xcode 27 を入れて、1 度開く**（ユーザー）。iOS 27 のプラットフォームも入れる。2026-12-29 の空きは約 38GB で、macOS の更新と Xcode を合わせると足りないおそれがある。先に空けておく。
-3. **Xcode → Settings → Accounts に Apple ID を入れる**（ユーザー）。Team ID はここで分かる。
-4. `App/ReadingSheet/Config/Local.xcconfig` を作る（git には入らない）。
+1. **iPad を iPadOS 27 にする**（ユーザー）。設定 → 一般 → ソフトウェアアップデート。つないである iPad mini（A17 Pro）は、2026-12-30 の時点で 26.5。
+2. **Xcode → Settings → Accounts に Apple ID を入れる**（ユーザー）。特別な権限は使っていないので、無料の Apple ID でよい。その場合、入れたアプリは 7 日で開けなくなり、入れ直しが要る。
+3. `App/ReadingSheet/Config/Local.xcconfig` を作る（git には入らない）。
    ```
    RS_BUNDLE_PREFIX = <自分の逆ドメイン>
    DEVELOPMENT_TEAM = <Team ID>
    ```
-5. シミュレータ向けにビルドする（スキームは、Xcode で 1 度開くと自動で作られる）。
-   ```sh
-   xcodebuild -project App/ReadingSheet/ReadingSheet.xcodeproj -scheme ReadingSheet -destination 'generic/platform=iOS Simulator' build
-   ```
-   誤りが出やすいのは、写しを手で書いた `Shared/`・`Controls/`（App Intents・WidgetKit）と、actor の隔離。
-6. **iPad**: iPadOS 27 にして、設定 → プライバシーとセキュリティ → デベロッパモード を入れる（ユーザー）。つないだ iPad を選んで実行する。初回は、設定 → 一般 → VPN とデバイス管理 で開発元を信頼する。
-7. アプリの 設定 → Claude → **API キーと予算** に API キーを入れる（ユーザー）。キーは iPad のキーチェーンにだけ置く。
-8. `NOTES-lane-a.md` §5 の 13 か所を確かめ、下の §5 に結果を書く。続けて S1・S2・S1(c)。
+4. つないで、ロックを外し、`App/ReadingSheet/install-ipad.sh` を実行する。初回は、iPad で次を求められる（ユーザー）。
+   - 「このコンピュータを信頼しますか」
+   - 設定 → プライバシーとセキュリティ → デベロッパモード
+   - 設定 → 一般 → VPN とデバイス管理 で、開発元を信頼する
+5. アプリの 設定 → Claude → **API キーと予算** に API キーを入れる（ユーザー）。キーは iPad のキーチェーンにだけ置く。
+6. 下の §5 の「実機で見ること」を確かめ、結果を書く。
 
-- つないである iPad は、USB の機種名（iPad16,2）から iPad mini（A17 Pro）とみられる（U-14）。iPadOS の版は、ここからは読めない。
-- Mac でもコアの試験ができる: `swift test --package-path App/AppCore`
+シミュレータ向けのビルド:
+```sh
+xcodebuild -project App/ReadingSheet/ReadingSheet.xcodeproj -scheme ReadingSheet -destination 'generic/platform=iOS Simulator' build
+```
 
 ## 3. つないだもの・足したもの
 
@@ -66,12 +66,36 @@ Swift 6.4.4（Linux、公式の Docker イメージ）で確かめた。
 5. **マインドマップ・音声解説・清書・文字起こしのプロンプトは、実際の API では未確認**。質は、キーを入れてから見る。
    直すときはアプリを作り直さなくても、`_system/llm/prompts/<役割>@2.md` を置けば、そちらが使われる。
 
-## 5. 実機での結果
+## 5. 画面で確かめた結果（シミュレータ、2026-12-30）
 
-まだ無い。`NOTES-lane-a.md` §5 の 13 か所と、S1・S2・S1(c) の合否をここに書く。
+動いたもの: 初回の画面、白いシート、手書き（ペン・マーカー・図形・止めて図形）、消しゴム、取り消し、投げ縄の移動・複製・色・回転・削除、指のスクロールと拡大・縮小、全体表示からその場所へ寄ること、ズームウィンドウ、暗い紙、横向き、テキストとテープ、検索、PDF の取り込みと書き込み、PDF の書き出し（長い 1 枚・A4）、前の位置からの再開、起動直後に書いた線の引き渡し、キーが無いときの「問う」。
+
+直した不具合のうち、設計やほかのレーンに関わるもの（ほかはコミットの説明にある）:
+
+- 起動直後に固まることがあった。`PKDrawing.image` を並べて呼ぶと、PencilKit の中で待ち合いになる。1 列に並べた（`InkPress`）。
+- 取り込んだ PDF が白紙になった。ページの op を書く前に、セッションが手放されていた。
+- 拡大・縮小が効かず、代わりに取り消しが働いた。
+- リージョンの上端より上と、左の余白に書けなかった。`PKCanvasView` は中身の範囲の外で線を受けない。
+- 書いている間に題名の位置が動き、線が階段状になった。
+
+「要Mac確認」の答え:
+
+| 所 | 答え |
+|---|---|
+| `CanvasController`（`PKCanvasView.selection`） | 二重に出る。PencilKit の選択には入れず、PencilKit 自身の選択の認識器も止めた |
+| `RegionCanvas`（途中の線） | 残らない |
+| `RegionCanvas`（`zoomScale`） | 読むズーム（2 倍）と拡大した画面では、線の縁はくっきり見える。実機の 12 倍までは見ていない |
+| `StrokeBridge`（`id`） | 指定した `id` は残る。同じ `id` の線を入れ直しても描き直さないので、いったん空にする |
+| `SheetPainter` | `PKDrawing.draw` は PDF の中で粗い絵になる。`InkMethod.pencilKit` は既定にしない |
+| `PlaneRenderer`（数式の書体） | `STIXTwoMath-Regular` で合っている（数式の表も持つ） |
+| `Handwriting`（日本語） | シミュレータの認識器は日本語を読めない（ラテン文字の 20 言語だけ）。Claude での読み取りに回る。実機でもう一度見る |
+| `RootViewController`（起動） | 起動の命令から最初の画面まで約 1 秒、シートの用意まで約 1.3 秒。実機で測り直す |
+
+実機で見ること: Pencil の書き味と消しゴムの速さ（S1）、マーカーの重なり（S12）、書き起こし（S5）、読み上げとロック画面（S9・S14）、日本語の手書き（S4）、起動の時間（S10）、実際の API での答えの質。
 
 ## 6. 残っていること
 
+- 長い線を自動でまっすぐにすること（§5.9）。
 - 裏で長く続けること（`BGContinuedProcessingTask`）。今は `beginBackgroundTask` なので、画面を離れて 30 秒ほどで止まりうる。まとめ処理の清書は止まらない。登録の仕方が実機でしか確かめられないので、入れていない。
 - 手書きを自動で文字にして、問い・清書の文脈と全体の検索に入れること。S4 の結果で方式が決まる。今は、囲んだ手書きだけを絵で送る。
 - PDF 文書を保存場所に移すこと（§4 の 4）。

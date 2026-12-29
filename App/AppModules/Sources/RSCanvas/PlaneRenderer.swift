@@ -17,7 +17,7 @@ public enum FontBook {
     public static func font(size: Double, isBold: Bool) -> CTFont {
         CTFontCreateWithName((isBold ? "HiraMinProN-W6" : "HiraMinProN-W3") as CFString, size, nil)
     }
-    public static func math(size: Double) -> CTFont { CTFontCreateWithName("STIXTwoMath-Regular" as CFString, size, nil) }  // 要Mac確認: iOS での書体の名前
+    public static func math(size: Double) -> CTFont { CTFontCreateWithName("STIXTwoMath-Regular" as CFString, size, nil) }
 
     static func line(_ text: String, _ font: CTFont, _ color: CGColor) -> CTLine {
         let attributes = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: color] as CFDictionary

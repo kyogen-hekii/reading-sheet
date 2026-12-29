@@ -191,7 +191,7 @@ struct WrittenStroke {
     /// - Parameter top: リージョンの上端（シートの座標）
     func follow(_ v: StageViewport, top: Double) {
         let scale = CGFloat(v.scale)
-        if view.zoomScale != scale { view.zoomScale = scale }  // 要Mac確認 S2: 中身を引き伸ばさず、この倍率で描くか
+        if view.zoomScale != scale { view.zoomScale = scale }
         let size = CGSize(width: Self.extent.width * scale, height: Self.extent.height * scale)
         if view.contentSize != size { view.contentSize = size }
         let offset = CGPoint(x: (v.offset.x + Self.margin) * v.scale, y: (v.offset.y - top + Self.margin) * v.scale)

@@ -5,7 +5,7 @@ import RSFormat
 
 /// 手書きの読み取り（§5.9 の「手書きのテキスト化」、§6.7 の C、S4）。
 public enum Handwriting {
-    /// 端末の認識器が日本語を読めるか。要Mac確認 S4: 読めなければ、LLM の `transcribe` で代える（`SheetViewController.convertToText`）。
+    /// 端末の認識器が日本語を読めるか。iPadOS 27.3 のシミュレータでは読めない（S4。実機は要確認）。読めなければ、LLM の `transcribe` で代える（`SheetViewController.convertToText`）。
     public static var readsJapanese: Bool { PKStrokeRecognizer.supportedLanguages.contains { $0.languageCode?.identifier == "ja" } }
 
     /// - Parameter strokes: 書いた順
