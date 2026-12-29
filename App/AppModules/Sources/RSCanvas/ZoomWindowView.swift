@@ -89,6 +89,8 @@ import UIKit
     public func refresh() {
         guard let target = lens?.target, let rid = controller.scene.region(atY: target.center.y)?.rid, let top = controller.scene.top(of: rid) else { return }
         picture.image = controller.picture(of: target, scale: scale)
+        // 書いている間の線の色も、紙の明るさに合わせる（ほかのキャンバスと同じ）。
+        ink.view.overrideUserInterfaceStyle = controller.renderer.tone == .dark ? .dark : .light
         // 線はもう絵に入っている。書いている途中なら、離れてから空になる。
         ink.show([], rid: rid, record: controller.record)
         ink.view.isHidden = false
