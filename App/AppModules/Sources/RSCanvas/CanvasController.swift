@@ -642,6 +642,12 @@ public struct CanvasPlan: Sendable {
         stage.tools.addSubview(mark)
         onPoint(pointMarks, hit.region.rid, hit.local)
     }
+    /// 指さしの囲みを、インクとして残す（設定）。
+    public func keep(_ circle: [Point2D], in rid: String) {
+        guard let top = scene.top(of: rid), circle.count > 2 else { return }
+        let w = add(PlacedShape.stroke(circle, preset: tool.pen.isMarker ? PenPreset.standard[0] : tool.pen), from: top, tags: ["pointing"])
+        onLocalChange(w.bodies, [w.record])
+    }
     private static let markTag = 7_001
     private func clearPointing() {
         pointMarks = 0

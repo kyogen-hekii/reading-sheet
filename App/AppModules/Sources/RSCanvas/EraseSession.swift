@@ -93,9 +93,10 @@ import UIKit
 
 /// 図形補正の結果を、ふつうのストロークにする。
 enum PlacedShape {
-    static func stroke(_ fit: ShapeFit, preset: PenPreset) -> PKStroke {
+    static func stroke(_ fit: ShapeFit, preset: PenPreset) -> PKStroke { stroke(fit.path(), preset: preset) }
+    static func stroke(_ path: [Point2D], preset: PenPreset) -> PKStroke {
         let tool = StrokeBridge.tool(preset), size = CGSize(width: tool.width, height: tool.width)
-        let points = fit.path().enumerated().map { n, p in
+        let points = path.enumerated().map { n, p in
             PKStrokePoint(location: CGPoint(p), timeOffset: TimeInterval(n) * 0.008, size: size, opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
         }
         return PKStroke(ink: tool.ink, path: PKStrokePath(controlPoints: points, creationDate: Date()), transform: .identity, mask: nil)
