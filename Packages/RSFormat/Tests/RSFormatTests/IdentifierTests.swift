@@ -70,6 +70,14 @@ import Testing
         #expect(RSID.sheet(bookID: "b0042") != RSID.sheet(bookID: "b0043"))
     }
 
+    /// 正式値（DESIGN.md §13 U-31）。落ちたら、試験ではなく定数の方を戻すこと。変えると全シート ID が変わる。
+    @Test func シートIDの名前空間は変えない() {
+        #expect(RSID.namespace.rsString == "6ee32fc4-42a7-5ecc-ba10-658dbdeea3d1")
+        #expect(RSID.namespace == RSID.uuidV5(namespace: UUID(uuidString: "6ba7b811-9dad-11d1-80b4-00c04fd430c8")!, name: "rs://"))
+        // Python の uuid.uuid5(名前空間, "sheet:b0042") と同じ
+        #expect(RSID.sheet(bookID: "b0042").rsString == "5546a631-49d9-5c5e-b9e1-7a3b5eb6e2d5")
+    }
+
     @Test func 時刻付きのID() {
         let date = Date(timeIntervalSince1970: 1_798_589_523)
         let tokyo = TimeZone(identifier: "Asia/Tokyo")!
