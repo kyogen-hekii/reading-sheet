@@ -470,13 +470,15 @@ struct Place {
 
     private func tapped(_ rid: String, _ p: Point2D) {
         let top = document.composed.scene.top(of: rid) ?? 0, sheet = Point2D(p.x, p.y + top), at = stage.viewport.toView(sheet)
-        lastTouch = sheet
+        // 上端のタップはバーを戻すだけなので、次に置く場所にはしない。
+        let isTopEdge = at.y < Double(view.safeAreaInsets.top) + 24
+        if !isTopEdge { lastTouch = sheet }
         palette?.removeFromSuperview()
         if let editor { return finishEditing(editor) }
         // ズームウィンドウを出している間は、触った所を映す。
         if let zoomWindow { return zoomWindow.aim(at: sheet) }
         // 画面の上端: バーを戻す
-        if at.y < Double(view.safeAreaInsets.top) + 24 { bar.tapped(atTop: true); return showBar() }
+        if isTopEdge { bar.tapped(atTop: true); return showBar() }
         if screen == .overview {
             stage.zoom(to: .read, anchor: CGPoint(at))
             return

@@ -130,7 +130,10 @@ extension SheetViewController {
                 guard let self else { return }
                 let oid = UUID()
                 // 空のまま閉じたら消えるので、先に置いてから書く。
-                self.at(p) { ObjectFactory.text(" ", at: $1, in: $0, oid: oid) }
+                // 拡大しているときも、書いている文が画面の右へ出ないようにする。
+                let seen = self.stage.viewport.visible, width = min(240, max(120, seen.maxX - p.x - 12))
+                let start = Point2D(max(min(p.x, seen.x + 12), min(p.x, seen.maxX - width - 12)), p.y)
+                self.at(start) { ObjectFactory.text(" ", at: $1, in: $0, width: width, oid: oid) }
                 self.edit(oid)
             },
             Command("テープ", "rectangle.fill") { [weak self] in self?.at(p) { region, q in ObjectFactory.tape(Rect2D(q.x - 80, q.y - 10, 160, 20), in: region) } },
