@@ -95,7 +95,12 @@ public final class MockTransport: HTTPTransport, @unchecked Sendable {
     /// トークン数の問い合わせに返す値。台本は消費しない
     private let tokens: @Sendable (JSONValue) -> Int
 
-    public init(_ replies: [Reply] = [], tokens: @escaping @Sendable (JSONValue) -> Int = { _ in 1_000 }) { self.replies = replies; self.tokens = tokens }
+    /// 台本が尽きた後に、要求の本文を見て返事を決める
+    private let respond: (@Sendable (JSONValue) -> Reply)?
+
+    public init(_ replies: [Reply] = [], tokens: @escaping @Sendable (JSONValue) -> Int = { _ in 1_000 }, respond: (@Sendable (JSONValue) -> Reply)? = nil) {
+        self.replies = replies; self.tokens = tokens; self.respond = respond
+    }
     public convenience init(_ messages: [Message]) { self.init(messages.map { Reply.message($0) }) }
 
     public func add(_ reply: Reply) { lock.withLock { replies.append(reply) } }
@@ -113,7 +118,8 @@ public final class MockTransport: HTTPTransport, @unchecked Sendable {
             if request.url.path.hasSuffix("count_tokens") {
                 return .json(["input_tokens": JSONValue(tokens(try! JSONValue(parsing: request.body!)))])
             }
-            return replies.isEmpty ? nil : replies.removeFirst()
+            if replies.isEmpty { return respond.map { $0(request.body.flatMap { try? JSONValue(parsing: $0) } ?? nil) } }
+            return replies.removeFirst()
         }
         guard let reply else { throw LLMError(.badResponse, "台本に無い要求: \(request)") }
         if case .fail(let e) = reply.ending, reply.chunks.isEmpty { throw e }

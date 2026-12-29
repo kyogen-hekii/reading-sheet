@@ -82,6 +82,27 @@ struct BudgetTests {
         #expect(await b.check(BulkEstimate(estimates: Array(repeating: 1, count: 16)), scope: BudgetScope(confirmed: BudgetScope.shownEstimate)) == .allow)
     }
 
+    @Test func まとめた清書と使った額() async {
+        let b = budget(), auto = BudgetScope(bookID: "b1")
+        var bulk = BulkEstimate(estimates: Array(repeating: 1, count: 12), confirmedUSD: 12)
+        await b.settle(await b.hold(8, bookID: "b1"), usd: 8)
+        #expect(await b.check(bulk, scope: auto) == .allow)
+        // 1 つずつも合計も上限の内だが、今日もう使った分を足すと超える
+        let r = await b.hold(1, bookID: "b1")
+        guard case .confirm(let e) = await b.check(bulk, scope: auto) else { Issue.record("止まらない"); return }
+        #expect(e.items.map(\.limit) == [.day] && abs(e.items[0].projected! - 21) < 1e-9)
+        // 済んだ分は、使った額のほうで数える。残りにもう一度は足さない
+        await b.settle(r, usd: 1)
+        bulk.finish(1)
+        #expect(await b.check(bulk, scope: auto) == .allow)
+        // 本と月の上限も同じように比べる
+        await b.hold(41, bookID: "b1", day: "2026-12-30")
+        #expect(limits(await b.check(bulk, scope: auto)) == [.book])
+        await b.hold(95, bookID: "b2", day: "2026-12-30")
+        #expect(limits(await b.check(bulk, scope: auto)) == [.book, .month])
+        #expect(limits(await b.check(bulk, scope: BudgetScope(bookID: "b2"))) == [.book, .month])
+    }
+
     @Test func 途中の見直し() async {
         let b = budget()
         var bulk = BulkEstimate(estimates: Array(repeating: 1, count: 12), confirmedUSD: 12)

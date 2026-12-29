@@ -19,6 +19,7 @@ public struct LLMJob: Sendable {
 /// 検証を 2 回とも通らなかった（§6.8 の Job.Error）。
 public struct JobFailure: Error, Equatable, Sendable {
     public var issues: [String]
+    public init(issues: [String]) { self.issues = issues }
 }
 
 extension LLMClient {
