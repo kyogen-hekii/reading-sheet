@@ -1,0 +1,48 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "h",
+   "num": "③",
+   "num_style": "circled",
+   "text": "〈今の説明〉の問題点"
+  },
+  {
+   "k": "lead",
+   "sym": "➡",
+   "smd": "〈限界〉"
+  },
+  {
+   "k": "h",
+   "num": "(2)",
+   "num_style": "paren",
+   "text": "〈由来〉"
+  },
+  {
+   "k": "p",
+   "smd": "{{v:〈由来の語り〉}}"
+  },
+  {
+   "k": "h",
+   "num": "2",
+   "num_style": "boxed",
+   "text": "〈新しい公式〉"
+  },
+  {
+   "k": "h",
+   "num": "⓪",
+   "num_style": "circled",
+   "text": "背景"
+  },
+  {
+   "k": "lead",
+   "sym": "⇨",
+   "smd": "〈新しく使える前提〉"
+  },
+  {
+   "k": "formula",
+   "tex": "〈式〉",
+   "boxed": true
+  }
+ ]
+}

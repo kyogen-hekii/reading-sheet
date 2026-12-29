@@ -1,0 +1,22 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "linked",
+   "a": {
+    "fig": "〈全体の図〉"
+   },
+   "b": {
+    "fig": "〈取り出した図〉"
+   },
+   "link": {
+    "kind": "arrow",
+    "label_smd": "〈部分〉を取り出したのが〈取り出した図の名前〉"
+   }
+  },
+  {
+   "k": "callout",
+   "smd": "〈注記〉"
+  }
+ ]
+}

@@ -1,0 +1,46 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "example",
+   "problem_smd": "【例題】〈問題文〉",
+   "solutions": [
+    {
+     "label": "❶ 〈解法の名前〉",
+     "blocks": [
+      {
+       "k": "p",
+       "smd": "〈考え方〉"
+      },
+      {
+       "k": "formula",
+       "tex": "〈式〉"
+      },
+      {
+       "k": "p",
+       "smd": "{{v:〈計算の注意〉}}"
+      }
+     ]
+    },
+    {
+     "label": "❷ 〈解法の名前〉",
+     "blocks": [
+      {
+       "k": "p",
+       "smd": "〈考え方〉"
+      },
+      {
+       "k": "formula",
+       "tex": "〈式〉"
+      },
+      {
+       "k": "p",
+       "smd": "{{v:〈計算の注意〉}}"
+      }
+     ]
+    }
+   ],
+   "repeat": "solutions"
+  }
+ ]
+}

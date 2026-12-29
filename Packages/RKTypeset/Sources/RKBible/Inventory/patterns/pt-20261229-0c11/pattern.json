@@ -1,0 +1,44 @@
+{
+ "format": "rs-pattern/1",
+ "id": "pt-20261229-0c11",
+ "name": "同心円の包含図",
+ "level": "section",
+ "rev": 1,
+ "status": "candidate",
+ "origin": {
+  "kind": "handout",
+  "doc": "handout1-juku.pdf",
+  "page": 4,
+  "uri": "rs://origin/handout1-juku.pdf#page=4",
+  "candidate_id": "C11"
+ },
+ "description": "lead(判断の指示) ＋ fig または figslot(包含関係)",
+ "elements": [
+  "E9",
+  "E2"
+ ],
+ "skeleton": "skeleton.json",
+ "when": {
+  "book_types": [],
+  "lap_kinds": [],
+  "signals": [
+   "概念の包含関係を示すとき"
+  ],
+  "note": "出所は高校化学の受験向け解説プリント。H1 p.4「必ず分圧の応用問題と判断せよ！」と同心円の図"
+ },
+ "stats": {
+  "offered": 0,
+  "used": 0,
+  "adopted": 0,
+  "akapen_marks": 0
+ },
+ "parents": [],
+ "changelog": [
+  {
+   "rev": 1,
+   "at": "2026-12-29T00:00:00+09:00",
+   "by": "inventory",
+   "reason": "DESIGN.md §7.3 の表から起こした候補。骨格は構成の要約からの下書きで、M6 の pattern_extract が実物から作り直す"
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "callout",
+   "smd": "〈着眼点〉",
+   "label": "ツボ"
+  },
+  {
+   "k": "cases",
+   "items": [
+    {
+     "label": "(1)",
+     "cond_smd": "〈条件〉",
+     "smd": "〈説明〉",
+     "fig": "〈状態を示す図〉",
+     "result_smd": "〈結果〉"
+    }
+   ],
+   "repeat": "items"
+  }
+ ]
+}

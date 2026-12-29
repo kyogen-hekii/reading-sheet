@@ -1,0 +1,17 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "pair",
+   "left": {
+    "head": "〈条件〉",
+    "fig": "〈図〉"
+   },
+   "right": {
+    "head": "〈1 つだけ変えた条件〉",
+    "fig": "〈図〉"
+   },
+   "bracket_smd": "〈結論〉"
+  }
+ ]
+}

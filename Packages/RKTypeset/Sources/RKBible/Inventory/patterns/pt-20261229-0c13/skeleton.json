@@ -1,0 +1,31 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "h",
+   "num": "1",
+   "num_style": "boxed",
+   "text": "〈法則名〉"
+  },
+  {
+   "k": "p",
+   "smd": "〈年〉に〈人名〉が見出した法則。"
+  },
+  {
+   "k": "p",
+   "smd": "〈一言の言い換え〉ということ。"
+  },
+  {
+   "k": "fig",
+   "ref": "〈法則の図〉",
+   "size": "S",
+   "side": "right",
+   "wrap": true
+  },
+  {
+   "k": "formula",
+   "tex": "〈式〉",
+   "boxed": true
+  }
+ ]
+}

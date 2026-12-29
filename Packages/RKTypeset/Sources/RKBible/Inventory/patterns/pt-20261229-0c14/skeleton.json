@@ -1,0 +1,31 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "formula",
+   "tex": "〈出発の式〉",
+   "label": "(I)"
+  },
+  {
+   "k": "lead",
+   "sym": "⇨",
+   "smd": "〈変形の理由〉"
+  },
+  {
+   "k": "formula",
+   "tex": "〈次の式〉",
+   "label": "(II)"
+  },
+  {
+   "k": "lead",
+   "sym": "⇨",
+   "smd": "〈変形の理由〉"
+  },
+  {
+   "k": "formula",
+   "tex": "〈結論の式〉",
+   "boxed": true,
+   "label": "(III)"
+  }
+ ]
+}

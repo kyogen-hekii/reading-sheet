@@ -1,0 +1,16 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "fig",
+   "ref": "〈グラフ〉",
+   "size": "S",
+   "side": "right",
+   "wrap": true
+  },
+  {
+   "k": "p",
+   "smd": "（例）〈身近な例〉"
+  }
+ ]
+}

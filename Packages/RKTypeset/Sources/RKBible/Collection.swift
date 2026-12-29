@@ -1,0 +1,115 @@
+import Foundation
+import RKTypeset
+
+/// 型コレクション（`_system/bible/patterns/`。§7.0）。読むだけで、書き込みは RSStore が受け持つ。
+public struct PatternCollection: Sendable {
+    public struct Entry: Equatable, Sendable {
+        public var pattern: Pattern, skeleton: Skeleton
+        public init(pattern: Pattern, skeleton: Skeleton) { self.pattern = pattern; self.skeleton = skeleton }
+    }
+    /// id の順。`pattern.json` の最新の版。
+    public let entries: [Entry]
+    /// 過去の版も含めた写し（`revisions/<rev>.json`）。
+    let revisions: [PatternRef: Entry]
+
+    public func entry(_ id: String) -> Entry? { entries.first { $0.pattern.id == id } }
+
+    /// 版（edition）が指している版の型。古い版は `revisions/` から返す（§7.4「当時の型で解釈できる」）。
+    public func entry(_ ref: PatternRef) -> Entry? {
+        if let r = revisions[ref] { return r }
+        return entry(ref.id).flatMap { $0.pattern.rev == ref.rev ? $0 : nil }
+    }
+
+    /// 清書に渡してよい型の ID → 版。`unflatten` と `validate` にそのまま渡す。
+    public var activeRevs: [String: Int] {
+        Dictionary(uniqueKeysWithValues: entries.filter { $0.pattern.status == .active }.map { ($0.pattern.id, $0.pattern.rev) })
+    }
+
+    /// `patterns/` を読む。読めない型は採用せず、理由を返す（§4.19「不正なら採用せずに知らせる」）。ほかの型は使える。
+    public static func load(_ dir: URL) throws -> (PatternCollection, [Issue]) {
+        let fm = FileManager.default
+        // 並びはファイルシステムによって違うので、名前の順にそろえる
+        let names = try fm.contentsOfDirectory(atPath: dir.path).sorted().filter { !$0.hasPrefix(".") }
+        var entries: [Entry] = [], revisions: [PatternRef: Entry] = [:], issues: [Issue] = []
+
+        for name in names {
+            let at = dir.appendingPathComponent(name)
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: at.path, isDirectory: &isDir), isDir.boolValue else { continue }
+            func read(_ file: String) throws -> Data { try Data(contentsOf: at.appendingPathComponent(file)) }
+            do {
+                let p = try PatternJSON.decode(Pattern.self, read("pattern.json"))
+                var found = p.problems()
+                if p.id != name { found.append(Issue("pattern.dir", "型 \(p.id): 置き場所の名前が \(name)")) }
+                if p.skeleton.contains("/") || p.skeleton.hasPrefix(".") { found.append(Issue("pattern.skeleton", "型 \(p.id): 骨格は同じフォルダのファイル名で書く")) }
+                guard !found.hasErrors else { issues += found; continue }
+                let s = try RSJSON.decode(Skeleton.self, read(p.skeleton))
+                found += s.problems()
+                guard !found.hasErrors else { issues += found.map { var i = $0; i.message = "型 \(p.id): \(i.message)"; return i }; continue }
+                entries.append(Entry(pattern: p, skeleton: s))
+
+                // 登録した型は、どの版の写しも要る。欠けていても今の版は使えるので警告にとどめる。
+                for rev in 1...p.rev where p.status != .candidate && p.status != .rejected {
+                    do {
+                        let r = try Revision(read("revisions/\(rev).json"))
+                        guard r.entry.pattern.id == p.id, r.entry.pattern.rev == rev else { throw Issue("revision", "中身の id か rev が違う") }
+                        if rev == p.rev, r.entry.skeleton != s { throw Issue("revision", "最新の版なのに、骨格が skeleton.json と違う") }
+                        revisions[PatternRef(id: p.id, rev: rev)] = r.entry
+                    } catch { issues.append(Issue(.warning, "revision", "型 \(p.id) の版 \(rev) の写しが使えない（\(describe(error))）")) }
+                }
+            } catch { issues.append(Issue("pattern.read", "型 \(name) を読めない（\(describe(error))）")) }
+        }
+
+        let ids = Set(entries.map(\.pattern.id))
+        var candidates: [String: String] = [:]
+        for p in entries.map(\.pattern) {
+            for r in p.parents + [p.supersededBy].compactMap({ $0 }) where !ids.contains(r) {
+                issues.append(Issue(.warning, "pattern.link", "型 \(p.id) が指す \(r) が無い"))
+            }
+            if case .handout(let h) = p.origin, p.status != .rejected {
+                if let o = candidates[h.candidateId] { issues.append(Issue(.warning, "candidate.duplicate", "候補 \(h.candidateId) が \(o) と \(p.id) の 2 つある")) }
+                candidates[h.candidateId] = p.id
+            }
+        }
+        return (PatternCollection(entries: entries, revisions: revisions), issues)
+    }
+
+    private static func describe(_ e: Error) -> String { (e as? Issue)?.message ?? "\(e)" }
+
+    /// 組み込みの初期在庫 C01〜C20（§7.3）。どれも `candidate` で、ユーザーが登録するまで清書には渡らない。
+    public static func initialInventory() throws -> (PatternCollection, [Issue]) {
+        guard let u = Bundle.module.url(forResource: "Inventory", withExtension: nil) else { throw Issue("inventory", "初期在庫が組み込まれていない") }
+        return try load(u.appendingPathComponent("patterns"))
+    }
+}
+
+/// `revisions/<rev>.json`: その版の pattern.json と骨格の完全な写し（不変）。`{"pattern":…,"skeleton":…}`。
+public struct Revision: Equatable, Sendable {
+    public var entry: PatternCollection.Entry
+    public init(_ entry: PatternCollection.Entry) { self.entry = entry }
+
+    // 型と骨格ではキーの読み方が違うので、分けて読み書きする
+    public init(_ data: Data) throws {
+        guard case .object(let o) = try JSONDecoder().decode(JSONValue.self, from: data), let p = o["pattern"], let s = o["skeleton"] else {
+            throw Issue("revision", "pattern と skeleton が要る")
+        }
+        entry = .init(pattern: try PatternJSON.decode(Pattern.self, RSJSON.encode(p)), skeleton: try RSJSON.decode(Skeleton.self, RSJSON.encode(s)))
+    }
+    public func encoded() throws -> Data {
+        let p = try JSONDecoder().decode(JSONValue.self, from: PatternJSON.encode(entry.pattern))
+        let s = try JSONDecoder().decode(JSONValue.self, from: RSJSON.encode(entry.skeleton))
+        return try RSJSON.encode(JSONValue.object(["pattern": p, "skeleton": s]), pretty: true)
+    }
+}
+
+public extension Application {
+    /// JSON Lines を読む。壊れた行（書きかけの最後の行など）は飛ばして知らせる。
+    static func readLines(_ data: Data) -> ([Application], [Issue]) {
+        var out: [Application] = [], issues: [Issue] = []
+        for (n, line) in data.split(separator: UInt8(ascii: "\n")).enumerated() {
+            do { out.append(try PatternJSON.decode(Application.self, Data(line))) }
+            catch { issues.append(Issue(.warning, "application.line", "適用の記録の \(n + 1) 行目を読めない")) }
+        }
+        return (out, issues)
+    }
+}

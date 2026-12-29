@@ -1,0 +1,40 @@
+{
+ "format": "rs-skeleton/1",
+ "blocks": [
+  {
+   "k": "h",
+   "num": "①",
+   "num_style": "circled",
+   "text": "〈過程の名前〉"
+  },
+  {
+   "k": "strip",
+   "frames": [
+    {
+     "label": "❶",
+     "fig": "〈状態を示す図〉",
+     "caption_smd": "〈状態の説明〉"
+    },
+    {
+     "label": "❷",
+     "fig": "〈状態を示す図〉",
+     "caption_smd": "〈状態の説明〉"
+    },
+    {
+     "label": "❸",
+     "fig": "〈状態を示す図〉",
+     "caption_smd": "〈状態の説明〉"
+    }
+   ],
+   "arrow": {
+    "text": "〈一定の条件〉で〈変化〉"
+   },
+   "repeat": "frames"
+  },
+  {
+   "k": "lead",
+   "sym": "☞",
+   "smd": "〈まとめ〉"
+  }
+ ]
+}

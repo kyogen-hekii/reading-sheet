@@ -1,0 +1,36 @@
+{"format":"rs-print/1","eid":"e-20270102-101530-ch03-q7m2","rid":"r-ch03","chapter_id":"ch03",
+ "sections":[
+  {"sid":"s1","pattern":{"id":"pt-20261229-a1b2","rev":3},"head":{"num":"1","num_style":"boxed","text":"（飽和）蒸気圧"},"blocks":[
+   {"bid":"b1","k":"title","text":"蒸気圧($p_v$: vapor pressure)"},
+   {"bid":"b2","k":"h","num":"⓪","num_style":"circled","text":"what"},
+   {"bid":"b3","k":"fig","ref":"obj:77c1","size":"S","side":"right","wrap":true,"caption":"液体の一部が蒸発","labels":["気体","液体"]},
+   {"bid":"b4","k":"p","smd":"密閉した容器の中で、液体が蒸発できる圧力には[[box:限界]]がある。","src":["kocr://b0042/b/41-3"],"lineage":["pick:4f2a"],"quote":true},
+   {"bid":"b5","k":"lead","sym":"➡","smd":"この限界圧力を[[box:｜飽和《ほうわ》蒸気圧]]と言う。{{v:覚えておきましょう。}}","lineage":["b3"]},
+   {"bid":"b6","k":"formula","tex":"p_v=\\frac{n_vRT}{V}","boxed":true,"label":"(I)"},
+   {"bid":"b7","k":"figtable",
+    "cols":[{"bid":"b8","head":"小","fig":"kocr://b0042/fig/f0041-1"},{"bid":"b9","head":"大","fig":"kocr://b0042/fig/f0041-2"}],
+    "rows":[{"bid":"b10","head":"蒸発できる物質量","cells":["$n_1$","$n_2$"],"rel":["<"]},{"bid":"b11","head":"備考","cells":["","温度一定"]}]},
+   {"bid":"b12","k":"callout","label":"ツボ","smd":"液体が蒸発できる空間があるかないかに注目、場合分けする。","leader_to":"b8"},
+   {"bid":"b13","k":"cases","items":[
+     {"bid":"b14","label":"(1)","cond_smd":"液体が残らないとき","smd":"すべて気体になる。蒸気は不飽和なので、気体の状態方程式で圧力を求める。","fig":"obj:77c1","result_smd":"$p<p_v$"},
+     {"bid":"b15","label":"(2)","cond_smd":"液体が残るとき","smd":"蒸気は飽和している。"}]},
+   {"bid":"b16","k":"keep","ref":"obj:9d21"}]},
+  {"sid":"s2","head":{"num":"2","num_style":"boxed","text":"状態の遷移と対照"},"blocks":[
+   {"bid":"b17","k":"strip","arrow":{"text":"体積一定で温度が低下"},
+    "frames":[{"bid":"b18","label":"❶","fig":"obj:77c1","caption_smd":"気体だけ"},{"bid":"b19","fig":"obj:77c2","caption_smd":"飽和"}],
+    "after":[{"bid":"b20","k":"lead","sym":"☞","smd":"縦軸と横軸が状態図と一致する。"}]},
+   {"bid":"b21","k":"pair","left":{"bid":"b22","head":"$p_A$で押す","fig":"obj:77c1"},"right":{"bid":"b23","fig":"obj:77c2","caption":"2倍の分圧"},
+    "bracket_smd":"気体分圧が2倍になると、溶解量も2倍！"},
+   {"bid":"b24","k":"linked","a":{"bid":"b25","fig":"kocr://b0042/fig/f0041-1"},"b":{"bid":"b26","fig":"kocr://b0042/fig/f0041-2"},
+    "link":{"kind":"arrow","label_smd":"左図の点線の部分を取り出したのが蒸気圧曲線"}},
+   {"bid":"b27","k":"figslot","w":200,"h":90.5,"hint":"分圧と蒸気圧の包含関係"}]},
+  {"sid":"s3","blocks":[
+   {"bid":"b28","k":"ref","label":"（参考:平衡定数を用いた証明）","blocks":[{"bid":"b29","k":"p","smd":"(1)式を変形すると、体積は__関与していない__。"}]},
+   {"bid":"b30","k":"steps","items":[{"bid":"b31","label":"(1)","smd":"問題文を図示する"},{"bid":"b32","label":"(2)","smd":"Henry定数を自ら求めること"}]},
+   {"bid":"b33","k":"example","problem_smd":"【例題】27℃で、1.0Lの容器に水を入れて密閉した。","key_marks":["27℃","1.0L"],"solutions":[
+     {"bid":"b34","label":"❶ 公式で解く方法","blocks":[{"bid":"b35","k":"p","smd":"状態方程式に代入する。"},{"bid":"b36","k":"formula","tex":"n=\\frac{pV}{RT}"}]},
+     {"bid":"b37","label":"❷ 標準状態の体積で解く方法","blocks":[{"bid":"b38","k":"p","smd":"3×3=9倍！"}]}]},
+   {"bid":"b39","k":"list","items":[{"bid":"b40","smd":"計算が速い"},{"bid":"b41","smd":"単位を間違えにくい"}]},
+   {"bid":"b42","k":"space","h":48},
+   {"bid":"b43","k":"link","to":"kocr://b0042/ch/ch01","smd":"第1章の定義に戻る"}]}],
+ "unused":["pick:aa31"]}
