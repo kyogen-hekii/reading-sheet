@@ -65,8 +65,11 @@ struct ScenarioTests {
         // 書くステップは、聞き終わりと同時の lap.ended では終わらない（§15.5）
         #expect(await s.state("L5", "ch03") == .running)
         #expect(await Set(s.chips()) == ["2周目（詰め）を始める", "初版を作る（全章）", "この周回のふりかえり"])
+        #expect(await FlowRunner.visible(s.runner.offers()).map(\.text) == ["2周目（詰め）を始める"])
 
+        // 先に周回を進めると、初版のチップは条件（$lap.n = 1）が崩れて消える（NOTES の要判断 1）
         try await s.press("2周目（詰め）を始める")
+        #expect(await s.state("T1", "lap1", lap: 1) == .expired)
         #expect(await s.sheet.facts().lap == 2)
         #expect(await s.sheet.facts().lapKind == "deepen")
         #expect(await s.state("L5", "ch03") == .done)
