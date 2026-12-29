@@ -1,0 +1,56 @@
+{
+ "format": "kocr-note/1",
+ "book_id": "b0042",
+ "delivery_version": 1,
+ "generated_at": "2026-12-30T08:10:00+09:00",
+ "kocr": {
+  "version": "3.0",
+  "prompt": "p7",
+  "schema": "s3",
+  "gates": {
+   "G5": "accepted"
+  }
+ },
+ "files": [
+  {
+   "path": "book.json",
+   "sha256": "562b06f75e196cabdd8aa286c6e25a5de3ac0b64a6466bc4147349b683648a17",
+   "bytes": 967
+  },
+  {
+   "path": "blocks.jsonl",
+   "sha256": "500c3ca743ca01b4edc87f46bcbc4862fd57245ce5959c6d3323c341edf36713",
+   "bytes": 2770
+  },
+  {
+   "path": "chapters/ch01.md",
+   "sha256": "0c1d111c6ed569b1829332793550ce6d3ac784e83f90fc4f4b56248c8963b36c",
+   "bytes": 26
+  },
+  {
+   "path": "chapters/ch02.md",
+   "sha256": "5faa9b042e779be64f24417f3a619f754efb317ed67043a266fc49af11d78228",
+   "bytes": 29
+  },
+  {
+   "path": "figures/f0004-1.png",
+   "sha256": "ab795a1c255f4f8887cd3fae7ca1d5b296d024ac7b99595b71c6e0a8d77dfe1d",
+   "bytes": 74
+  },
+  {
+   "path": "audio/ch01.m4a",
+   "sha256": "4788084266e2526ee94c9b8629c1c967ca7e3dd258f990b1477784ae282b9631",
+   "bytes": 41
+  },
+  {
+   "path": "timing/ch01.json",
+   "sha256": "ed738f18b252b84bff39b02c7c7c6bc8a0667ac7e2338d89a2fd64aa09772fa6",
+   "bytes": 197
+  },
+  {
+   "path": "pages/4.webp",
+   "sha256": "7e018543456854424de337900cb5d64563587527476b243a4e492085ec1cc2f9",
+   "bytes": 39
+  }
+ ]
+}
