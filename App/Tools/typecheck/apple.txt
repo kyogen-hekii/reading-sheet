@@ -11,9 +11,23 @@
 |     public func notifications(named: Notification.Name, object: AnyObject? = nil) -> Notifications { fatalError() }
 | }
 NSItemProvider = foundation/nsitemprovider
+  init(contentsOf:)
   registeredTypeIdentifiers
   suggestedName
   loadDataRepresentation(forTypeIdentifier:completionHandler:)
+| extension URL {
+|     public func startAccessingSecurityScopedResource() -> Bool { false }
+|     public func stopAccessingSecurityScopedResource() {}
+|     public struct BookmarkCreationOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue } }
+|     public struct BookmarkResolutionOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue } }
+|     public func bookmarkData(options: BookmarkCreationOptions = [], includingResourceValuesForKeys: Set<URLResourceKey>? = nil, relativeTo: URL? = nil) throws -> Data { fatalError() }
+|     public init(resolvingBookmarkData: Data, options: BookmarkResolutionOptions = [], relativeTo: URL? = nil, bookmarkDataIsStale: inout Bool) throws { fatalError() }
+| }
+NSUserActivity = foundation/nsuseractivity
+  init(activityType:)
+  activityType
+  userInfo
+  title
 
 @module CoreGraphics : Foundation DarwinFoundation
 | // CF の型は、Linux では橋渡しが無いので Swift の型の別名にする
@@ -213,7 +227,26 @@ CATransaction
   setDisableActions(_:)
 = quartzcore/cacurrentmediatime()
 
-@module UIKit : Foundation CoreGraphics QuartzCore
+@module UniformTypeIdentifiers : Foundation
+UTType = uniformtypeidentifiers/uttype-swift.struct
+  init(_:)
+  | public init?(filenameExtension: String, conformingTo: UTType = .image) { fatalError() }
+  identifier
+  conforms(to:)
+  png
+  jpeg
+  heic
+  gif
+  tiff
+  webP
+  image
+  pdf
+  url
+  plainText
+  utf8PlainText
+  folder
+
+@module UIKit : Foundation CoreGraphics QuartzCore UniformTypeIdentifiers
 | public typealias CGFloat = Foundation.CGFloat
 UndoManager = foundation/undomanager
   disableUndoRegistration()
@@ -226,6 +259,8 @@ UIEdgeInsets
   bottom
   right
 UIColor : NSObject
+  systemGray
+  systemGroupedBackground
   | public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { fatalError() }
   | public init(white: CGFloat, alpha: CGFloat) { fatalError() }
   getRed(_:green:blue:alpha:)
@@ -256,12 +291,24 @@ UIFont : NSObject
   preferredFont(forTextStyle:)
   init(name:size:)
   pointSize
+NSParagraphStyle = uikit/nsparagraphstyle
+  | public init() { fatalError() }
+NSTextStorage : NSMutableAttributedString
+  | public init() { fatalError() }
+  | public required init?(coder: NSCoder) { fatalError() }
+NSMutableParagraphStyle : NSParagraphStyle
+  lineSpacing
+  paragraphSpacing
+| extension NSAttributedString.Key { public static let font = Self(rawValue: "f"), foregroundColor = Self(rawValue: "c"), backgroundColor = Self(rawValue: "b"), paragraphStyle = Self(rawValue: "p") }
+| extension NSAttributedString { @MainActor public func draw(in rect: CGRect) {} }
+| extension AttributeContainer { public var font: UIFont? { get { nil } set { } } }
 UIFont.Weight
   regular
   medium
   semibold
   bold
 UIFont.TextStyle
+  caption2
   body
   headline
   subheadline
@@ -269,7 +316,12 @@ UIFont.TextStyle
   caption1
   title2
   title3
+UIImage.Orientation
+UIImage.RenderingMode
 UIImage : NSObject
+  | public convenience init(cgImage: CGImage, scale: CGFloat, orientation: UIImage.Orientation) { fatalError() }
+  init(contentsOfFile:)
+  withTintColor(_:renderingMode:)
   | public init() { fatalError() }
   init(data:)
   init(data:scale:)
@@ -302,7 +354,23 @@ UITraitCollection : NSObject
   displayScale
   horizontalSizeClass
 UIInteraction
+  view
+  willMove(to:)
+  didMove(to:)
+UIAccessibilityTraits
+  button
+| public enum UIAccessibility { public struct Notification: Sendable { public static let announcement = Notification() }; @MainActor public static func post(notification: Notification, argument: Any?) {} }
 NSLayoutConstraint.Axis
+UIKeyModifierFlags
+  command
+  shift
+UIKeyboardHIDUsage
+UIKey
+  keyCode
+  modifierFlags
+UIPress
+  key
+UIPressesEvent : UIEvent
 UIEvent
   coalescedTouches(for:)
   allTouches
@@ -315,6 +383,10 @@ UITouch
   force
 UITouch.TouchType
 UIResponder : NSObject
+  pressesBegan(_:with:)
+  pressesEnded(_:with:)
+  pressesCancelled(_:with:)
+  isFirstResponder
   undoManager
   becomeFirstResponder()
   resignFirstResponder()
@@ -359,6 +431,22 @@ UILayoutGuide : NSObject
   widthAnchor
 UIModalPresentationStyle
 UIViewController : UIResponder
+  loadView()
+  viewDidDisappear(_:)
+  didReceiveMemoryWarning()
+  isViewLoaded
+  isBeingDismissed
+  navigationItem
+  navigationController
+  toolbarItems
+  preferredContentSize
+  sheetPresentationController
+  children
+  addChild(_:)
+  willMove(toParent:)
+  didMove(toParent:)
+  removeFromParent()
+  childForStatusBarHidden
   init(nibName:bundle:)
   | public convenience init() { self.init(nibName: nil, bundle: nil) }
   view
@@ -402,6 +490,10 @@ UIWindow : UIView
   makeKeyAndVisible()
   rootViewController
 UIView : UIResponder
+  removeGestureRecognizer(_:)
+  accessibilityTraits @ objectivec/nsobject-swift.class/accessibilitytraits
+  accessibilityHint @ objectivec/nsobject-swift.class/accessibilityhint
+  accessibilityActivate() @ objectivec/nsobject-swift.class/accessibilityactivate()
   init(frame:)
   | public convenience init() { self.init(frame: .zero) }
   | public required init?(coder: NSCoder) { fatalError() }
@@ -477,6 +569,7 @@ UIScrollViewDelegate
   scrollViewDidEndZooming(_:with:atScale:)
   viewForZooming(in:)
 UIScrollView : UIView
+  setZoomScale(_:animated:)
   delegate
   contentOffset
   contentSize
@@ -551,6 +644,7 @@ UILabel : UIView
   lineBreakMode
   adjustsFontSizeToFitWidth
   minimumScaleFactor
+= uikit/uigraphicsgetcurrentcontext()
 UIGraphicsRendererContext
   cgContext
 UIGraphicsImageRendererContext : UIGraphicsRendererContext
@@ -573,13 +667,303 @@ UIImpactFeedbackGenerator : UIFeedbackGenerator
 = uikit/uigraphicspushcontext(_:)
 = uikit/uigraphicspopcontext()
 UITextViewDelegate : UIScrollViewDelegate
+  textView(_:editMenuForTextIn:suggestedActions:)
   textViewDidChange(_:)
   textViewDidEndEditing(_:)
 # 本物の delegate は UITextViewDelegate?。継いだ宣言（UIScrollViewDelegate?）で代わりにしている
 UITextView : UIScrollView
+  isEditable
+  textContainerInset
+  attributedText
+  textStorage
+  selectedRange
+  scrollRangeToVisible(_:)
   text
   font
   textColor
+
+# --- アプリの画面で使うもの ---
+| extension IndexPath { public var section: Int { self[0] }; public var row: Int { self[1] } }
+NSDirectionalEdgeInsets
+  init(top:leading:bottom:trailing:)
+  zero
+NSDirectionalRectEdge
+  top
+  leading
+  bottom
+  trailing
+UIMenuElement.Attributes
+  destructive
+  disabled
+UIMenuElement.State
+UIMenuElement : NSObject
+UIAction.Identifier
+UIAction : UIMenuElement
+  | public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, identifier: UIAction.Identifier? = nil, attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping (UIAction) -> Void) { fatalError() }
+  sender
+UIMenu : UIMenuElement
+  | public convenience init(title: String = "", image: UIImage? = nil, children: [UIMenuElement] = []) { fatalError() }
+UIDeferredMenuElement : UIMenuElement
+  uncached(_:)
+UIControl.Event
+  valueChanged
+  touchUpInside
+  touchUpOutside
+UIControl : UIView
+  isEnabled
+  isSelected
+  | public func addAction(_ a: UIAction, for e: UIControl.Event) {}
+  showsMenuAsPrimaryAction
+UIConfigurationTextAttributesTransformer
+  init(_:)
+UIButton.Configuration = uikit/uibutton/configuration-swift.struct
+  plain()
+  filled()
+  contentInsets
+  title
+  titleLineBreakMode
+  titleTextAttributesTransformer
+  image
+  imagePlacement
+  imagePadding
+  cornerStyle @ uikit/uibutton/configuration-swift.struct/cornerstyle-swift.property
+UIButton.Configuration.CornerStyle = uikit/uibutton/configuration-swift.struct/cornerstyle-swift.enum
+UIButton : UIControl
+  | public convenience init(configuration: UIButton.Configuration, primaryAction: UIAction? = nil) { fatalError() }
+  configuration @ uikit/uibutton/configuration-5rlyb
+  menu
+UISwitch : UIControl
+  | public convenience init(frame: CGRect, primaryAction: UIAction?) { fatalError() }
+  isOn
+UISlider : UIControl
+  value
+  maximumValue
+UISegmentedControl : UIControl
+  init(items:)
+  selectedSegmentIndex
+UIProgressView.Style
+UIProgressView : UIView
+  init(progressViewStyle:)
+  progress
+UIActivityIndicatorView.Style
+UIActivityIndicatorView : UIView
+  init(style:)
+  startAnimating()
+  stopAnimating()
+UIVisualEffect : NSObject
+UIBlurEffect.Style
+UIBlurEffect : UIVisualEffect
+  | public convenience init(style: UIBlurEffect.Style) { fatalError() }
+UIVisualEffectView : UIView
+  init(effect:)
+UIAlertAction.Style
+UIAlertAction : NSObject
+  | public convenience init(title: String?, style: UIAlertAction.Style, handler: ((UIAlertAction) -> Void)? = nil) { fatalError() }
+  isEnabled
+UITextField : UIControl
+  text
+  placeholder
+UIAlertController.Style
+UIAlertController : UIViewController
+  | public convenience init(title: String?, message: String?, preferredStyle: UIAlertController.Style) { fatalError() }
+  addAction(_:)
+  actions
+  | public func addTextField(configurationHandler: ((UITextField) -> Void)? = nil) {}
+  textFields
+UIBarButtonItem.SystemItem
+UIBarItem : NSObject
+  isEnabled
+UIBarButtonItem : UIBarItem
+  | public convenience init(systemItem: UIBarButtonItem.SystemItem, primaryAction: UIAction? = nil, menu: UIMenu? = nil) { fatalError() }
+  | public convenience init(title: String? = nil, image: UIImage? = nil, primaryAction: UIAction? = nil, menu: UIMenu? = nil) { fatalError() }
+UISearchResultsUpdating
+  updateSearchResults(for:) @ uikit/uisearchresultsupdating/updatesearchresults(for:)
+UISearchBar : UIView
+  text
+UISearchController : UIViewController
+  init(searchResultsController:)
+  searchResultsUpdater
+  obscuresBackgroundDuringPresentation
+  searchBar
+UINavigationItem : NSObject
+  rightBarButtonItem
+  leftBarButtonItem
+  titleView
+  searchController
+  hidesSearchBarWhenScrolling
+UINavigationControllerDelegate
+UINavigationController : UIViewController
+  init(rootViewController:)
+  pushViewController(_:animated:)
+  popViewController(animated:)
+  popToViewController(_:animated:)
+  isToolbarHidden
+UISheetPresentationController.Detent.Identifier
+  medium
+  large
+UISheetPresentationController.Detent
+  medium()
+  large()
+UISheetPresentationController : UIPresentationController
+  detents
+  selectedDetentIdentifier
+  prefersGrabberVisible
+UISwipeGestureRecognizer.Direction
+  left
+  right
+UISwipeGestureRecognizer : UIGestureRecognizer
+  direction @ uikit/uiswipegesturerecognizer/direction-swift.property
+| public protocol UIContentConfiguration {}
+UIListContentConfiguration = uikit/uilistcontentconfiguration-swift.struct
+  text
+  secondaryText
+  textProperties @ uikit/uilistcontentconfiguration-swift.struct/textproperties-swift.property
+  secondaryTextProperties
+  image
+  imageProperties @ uikit/uilistcontentconfiguration-swift.struct/imageproperties-swift.property
+UIListContentConfiguration.TextProperties = uikit/uilistcontentconfiguration-swift.struct/textproperties-swift.struct
+  color
+  font
+UIListContentConfiguration.ImageProperties = uikit/uilistcontentconfiguration-swift.struct/imageproperties-swift.struct
+  maximumSize
+  cornerRadius
+| extension UIListContentConfiguration: UIContentConfiguration {}
+UITableViewCell.CellStyle
+UITableViewCell.AccessoryType
+UITableViewCell.SelectionStyle
+UITableViewCell : UIView
+  | public init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) { fatalError() }
+  defaultContentConfiguration()
+  contentConfiguration
+  accessoryView
+  accessoryType @ uikit/uitableviewcell/accessorytype-swift.property
+  selectionStyle @ uikit/uitableviewcell/selectionstyle-swift.property
+UIContextualAction.Style
+UIContextualAction : NSObject
+  | public typealias Handler = (UIContextualAction, UIView, @escaping (Bool) -> Void) -> Void
+  init(style:title:handler:)
+UISwipeActionsConfiguration : NSObject
+  init(actions:)
+UIContextMenuConfiguration : NSObject
+  | public convenience init(identifier: NSCopying?, previewProvider: (() -> UIViewController?)? = nil, actionProvider: (([UIMenuElement]) -> UIMenu?)? = nil) { fatalError() }
+UITableView.Style
+UITableViewDataSource
+  tableView(_:numberOfRowsInSection:)
+  tableView(_:cellForRowAt:)
+  numberOfSections(in:)
+  tableView(_:titleForHeaderInSection:)
+  tableView(_:titleForFooterInSection:)
+UITableViewDelegate : UIScrollViewDelegate
+  tableView(_:didSelectRowAt:)
+  tableView(_:trailingSwipeActionsConfigurationForRowAt:)
+  tableView(_:contextMenuConfigurationForRowAt:point:)
+UITableView : UIScrollView
+  init(frame:style:)
+  dataSource
+  reloadData()
+  dequeueReusableCell(withIdentifier:)
+  deselectRow(at:animated:)
+UIDragSession
+UIDragItem : NSObject
+  init(itemProvider:)
+  localObject
+  itemProvider
+UIDragInteractionDelegate
+  dragInteraction(_:itemsForBeginning:)
+UIDragInteraction : NSObject
+  init(delegate:)
+  isEnabled
+UIDragDropSession
+  items
+  location(in:)
+  hasItemsConforming(toTypeIdentifiers:)
+UIDropSession
+  localDragSession
+UIDropOperation
+UIDropProposal : NSObject
+  init(operation:)
+UIDropInteractionDelegate
+  dropInteraction(_:canHandle:)
+  dropInteraction(_:sessionDidUpdate:)
+  dropInteraction(_:performDrop:)
+UIDropInteraction : NSObject
+  init(delegate:)
+UIPencilPreferredAction
+UIPencilHoverPose
+  location
+UIPencilInteraction.Phase = uikit/uipencilinteraction/phase
+UIPencilInteraction.Tap = uikit/uipencilinteraction/tap
+  hoverPose
+UIPencilInteraction.Squeeze = uikit/uipencilinteraction/squeeze
+  phase @ uikit/uipencilinteraction/squeeze/phase
+  hoverPose
+UIPencilInteractionDelegate
+  pencilInteraction(_:didReceiveTap:)
+  pencilInteraction(_:didReceiveSqueeze:)
+UIPencilInteraction : NSObject
+  init(delegate:)
+  preferredTapAction
+  preferredSqueezeAction
+| extension UIDragInteraction: UIInteraction { public var view: UIView? { nil }; public func willMove(to view: UIView?) {}; public func didMove(to view: UIView?) {} }
+| extension UIDropInteraction: UIInteraction { public var view: UIView? { nil }; public func willMove(to view: UIView?) {}; public func didMove(to view: UIView?) {} }
+| extension UIPencilInteraction: UIInteraction { public var view: UIView? { nil }; public func willMove(to view: UIView?) {}; public func didMove(to view: UIView?) {} }
+UIImagePickerController.SourceType
+UIImagePickerController.InfoKey
+  originalImage
+UIImagePickerControllerDelegate
+  imagePickerController(_:didFinishPickingMediaWithInfo:)
+  imagePickerControllerDidCancel(_:)
+UIImagePickerController : UINavigationController
+  | public convenience init(_ none: Void = ()) { fatalError() }
+  | public weak var delegate: (any UIImagePickerControllerDelegate & UINavigationControllerDelegate)?
+  isSourceTypeAvailable(_:)
+  sourceType @ uikit/uiimagepickercontroller/sourcetype-swift.property
+UIBackgroundTaskIdentifier
+  invalid
+UIApplication.State
+UIApplication : UIResponder
+  shared
+  applicationState
+  endBackgroundTask(_:)
+  | public func beginBackgroundTask(withName: String?, expirationHandler: (@MainActor @Sendable () -> Void)? = nil) -> UIBackgroundTaskIdentifier { fatalError() }
+  | public func open(_ url: URL, options: [UIApplication.OpenExternalURLOptionsKey: Any] = [:], completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {}
+  | public func activateSceneSession(for: UISceneSessionActivationRequest, errorHandler: ((any Error) -> Void)? = nil) {}
+UIApplication.OpenExternalURLOptionsKey
+UISceneSession.Role
+  windowApplication
+UISceneSession : NSObject
+  role
+  stateRestorationActivity
+  configuration
+UIScene.ActivationRequestOptions : NSObject
+UIOpenURLContext : NSObject
+  url
+UIScene.ConnectionOptions : NSObject
+  userActivities
+  urlContexts
+UIScene : UIResponder
+  session
+  title
+UISceneSessionActivationRequest = uikit/uiscenesessionactivationrequest-swift.struct
+  | public init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions? = nil) { fatalError() }
+UIWindowScene : UIScene
+  windows
+UISceneDelegate
+  *
+UIWindowSceneDelegate : UISceneDelegate
+  window
+UISceneConfiguration : NSObject
+  init(name:sessionRole:)
+  delegateClass
+UIApplicationDelegate
+  application(_:didFinishLaunchingWithOptions:)
+  application(_:configurationForConnecting:options:)
+UIApplication.LaunchOptionsKey
+UIDocumentPickerDelegate = uikit/uidocumentpickerdelegate
+  documentPicker(_:didPickDocumentsAt:) @ uikit/uidocumentpickerdelegate/documentpicker(_:didpickdocumentsat:)
+UIDocumentPickerViewController : UIViewController = uikit/uidocumentpickerviewcontroller
+  | public init(forOpeningContentTypes: [UTType], asCopy: Bool = false) { fatalError() }
+  delegate
 
 @module PencilKit : Foundation UIKit
 PKContentVersion
@@ -884,23 +1268,6 @@ CGImageSource
 = imageio/kcgimagepropertypixelheight
 = imageio/kcgimagepropertyorientation
 
-@module UniformTypeIdentifiers : Foundation
-UTType = uniformtypeidentifiers/uttype-swift.struct
-  init(_:)
-  identifier
-  conforms(to:)
-  png
-  jpeg
-  heic
-  gif
-  tiff
-  webP
-  image
-  pdf
-  url
-  plainText
-  utf8PlainText
-
 @module PDFKit : Foundation UIKit
 PDFDisplayBox
 PDFDocumentAttribute
@@ -950,3 +1317,63 @@ VNDocumentCameraViewControllerDelegate
 VNDocumentCameraViewController : UIViewController
   delegate
   isSupported
+
+@module PhotosUI : Foundation UIKit
+PHPickerFilter
+  images
+  screenshots
+PHPickerConfiguration
+  init()
+  filter
+  selectionLimit
+PHPickerResult
+  itemProvider
+PHPickerViewControllerDelegate = photosui/phpickerviewcontrollerdelegate-5yntc
+  picker(_:didFinishPicking:)
+PHPickerViewController : UIViewController
+  init(configuration:)
+  delegate @ photosui/phpickerviewcontroller/delegate-3zqmt
+
+@module UserNotifications : Foundation DarwinFoundation
+UNAuthorizationOptions
+  alert
+  sound
+UNNotificationSound
+  default
+UNNotificationContent
+  userInfo
+UNMutableNotificationContent : UNNotificationContent
+  | public override init() { fatalError() }
+  body
+  sound
+  | public override var userInfo: [AnyHashable: Any] { get { fatalError() } set { } }
+UNNotificationTrigger
+UNNotificationRequest
+  init(identifier:content:trigger:)
+  content
+UNNotification
+  request
+UNNotificationResponse
+  notification
+UNUserNotificationCenterDelegate
+  | func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async
+UNUserNotificationCenter
+  current()
+  delegate
+  requestAuthorization(options:completionHandler:)
+  | public func requestAuthorization(options: UNAuthorizationOptions = []) async throws -> Bool { fatalError() }
+  | public func add(_ r: UNNotificationRequest, withCompletionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {}
+
+@module Network : Foundation
+| public final class NWPathMonitor: @unchecked Sendable { public init() {}; public var pathUpdateHandler: (@Sendable (NWPath) -> Void)?; public func start(queue: DispatchQueue) {} }
+NWPath.Status
+NWPath
+  status
+
+@module OSLog : Foundation
+OSSignpostIntervalState = os/ossignpostintervalstate
+OSSignposter = os/ossignposter
+  | public init(subsystem: String, category: String) { fatalError() }
+  | public func beginInterval(_ name: StaticString) -> OSSignpostIntervalState { fatalError() }
+  | public func endInterval(_ name: StaticString, _ s: OSSignpostIntervalState) {}
+  | public func emitEvent(_ name: StaticString) {}

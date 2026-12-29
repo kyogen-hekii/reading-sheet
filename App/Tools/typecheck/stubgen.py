@@ -96,7 +96,8 @@ def emit(decl, kind, optional_defaults):
                 optional_defaults.append('public ' + re.sub(r'\{.*\}', '{ fatalError() }', s))
             else:
                 optional_defaults.append('public ' + s + ' { fatalError() }')
-        return s
+        # プロトコルの要求には既定値を書けない
+        return s if re.search(r'\bvar\b', s) else re.sub(r'\s=\s[^,)]+(?=[,)])', '', s)
     if m := re.match(r'(.*?)\bcase\b', s):
         return s
     if re.search(r'\b(var|let)\b', s.split('(')[0].split(':')[0]):
@@ -111,10 +112,14 @@ def emit(decl, kind, optional_defaults):
         s += ' { fatalError() }'
     if is_class and re.search(r'\binit\?\(coder', s):
         s = 'required ' + s.replace('convenience ', '').replace('required ', '')
+    # Objective-C から来るメソッドは、結果を捨てても警告にならない
+    if is_class and re.search(r'\bfunc\b.*->', s):
+        s = re.sub(r'^(@MainActor )?', lambda m: (m.group(1) or '') + 'DISCARD ', s, count=1)
     access = 'open' if is_class and not re.search(r'\b(init|static|final|convenience)\b', s.split('(')[0]) else 'public'
-    if re.match(r'@MainActor ', s):
-        return '@MainActor ' + access + ' ' + s[len('@MainActor '):]
-    return access + ' ' + s
+    main = s.startswith('@MainActor ')
+    s = s[len('@MainActor '):] if main else s
+    free = s.startswith('DISCARD ')
+    return ('@discardableResult ' if free else '') + ('@MainActor ' if main else '') + access + ' ' + (s[len('DISCARD '):] if free else s)
 
 
 def build_global(path, module):
@@ -232,7 +237,7 @@ def build(t):
 
 
 def signature(line):
-    s = re.sub(r'\b(open|public|override|final|required|convenience)\s+', '', line.strip())
+    s = re.sub(r'@discardableResult |\b(open|public|override|final|required|convenience)\s+', '', line.strip())
     return re.sub(r'\s*\{.*$', '', s)
 
 
