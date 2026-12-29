@@ -2,11 +2,12 @@
 
 - 設計の正本: DESIGN.md 版 3.2
 - 作業日: 2026-12-29
+- 部品をつないだ後の状態は `NOTES-mac.md` にある。§6 と §7 は、それに合わせて直した。
 - **状態: Xcode でのビルドと実機での動作は、どちらも 1 度も確かめていない。** この機械（Linux）には Xcode も Apple の SDK も無い。確かめたのは次の 3 つだけ。
 
 | 確かめたこと | 結果 | 何が言えるか |
 |---|---|---|
-| `AppCore`（Foundation だけの部分）の `swift test` | 160 件すべて通過 | 判断のロジックは動く |
+| `AppCore`（Foundation だけの部分）の `swift test` | 205 件すべて通過 | 判断のロジックは動く |
 | iOS のモジュール 7 つ・コントロール・アプリの殻の型検査 | 誤り 0、警告 0 | 公開ドキュメントから作った写しと、型が合う |
 | `project.pbxproj` の構造の検査 | 通過（部品 36、ターゲット 2） | 参照切れが無い。Xcode で開けることは未確認 |
 
@@ -14,22 +15,23 @@
 
 ```
 App/
-  AppCore/       Foundation だけ。Linux で試験できる（RSCanvasCore・RSObjectsCore・RSSpeechCore・RSAppCore）
+  AppCore/       Foundation だけ。Linux で試験できる（RSCanvasCore・RSObjectsCore・RSSpeechCore・RSAppCore・RSAppLink）
   AppModules/    iOS だけ（RSCanvas・RSObjects・RSSpeech・RSExport・RSPDF・RKListen・RSApp）
   ReadingSheet/  アプリの殻: AppDelegate・Info.plist・App Intents・コントロール・Xcode プロジェクト
   Tools/typecheck/  Linux での型検査
 ```
 
-§3.2 の継ぎ目は `Package.swift` の依存で守っている。ReadingKit（RKTypeset・RKBible・RSFlow）を import するのは RSAppCore と RSApp だけで、RSCanvas・RSObjects・RSSpeech・RSExport・RSPDF はどれも依存に持たない。
+§3.2 の継ぎ目は `Package.swift` の依存で守っている。ReadingKit（RKTypeset・RKBible・RSFlow）を import するのは RSAppCore と RSApp だけで、RSCanvas・RSObjects・RSSpeech・RSExport・RSPDF はどれも依存に持たない。RSStore・RSLLM・RKSheet・RKBooks・RSSearch を使うのは、RSAppLink と RSApp だけ。
 
 | モジュール | 行数（コア＋iOS） | 中身 | 設計 |
 |---|---|---|---|
-| RSCanvas | 2,135＋2,059 | 5 層のステージ、章リージョン単位の仮想化、PencilKit の差分から op、消しゴム、選択と変形、図形補正、マーカーの重なり、起動用キャッシュ、ズームウィンドウ、手書きの読み取り | §3.6、§4.6、§4.8、§5.1.3、§5.9 |
-| RSObjects | 654＋339 | 12 種の描画・作成・配置、文字の編集、切り抜き、貼り付け・ドロップ・写真・カメラ・ファイル | §4.7、§5.7 |
+| RSCanvas | 2,272＋2,157 | 5 層のステージ、章リージョン単位の仮想化、PencilKit の差分から op、消しゴム、選択と変形、図形補正、マーカーの重なり、起動用キャッシュ、ズームウィンドウ、手書きの読み取り | §3.6、§4.6、§4.8、§5.1.3、§5.9 |
+| RSObjects | 726＋339 | 12 種の描画・作成・配置、文字の編集、切り抜き、貼り付け・ドロップ・写真・カメラ・ファイル | §4.7、§5.7 |
 | RSSpeech | 335＋727 | 端末内の書き起こし、読み上げと書き出し、再生、録音、音の経路 | §5.6、§8.4 |
 | RKListen | （RSAppCore に含む）＋223 | 章の音声の用意、再生、拾い、ロック画面の表示と操作 | §5.5 |
-| RSExport・RSPDF | （RSCanvasCore に含む）＋396 | ベクタ PDF・PNG・サムネイル・`view/`・印刷、PDF の読み取り・検索・スキャン | §4.12、§4.15、§5.9 |
-| RSApp | 3,343＋4,951 | 画面 A〜H、状態遷移、問う・聞く・拾う・清書・運び方・型・ライブラリ・設定、起動 | §5、§7、§15 |
+| RSExport・RSPDF | （RSCanvasCore に含む）＋411 | ベクタ PDF・PNG・サムネイル・`view/`・印刷、PDF の読み取り・検索・スキャン | §4.12、§4.15、§5.9 |
+| RSApp | 3,589＋6,017 | 画面 A〜H、状態遷移、問う・聞く・拾う・清書・運び方・型・ライブラリ・設定、起動 | §5、§7、§15 |
+| RSAppLink | 1,817 | 保存（RSStore）・本（RKBooks）・Claude（RSLLM・RKBible）・全体の検索（RSSearch）を、画面の口に合わせる | §3.3、§4、§6、§8 |
 | 殻 | 114 | 起動、窓、`PickIntent`・`AskIntent`、コントロール 2 つ | §3.3、§8.4 |
 
 ## 2. 動かし方
@@ -60,7 +62,7 @@ App/Tools/typecheck/check.sh
 | S1 (b) 部分消去 | PencilKit の消去パスを毎コマ掛ける | 消している間は隠すだけにし、離したときに分ける | `CanvasPlan.erase` |
 | S2 5 層の同期 | キャンバスを毎コマ合わせる | スクロールとズームの間だけ写しに替える | `CanvasPlan.motion` |
 | S10 メモリ | キャンバス 2 組＋前後を待機 | 1 組、待機なし | `CanvasPlan.limits` |
-| S4 日本語の手書き | `PKStrokeRecognizer` | LLM の文字起こし | `Handwriting.readsJapanese` を見て `AppServices.transcribe` に回る |
+| S4 日本語の手書き | `PKStrokeRecognizer` | LLM の文字起こし | `Handwriting.readsJapanese` を見て `Assistant.transcribe` に回る（`convertToText`） |
 | S9 裏での再生 | ファイルに書き出して再生 | その場で読み上げる（`Speaker.speak`） | `RKListen/ChapterAudio.swift`・`ChapterPlayer.swift`。**代わりの経路は部品だけで、章の再生にはつないでいない** |
 | 書き出しのインク | 自前の輪郭（必ずベクタ） | PencilKit に描かせる／画像にする | `InkMethod` |
 
@@ -78,7 +80,7 @@ App/Tools/typecheck/check.sh
 3. **清書は「頼む」とすぐ動く**（§5.8）。予算を超えるときだけ確かめる。3 操作に収めるため、別の「実行」は置いていない。1 つの窓で一度に 1 件で、シートを離れるとプレビューは閉じる。
 4. **版の採用はリージョン単位**（§7.7）。節ごとの採用はできない。比べ方は、前後の切り替え（重ね合わせではない）。
 5. **状態遷移を §5.3 の表より広げた**。答えや清書を待つ間も、書く・問うを続けられる。
-6. **ローカルの保存先は仮**。`LocalSheetSession` がアプリの中に ops と inkc を書く。レーン E の RSStore に替える前提で、`vaultID` は `"local"`、`_system/` もその中。Vault のフォルダは選んで覚えるだけで、**まだ何も書かない**。
+6. **保存場所を選ぶ前は、端末の中の `Application Support/RSVault` を Vault として使う**。書くのはいつも RSStore で、フォルダを選んだら中身ごと移す。`LocalSheetSession`（`vaultID` は `"local"`）は、PDF 文書だけに残る。
 7. **名前と Bundle ID**（U-22 が未決）。`com.example` と、型・活動の ID の `jp.readingsheet.*` は仮。公開後に変えると、書類の関連付けが切れる。
 8. **PDF 文書にも `sheet.json` を置く**（§4.12）。`SheetPackage` が必須とするため。`page.add`・`page.move` には `order` を足した。ID は `pdf-<sha の先頭 16 桁>` と `pg-src-<番号>`、抜粋の URI は `pdfdoc://<文書>/p/<ページ>`。
 9. **聞いた章の記録は `sheet.set` の `heard.<周回>.<章>`**。設計に op が無い。運び方の事象はこれから作る。
@@ -112,17 +114,14 @@ App/Tools/typecheck/check.sh
 
 ## 6. ほかのレーンとの継ぎ目
 
-`AppServices` に実装を入れると、画面はそのまま使う。入っていない間は、下の代わりが動く。
+つなぎは `RSAppLink` にまとめた。画面は `RSAppCore/Ports.swift` の口だけを見る。
 
-| 口 | 入れるもの | 今の代わり |
+| 口 | 入れたもの | PDF 文書（シートでないもの）では |
 |---|---|---|
-| `asks: AskService` | レーン F（LLM） | 問いは「送信待ち」としてシートに残る |
-| `jobs: JobService` | レーン F・H（清書・赤ペン・型） | 「まだつながっていません」と出る |
-| `books: BookSource` | レーン G（本と目次） | 本の一覧は空。シートの章だけを並べる |
-| `flowActions` | 画面に無い操作（ノートへの保存など） | 運び方のステップは `failed` になる |
-| `moreSettings` | API キー・予算の画面（レーン F） | 設定に項目が出ない |
-| `transcribe` | 手書きの文字起こし（レーン F） | 端末が日本語を読めなければ、使えないと伝える |
-| `SheetSession` | RSStore（レーン E） | `LocalSheetSession` |
+| `AskService`・`JobService`・`FlowActionHandler` | `SheetAssistant`（`AppServices.helper(for:)`。シートごとに 1 つ） | 問いは「送信待ち」としてページに残り、清書は使えないと伝える |
+| `BookSource` | `BookShelf` | — |
+| `SheetSession` | `StoreSheetSession` | `LocalSheetSession` |
+| 手書きの文字起こし・API キーと予算 | `Assistant`（アプリに 1 つ） | 同じ |
 
 ## 7. していないこと
 
@@ -132,15 +131,14 @@ App/Tools/typecheck/check.sh
 - Focus（読む幅の画面）からの「拾う」と、書くこと
 - 清書などを裏で長く続けること（`BGContinuedProcessingTask`）。今は `beginBackgroundTask` だけ
 - `.sheet`・`.pdfdoc` をほかのアプリから開くこと（種類の宣言だけ。PDF は開ける）
-- ライブラリのフォルダのタブと、シートをまたぐ検索
-- 署名の期限の知らせ（§14.4）、Pencil のダブルタップでの「拾う」、アプリのアイコンの画像
+- ライブラリのフォルダのタブ
+- 署名の期限の知らせ（§14.4）、Pencil のダブルタップでの「拾う」
 - 数式の本式の組版（SwiftMath。U-15 の承認待ち）。今は 1 行の簡易表示
 - `CoreTextMetrics` は `font.family` を見ない（書体は `FontBook` の決め打ち）
 - 暗い紙でも、PDF のページは白いまま
 
 **ほかのレーンを待つもの**
 - 手書きの検索の索引、Kindle のスクリーンショットの照合（レーン G）
-- マインドマップと音声解説の生成（レーン F）
 - 版の無い部分から型を作ること、塾プリントの候補の登録（レーン H）
 
 **測っていないもの**: P1〜P24 の速さとメモリは、すべて実機待ち。
