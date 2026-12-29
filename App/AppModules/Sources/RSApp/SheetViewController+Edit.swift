@@ -225,7 +225,7 @@ extension SheetViewController {
         let v = stage.viewport
         if Double(view.bounds.height) * 0.45 < v.toView(frame.origin).y { stage.move(to: Point2D(v.offset.x, frame.y - v.visible.height * 0.3), animated: false) }
         let editor = TextEditorView(text: object.text("smd").trimmingCharacters(in: .whitespaces), frame: CGRect(stage.viewport.toView(frame)), scale: stage.viewport.scale,
-                                    style: TextStyle(rawValue: object.text("style")) ?? .body, tone: services.settings.tone) { [weak self] text in
+                                    style: TextStyle(rawValue: object.text("style")) ?? .body, tone: tone) { [weak self] text in
             self?.editor = nil
             self?.document.setText(oid, text)
         }
@@ -340,9 +340,9 @@ extension SheetViewController {
             Command("定規", "ruler", isOn: tool.isRulerActive) { [weak self] in if let self { var t = self.tool; t.isRulerActive.toggle(); self.choose(t) } },
             Command("レーザーポインタ", "cursorarrow.rays", isOn: tool.mode == .laser) { [weak self] in if let self { var t = self.tool; t.mode = t.mode == .laser ? .pen : .laser; self.choose(t) } },
             Command("読み取り専用", "lock", isOn: s.isReadOnly) { [weak self] in self?.services.change { $0.isReadOnly.toggle() } },
-            Command("暗い紙", "moon", isOn: s.isDarkPaper) { [weak self] in self?.services.change { $0.isDarkPaper.toggle() } },
         ]
         if isSheet {
+            out.append(Command("暗い紙", "moon", isOn: s.isDarkPaper) { [weak self] in self?.services.change { $0.isDarkPaper.toggle() } })
             out.insert(Command("赤ペン（校正）", "pencil.tip.crop.circle.badge.plus", isOn: tool.mode == .akapen) { [weak self] in
                 if let self { var t = self.tool; t.mode = t.mode == .akapen ? .pen : .akapen; self.choose(t) }
             }, at: 1)

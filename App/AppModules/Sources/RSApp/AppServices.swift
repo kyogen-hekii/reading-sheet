@@ -247,7 +247,7 @@ import UIKit
     /// 型かスキルを、Claude の側の外で書き換えた。
     func patternsChanged() { Task { [assistant] in await assistant.reload() } }
 
-    var renderer: PlaneRenderer { PlaneRenderer(tone: settings.tone, images: images) }
+    func renderer(_ tone: PaperTone) -> PlaneRenderer { PlaneRenderer(tone: tone, images: images) }
     func composer() -> SheetComposer { SheetComposer(metrics: metrics) }
 
     /// 一覧に出すシート（新しい順）。

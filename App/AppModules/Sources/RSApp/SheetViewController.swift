@@ -43,6 +43,8 @@ struct Place {
     weak var router: (any SheetRouter)?
     var session: any SheetSession { document.session }
     var isSheet: Bool { pdf == nil }
+    /// PDF のページはいつも元の白い紙で出すので、その上の線も明るい紙の色にする。暗い紙の色では、黒いペンが白くなって見えない。
+    var tone: PaperTone { isSheet ? services.settings.tone : .light }
 
     let stage = SheetStageView()
     let canvas: CanvasController
@@ -128,7 +130,7 @@ struct Place {
         if let pdf { services.images.register(document: pdf.manifest.id, services.store.sourceURL(pdf.manifest.id)) }
         document = SheetDocument(session: session, kind: pdf.map { .pages(source: $0.manifest.id) } ?? .sheet, composer: services.composer(),
                                  measure: { url in (try? Data(contentsOf: url, options: .mappedIfSafe)).flatMap(PictureFile.size) })
-        canvas = CanvasController(stage: stage, renderer: services.renderer, plan: services.canvasPlan)
+        canvas = CanvasController(stage: stage, renderer: services.renderer(pdf == nil ? services.settings.tone : .light), plan: services.canvasPlan)
         helper = services.helper(for: session)
         asks = AskCoordinator(session: session, service: helper ?? OfflineAskService())
         restores = launch
@@ -349,7 +351,7 @@ struct Place {
     }
 
     func apply(_ settings: AppSettings) {
-        if canvas.renderer.tone != settings.tone { canvas.renderer = services.renderer }
+        if canvas.renderer.tone != tone { canvas.renderer = services.renderer(tone) }
         stage.writeScale = settings.writeScale
         if document.composer.showsCost != settings.showsCost { document.composer.showsCost = settings.showsCost }
         showScreen()

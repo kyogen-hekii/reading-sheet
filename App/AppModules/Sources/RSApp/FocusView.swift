@@ -51,7 +51,7 @@ extension SheetViewController {
         clearSelection()
         if zoomWindow != nil { closeZoomWindow() }
         send(.openFocus(rid: rid, sid: sid))
-        let focus = FocusView(document, rid: rid, sid: sid, renderer: services.renderer)
+        let focus = FocusView(document, rid: rid, sid: sid, renderer: canvas.renderer)
         focus.onClose = { [weak self] in self?.closeFocus() }
         focus.onWrite = { [weak self] in
             guard let self else { return }
