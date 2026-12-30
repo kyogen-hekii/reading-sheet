@@ -19,6 +19,8 @@ struct AskDraft {
     var pointed: [AskCard.Target] = []
     /// 選んだ手書きの絵
     var picture: Data?
+    /// 話した言葉を、問いにせず、テキストとして置く所。nil なら問い
+    var writesAt: Point2D?
 }
 
 /// 問う（§5.6）。
@@ -28,6 +30,7 @@ extension SheetViewController {
         mic.onHold = { [weak self] in
             guard let self, !self.isRecording else { return }
             self.showMenu([
+                Command("声で書く", "mic.badge.plus") { [weak self] in self?.writeByVoice() },
                 Command("深く問う", "brain") { [weak self] in self?.beginAsking(options: .deep) },
                 Command("本全体で問う", "books.vertical") { [weak self] in self?.beginAsking(options: .wholeBook) },
                 Command("画像なしで問う", "photo.badge.minus") { [weak self] in self?.beginAsking(options: .withoutImages) },
@@ -65,15 +68,41 @@ extension SheetViewController {
 
     func beginAsking(_ target: AskCard.Target? = nil, options: AskRequest.Options = []) {
         guard !isRecording, recording == nil, !session.state.isReadOnly else { return }
+        guard KeyStore.isSet else { return explainAsking() }
         draft = AskDraft(target: target ?? chosenTarget, options: options, picture: target == nil ? chosenPicture : nil)
         // カードを選んでから押すと、続きの問いになる。
         if case .object(_, let oid)? = draft.target, let card = session.state.object(oid), card.objectKind == .qa { draft.following = card.text("thread") }
         // 決まる見込みの対象を、押した時点で光らせる。
         let shown = draft.target ?? targeting.decide(explicit: nil, playing: playingTarget, current: here ?? "")
         if let frame = document.frame(of: shown) { canvas.flash(frame, in: shown.rid) }
+        startRecording()
+    }
+
+    /// 話した言葉を、テキストとして紙に置く。端末の中で文字にするので、API キーは要らない。
+    func writeByVoice() {
+        guard !isRecording, recording == nil, !session.state.isReadOnly, !services.settings.isReadOnly else { return }
+        draft = AskDraft(writesAt: insertionPoint)
+        startRecording()
+    }
+
+    /// キーが無いと答えは受け取れない。話し終えてから失敗しないように、録る前に知らせる。
+    private func explainAsking() {
+        isArmed = false
+        let alert = UIAlertController(title: "Claude に質問するには、API キーが要ります",
+                                      message: "このマイクは、声で Claude に質問するボタンです。答えをもらうには API キーを入れてください（使った分の料金がかかります）。\n\n話した言葉をノートに書くだけなら、キーは要りません。", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "声でノートに書く", style: .default) { [weak self] _ in self?.writeByVoice() })
+        alert.addAction(UIAlertAction(title: "API キーを入れる", style: .default) { [weak self] _ in
+            if let self { self.presentSheet(ClaudeSettingsController(self.services), startsLarge: true) }
+        })
+        alert.addAction(UIAlertAction(title: "やめる", style: .cancel))
+        presentSoon(alert)
+    }
+
+    private func startRecording() {
         services.player.holdForAsking()
         services.speaker.stop()
         isArmed = false
+        transcript.hint = draft.writesAt == nil ? TranscriptView.askHint : "話してください。話した言葉を、ノートに書きます"
         transcript.show("")
         send(.mic)
         guard isRecording else { return services.player.resumeAfterAsking() }
@@ -83,7 +112,8 @@ extension SheetViewController {
     private func listen() async {
         guard await AudioRoute.allowMicrophone() else { return fallBack("マイクを使えません。設定アプリで許可できます") }
         do {
-            for await update in try await services.dictation.start(hints: hints()) {
+            // 書くときは、考えながら話せるように、長めに待つ。
+            for await update in try await services.dictation.start(hints: hints(), silence: draft.writesAt == nil ? 1.2 : 3) {
                 guard isRecording, !Task.isCancelled else { return }
                 switch update {
                 case .partial(let text): transcript.show(text)
@@ -91,6 +121,7 @@ extension SheetViewController {
                 case .silence: return finishRecording()
                 case .nothingHeard:
                     cancelRecording()
+                    if draft.writesAt != nil { return toast("聞き取れませんでした") }
                     return toast("聞き取れませんでした", action: Command("文字で問う") { [weak self] in self?.askByText(nil) })
                 case .failed: return fallBack("声の入力が止まりました")
                 }
@@ -102,6 +133,7 @@ extension SheetViewController {
     private func fallBack(_ why: String) {
         let kept = draft
         cancelRecording()
+        if kept.writesAt != nil { return toast(why) }
         askByText(why, kept)
     }
 
@@ -121,6 +153,10 @@ extension SheetViewController {
             self.recording = nil
             self.services.player.resumeAfterAsking()
             guard let said, !said.text.isEmpty else { self.send(.transcriptEmpty); return self.toast("聞き取れませんでした") }
+            if let p = self.draft.writesAt {
+                self.send(.transcriptEmpty)
+                return self.place(spoken: said.text, at: p)
+            }
             self.submit(said.text, engine: "apple-dictation", confidence: said.confidence)
         }
     }
@@ -134,6 +170,7 @@ extension SheetViewController {
     }
     func askByText(_ message: String?, _ kept: AskDraft? = nil) {
         guard !session.state.isReadOnly else { return }
+        guard KeyStore.isSet else { return explainAsking() }
         draft = kept ?? AskDraft(target: chosenTarget, picture: chosenPicture)
         ask("問う", message: message, placeholder: "これ、なんだっけ", done: "送る") { [weak self] text in
             guard let self, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -145,6 +182,7 @@ extension SheetViewController {
     // MARK: 指さし
 
     func pointed(_ n: Int, _ rid: String, _ p: Point2D) {
+        guard draft.writesAt == nil else { return }
         let target = document.target(rid: rid, at: p)
         // どの図のどこを指したかも伝える（図の中の割合）。
         let frame = document.frame(of: target)
@@ -154,6 +192,7 @@ extension SheetViewController {
         point(target)
     }
     func pointed(circle: [Point2D], _ rid: String) {
+        guard draft.writesAt == nil else { return }
         point(document.target(rid: rid, circle: circle))
         if services.settings.keepsPointing { canvas.keep(circle, in: rid) }
     }

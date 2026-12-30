@@ -56,7 +56,10 @@ final class MicButton: UIView {
 
 /// 録音中に出す、途中の書き起こし。
 final class TranscriptView: UIView {
+    static let askHint = "話してください。指でタップした所が、指さしになります"
     var onCancel: () -> Void = {}
+    /// まだ何も聞き取っていない間に出す文
+    var hint = TranscriptView.askHint
     private let back = overlayBackground(radius: 12), label = UILabel()
     private lazy var cancel = UIButton.symbol("xmark.circle.fill", "やめる", size: 20) { [weak self] in self?.onCancel() }
     override init(frame: CGRect) {
@@ -67,7 +70,7 @@ final class TranscriptView: UIView {
     }
     required init?(coder: NSCoder) { fatalError("コードからだけ作る") }
     func show(_ text: String) {
-        label.text = text.isEmpty ? "話してください。指でタップした所が、指さしになります" : text
+        label.text = text.isEmpty ? hint : text
         label.textColor = text.isEmpty ? .secondaryLabel : .label
     }
     override func layoutSubviews() {

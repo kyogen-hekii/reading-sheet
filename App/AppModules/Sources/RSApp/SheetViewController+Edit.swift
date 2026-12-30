@@ -27,6 +27,22 @@ extension SheetViewController {
         session.append(body(region, p))
     }
 
+    /// 拡大しているときも、文が画面の右へ出ない所と幅。
+    private func textSpot(_ p: Point2D) -> (Point2D, width: Double) {
+        let seen = stage.viewport.visible, width = min(240, max(120, seen.maxX - p.x - 12))
+        return (Point2D(max(min(p.x, seen.x + 12), min(p.x, seen.maxX - width - 12)), p.y), width)
+    }
+    /// 話した言葉を置く。続けて話したら、その下に並べる。
+    func place(spoken text: String, at p: Point2D) {
+        let (start, width) = textSpot(p)
+        guard let oid = document.write(spoken: text, at: start, width: width), let frame = document.frame(of: oid) else { return toast("ノートに書けませんでした") }
+        lastTouch = Point2D(frame.x, frame.maxY + 8)
+        // 下へずれて見えなくなったら、見える所まで動かす。
+        let seen = stage.viewport.visible, height = floor / stage.viewport.scale
+        if frame.maxY > seen.y + height { stage.move(to: Point2D(seen.x, frame.maxY + 40 - height), animated: true) }
+        toast("ノートに書きました", action: Command("戻す") { [weak self] in self?.document.delete(Selection(objectIDs: [oid])) })
+    }
+
     // MARK: 長押し
 
     func pressed(at view: CGPoint) {
@@ -128,14 +144,12 @@ extension SheetViewController {
             Command("ファイル", "folder") { [weak self] in self?.pickFile() },
             Command("テキスト", "textformat") { [weak self] in
                 guard let self else { return }
-                let oid = UUID()
                 // 空のまま閉じたら消えるので、先に置いてから書く。
-                // 拡大しているときも、書いている文が画面の右へ出ないようにする。
-                let seen = self.stage.viewport.visible, width = min(240, max(120, seen.maxX - p.x - 12))
-                let start = Point2D(max(min(p.x, seen.x + 12), min(p.x, seen.maxX - width - 12)), p.y)
+                let oid = UUID(), (start, width) = self.textSpot(p)
                 self.at(start) { ObjectFactory.text(" ", at: $1, in: $0, width: width, oid: oid) }
                 self.edit(oid)
             },
+            Command("声で書く", "mic.badge.plus") { [weak self] in self?.writeByVoice() },
             Command("テープ", "rectangle.fill") { [weak self] in self?.at(p) { region, q in ObjectFactory.tape(Rect2D(q.x - 80, q.y - 10, 160, 20), in: region) } },
             Command("リンク", "link") { [weak self] in
                 self?.ask("リンク", placeholder: "https://", done: "置く") { [weak self] text in

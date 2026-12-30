@@ -81,6 +81,18 @@ import Testing
         #expect(s.state.strokes.count == 2 && !s.state.isObjectAlive(oid))
         #expect(d.replace([a], with: "  ") == nil && s.state.strokes.count == 2)
     }
+    @Test func 声で書いた文は_書いてあるものの下に置く() async throws {
+        let (s, d) = try await open(); defer { ended() }
+        let ink = write(s, x: 40, y: 200), box = try #require(d.bounds(of: Selection(strokeIDs: [ink])))
+        let first = try #require(d.write(spoken: " 明日の*会議* ", at: box.origin, width: 200)), a = try #require(d.frame(of: first))
+        #expect(s.state.object(first)?.text("smd") == Smd.escape("明日の*会議*") && a.y >= box.maxY)
+        // 同じ所へ続けて話しても、重ならない
+        let second = try #require(d.write(spoken: "資料は三枚", at: box.origin, width: 200)), b = try #require(d.frame(of: second))
+        #expect(b.y >= a.maxY && !b.intersects(a))
+        #expect(d.write(spoken: " \n", at: box.origin, width: 200) == nil)
+        s.undo()
+        #expect(!s.state.isObjectAlive(second) && s.state.isObjectAlive(first))
+    }
 
     // MARK: 要素
 

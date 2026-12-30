@@ -80,6 +80,10 @@ public struct ObjectArt: Sendable {
         return Piece(width: w, height: h, planes: planes)
     }
 
+    /// テキストを置いたときの高さ。置く前に、空いている所を探すのに使う。
+    public func height(ofText smd: String, width: Double) -> Double {
+        text.layout(smd: smd, width: max(20, width - 2 * Self.pad), style: .body, paint: .text).height + 2 * Self.pad
+    }
     private func textBox(_ o: SheetObject, _ w: Double, _ h: Double) -> Piece {
         let style = TextStyle(rawValue: o.text("style")) ?? .body
         let paint = o.prop("color")?.arrayValue.flatMap { Paint.RGBA($0.compactMap(\.doubleValue)) }.map(Paint.custom) ?? .text

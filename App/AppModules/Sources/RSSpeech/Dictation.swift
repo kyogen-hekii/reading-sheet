@@ -56,11 +56,13 @@ public final class Dictation {
         var volatile = ""
         var seconds = 0.0
         var heard = false
-        var detector = EndpointDetector()
+        var detector: EndpointDetector
         var reader: Task<Void, Never>?
         var feeder: Task<Void, Never>?
         var hasEnded = false
-        init(updates: AsyncStream<Update>.Continuation, input: AsyncStream<Microphone.Chunk>.Continuation) { self.updates = updates; self.input = input }
+        init(updates: AsyncStream<Update>.Continuation, input: AsyncStream<Microphone.Chunk>.Continuation, silence: Double) {
+            self.updates = updates; self.input = input; detector = EndpointDetector(silence: silence)
+        }
         var text: String { finished.sorted { $0.key.lowerBound < $1.key.lowerBound }.map { String($0.value.characters) }.joined() }
     }
 
@@ -105,15 +107,17 @@ public final class Dictation {
 
     // MARK: 1 回の入力
 
-    /// - Parameter hints: 本の重要語。先頭の 100 語だけを使う
-    public func start(hints: [String]) async throws -> AsyncStream<Update> {
+    /// - Parameters:
+    ///   - hints: 本の重要語。先頭の 100 語だけを使う
+    ///   - silence: 話し終わりとみなす無音の長さ（秒）
+    public func start(hints: [String], silence: Double = 1.2) async throws -> AsyncStream<Update> {
         if isRunning { await cancel() }
         guard await AudioRoute.allowMicrophone() else { throw SpeechError.notAllowed }
         guard readiness != .unavailable else { throw SpeechError.languageUnavailable }
         try AudioRoute.activate(.dictation)
         let (updates, updating) = AsyncStream.makeStream(of: Update.self)
         let (chunks, feeding) = AsyncStream.makeStream(of: Microphone.Chunk.self)
-        let run = Run(updates: updating, input: feeding)
+        let run = Run(updates: updating, input: feeding, silence: silence)
         // 形式が決まっていなければマイクの形式のまま録り、渡す直前に変える。
         let recorded = engine?.format
         do { try microphone.start(format: recorded) { feeding.yield($0) } } catch { AudioRoute.release(.dictation); throw error }

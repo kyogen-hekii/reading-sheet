@@ -170,6 +170,18 @@ import RSObjectsCore
         session.append([.inkDel(sids: strokes.sorted { $0.uuidString < $1.uuidString })] + ObjectFactory.text(Smd.escape(words), at: p, in: region, width: max(120, box.width + 16), oid: oid))
         return oid
     }
+    /// 話した言葉を、テキストとして置く。所を見て決めたとは限らないので、書いてあるものに重なるなら、その下へずらす。
+    @discardableResult public func write(spoken text: String, at point: Point2D, width: Double) -> UUID? {
+        let words = Smd.escape(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !words.isEmpty, let (rid, p) = locate(point), let region = composed.scene.region(rid) else { return nil }
+        let height = composer.art.height(ofText: words, width: width)
+        let taken = region.objects.map(\.bounds) + region.blocks.flatMap { $0.lines.map(\.frame) + [$0.figure].compactMap { $0 } } + (composed.regions[rid]?.strokes ?? []).map(\.bounds)
+        var frame = Rect2D(p.x, p.y, width, height)
+        while let hit = taken.filter({ $0.intersects(frame) }).map(\.maxY).max() { frame.y = hit + 8 }
+        let oid = UUID()
+        session.append(ObjectFactory.text(words, at: frame.origin, in: region, width: width, oid: oid))
+        return oid
+    }
     /// 重なりのいちばん上・いちばん下へ。
     @discardableResult public func reorder(_ oid: UUID, toFront: Bool) -> [Op] {
         guard let region = composed.scene.regions.first(where: { $0.object(oid) != nil }) else { return [] }
