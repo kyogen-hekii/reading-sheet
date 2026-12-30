@@ -35,6 +35,9 @@ def _tokens(s: str) -> list[Item]:
         if s.startswith(("\\[[", "\\{{"), i):
             buffer.append(s[i + 1 : i + 3])
             i += 3
+        elif s[i] == "\\" and i + 1 < len(s) and s[i + 1] in "\\[{*_$｜《":
+            buffer.append(s[i + 1])
+            i += 2
         elif s.startswith("[[box:", i):
             push(Item("open", "[[box:", "box"))
             i += 6

@@ -17,6 +17,11 @@ final class SMDTests: XCTestCase {
     func testEscapes() {
         XCTAssertEqual(shown("\\[[box:語]]と\\{{v:}}"), "[[box:語]]と{{v:}}")
         XCTAssertEqual(SMDText("\\[[x").problems, [])
+        for s in ["a*b", "**太字**", "foo_bar__", "$5 と $6", "｜漢字《かんじ》", "[[box:x]]", "{{v:x}}", "C:\\x", "\\\\"] {
+            let escaped = s.map { "\\[{*_$｜《".contains($0) ? "\\\($0)" : String($0) }.joined(), t = SMDText(escaped)
+            XCTAssertEqual(t.display.string, s); XCTAssertEqual(t.quotable, s); XCTAssertEqual(t.problems, [], s)
+        }
+        XCTAssertEqual(shown("\\a と \\"), "\\a と \\")
     }
     func testUnclosedIsLiteralAndReported() {
         for s in ["[[box:語", "{{v:語", "**語", "__語", "$x"] {

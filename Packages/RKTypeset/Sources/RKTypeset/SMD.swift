@@ -34,6 +34,7 @@ public struct SMDText: Equatable, Sendable {
     /// 装飾を外した表示の文字列。`text` アンカーの `r` はこの上のスカラ値の範囲。
     public var display: Scalars { runs.flatMap(\.text) }
 
+    private static let marks = Scalars("\\[{*_$｜《")
     private enum Mark: Equatable { case box, voice, bold, under }
     private enum Token { case text, math, ruby(Scalars), cite(String), open(Mark), close(Mark), toggle(Mark) }
     private struct Item { var token: Token; var text: Scalars; var raw: Scalars; var live = false }
@@ -54,6 +55,8 @@ public struct SMDText: Equatable, Sendable {
         var i = 0
         while i < s.count {
             if at(i, "\\[[") || at(i, "\\{{") { buf += s[(i + 1)..<(i + 3)]; i += 3 }
+            // 記法に使う記号は、1 文字でもエスケープできる（貼り付けた文や声で書いた文を、そのまま出すため）
+            else if s[i] == "\\", i + 1 < s.count, Self.marks.contains(s[i + 1]) { buf.append(s[i + 1]); i += 2 }
             else if at(i, "[[box:") { mark(.open(.box), "[[box:"); i += 6 }
             else if at(i, "]]") { mark(.close(.box), "]]"); i += 2 }
             else if at(i, "{{v:") { mark(.open(.voice), "{{v:"); i += 4 }
