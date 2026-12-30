@@ -1,6 +1,6 @@
 #!/bin/sh
 # つないだ iPad に ReadingSheet を入れて、開く。
-# 前もって: Xcode → Settings → Accounts に Apple ID、Config/Local.xcconfig に Team ID、iPad は iPadOS 27 でデベロッパモードを入れておく。
+# 前もって: Xcode → Settings → Apple Accounts に Apple ID、Config/Local.xcconfig に Team ID、iPad は iPadOS 27 でデベロッパモードを入れておく。
 # 無料の Apple ID で入れたものは 7 日で開けなくなる。もう一度これを実行すれば、中身を残したまま入れ直せる。
 set -eu
 cd "$(dirname "$0")"

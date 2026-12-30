@@ -3,7 +3,7 @@
 - 作業日: 2026-12-29 〜
 - ブランチ: `mac-first-build`
 - **状態: Xcode 27.3 でビルドが通り、iPadOS 27.3 のシミュレータで主な操作が動く。実機にはまだ入れていない。**
-  残りは、iPad を iPadOS 27 にすることと、Xcode に Apple ID を入れること（どちらもユーザー）。
+  Xcode への Apple ID のサインインは済んだ（無料の個人用チーム）。残りは、iPad を iPadOS 27 にすること（ユーザー）と、入れて確かめること。
 
 ## 1. 確かめたこと
 
@@ -22,12 +22,14 @@ MacBook Air M3（16GB）、macOS 27.3.1、Xcode 27.3（27C47）、iPadOS 27.3 �
 ## 2. iPad に入れる手順
 
 1. **iPad を iPadOS 27 にする**（ユーザー）。設定 → 一般 → ソフトウェアアップデート。つないである iPad mini（A17 Pro）は、2026-12-30 の時点で 26.5。
-2. **Xcode → Settings → Accounts に Apple ID を入れる**（ユーザー）。特別な権限は使っていないので、無料の Apple ID でよい。その場合、入れたアプリは 7 日で開けなくなり、入れ直しが要る。
+2. **Xcode → Settings → Apple Accounts に Apple ID を入れる**（ユーザー）。特別な権限は使っていないので、無料の Apple ID でよい。その場合、入れたアプリは 7 日で開けなくなり、入れ直しが要る。
 3. `App/ReadingSheet/Config/Local.xcconfig` を作る（git には入らない）。
    ```
    RS_BUNDLE_PREFIX = <自分の逆ドメイン>
    DEVELOPMENT_TEAM = <Team ID>
    ```
+   2026-12-30 に、この Mac には作った。`RS_BUNDLE_PREFIX` を後で変えると iPad では別のアプリになり、端末の中に置いたノートは引き継がれない。
+   登録済みの iPad が無いと署名つきのビルドは「Your team has no devices」で止まる。iPad は、つないで `install-ipad.sh` を実行したときに登録される。
 4. つないで、ロックを外し、`App/ReadingSheet/install-ipad.sh` を実行する。初回は、iPad で次を求められる（ユーザー）。
    - 「このコンピュータを信頼しますか」
    - 設定 → プライバシーとセキュリティ → デベロッパモード
