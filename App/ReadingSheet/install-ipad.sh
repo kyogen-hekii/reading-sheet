@@ -27,4 +27,12 @@ xcodebuild -project ReadingSheet.xcodeproj -scheme ReadingSheet -destination "id
     -allowProvisioningUpdates -allowProvisioningDeviceRegistration -quiet build
 app="$build/Build/Products/Debug-iphoneos/ReadingSheet.app"
 xcrun devicectl device install app --device "$udid" "$app"
-xcrun devicectl device process launch --device "$udid" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+if ! xcrun devicectl device process launch --device "$udid" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" >"$work/launch.log" 2>&1; then
+    if grep -q 'explicitly trusted' "$work/launch.log"; then
+        echo "アプリは入りました。初めてのときは、iPad の 設定 → 一般 → VPN とデバイス管理 で開発元を信頼してから開いてください。"
+    else
+        cat "$work/launch.log" >&2
+        echo "アプリは入りましたが、開けませんでした。iPad のロックを外して、アイコンから開いてください。" >&2
+        exit 1
+    fi
+fi
