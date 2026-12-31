@@ -44,7 +44,7 @@ private func append(_ root: URL, _ path: String, _ text: String) throws {
 
     @Test func 追記ログの競合はop_idで両方残す() throws {
         let bare = try temp("remote.git"), a = try temp("ipad"), b = try temp("clone")
-        _ = try shell(["git", "init", "--bare", bare.path])
+        _ = try shell(["git", "init", "--bare", "--initial-branch=main", bare.path])
         let ops = "library/s.sheet/ops/dev/session.jsonl"
         let baseLine = #"{"id":"dev.session.1","body":{}"# + "\n"
         try write(a, "vault.json", #"{"format":"rs-vault/1","vault_id":"v"}"# + "\n")
@@ -68,7 +68,7 @@ private func append(_ root: URL, _ path: String, _ text: String) throws {
 
     @Test func 届かないときはcommitを残し_次回に送る() throws {
         let bare = try temp("remote.git"), root = try temp("vault"), missing = root.deletingLastPathComponent().appending(path: "missing.git")
-        _ = try shell(["git", "init", "--bare", bare.path])
+        _ = try shell(["git", "init", "--bare", "--initial-branch=main", bare.path])
         try write(root, "vault.json", #"{"format":"rs-vault/1","vault_id":"v"}"# + "\n")
         try write(root, "library/a.sheet/sheet.json", "{}\n")
         let first = try GitRepository(root: root).synchronize(remoteURL: bare.path, token: nil)
@@ -85,7 +85,7 @@ private func append(_ root: URL, _ path: String, _ text: String) throws {
     }
     @Test func 既にあるリモートへ新しい端末が足す() throws {
         let bare = try temp("remote.git"), a = try temp("ipad-a"), b = try temp("ipad-b")
-        _ = try shell(["git", "init", "--bare", bare.path])
+        _ = try shell(["git", "init", "--bare", "--initial-branch=main", bare.path])
         let marker = #"{"format":"rs-vault/1","vault_id":"v"}"# + "\n"
         try write(a, "vault.json", marker)
         try write(a, "library/s.sheet/ops/ipad-a/session.jsonl", #"{"id":"a.session.1"}"# + "\n")
@@ -101,7 +101,7 @@ private func append(_ root: URL, _ path: String, _ text: String) throws {
 
     @Test func 別のVaultのリモートには送らない() throws {
         let bare = try temp("remote.git"), a = try temp("ipad-a"), b = try temp("ipad-b")
-        _ = try shell(["git", "init", "--bare", bare.path])
+        _ = try shell(["git", "init", "--bare", "--initial-branch=main", bare.path])
         try write(a, "vault.json", #"{"format":"rs-vault/1","vault_id":"a"}"# + "\n")
         #expect(try GitRepository(root: a).synchronize(remoteURL: bare.path, token: nil).pushed)
 
@@ -153,8 +153,8 @@ private func append(_ root: URL, _ path: String, _ text: String) throws {
 
     @Test func 間違った送信先をやめて空のリポジトリにすると送れる() throws {
         let wrong = try temp("wrong.git"), empty = try temp("empty.git"), other = try temp("other"), root = try temp("vault")
-        _ = try shell(["git", "init", "--bare", wrong.path])
-        _ = try shell(["git", "init", "--bare", empty.path])
+        _ = try shell(["git", "init", "--bare", "--initial-branch=main", wrong.path])
+        _ = try shell(["git", "init", "--bare", "--initial-branch=main", empty.path])
         try write(other, "vault.json", #"{"format":"rs-vault/1","vault_id":"other"}"# + "\n")
         #expect(try GitRepository(root: other).synchronize(remoteURL: wrong.path, token: nil).pushed)
 
