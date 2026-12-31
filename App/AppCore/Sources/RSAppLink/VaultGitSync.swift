@@ -64,18 +64,24 @@ public final class VaultGitSync: @unchecked Sendable {
         let store = store, remote = remoteURL().trimmingCharacters(in: .whitespacesAndNewlines), auth = token()
         Task.detached(priority: .utility) { [self] in
             let report: GitSyncReport
+            var committed = false
+            var head: String?
             do {
                 guard let root = store.openedVault?.root else { throw GitError.invalidRepository }
                 let git = try GitRepository(root: root)
+                // 公開範囲の確認や通信ができなくても、書き込みの切れ目は先に端末内の履歴へ残す。
+                committed = try git.commitAll() != nil
+                head = git.headID
                 if remote.isEmpty {
-                    let commit = try git.commitAll()
-                    report = GitSyncReport(committed: commit != nil, merged: false, pushed: false, pendingPush: true, head: git.headID, problem: "GitHub リポジトリはまだ設定されていません")
+                    report = GitSyncReport(committed: committed, merged: false, pushed: false, pendingPush: true, head: head, problem: "GitHub リポジトリはまだ設定されていません")
                 } else {
                     try await ensurePrivateGitHub(remote: remote, token: auth)
-                    report = try git.synchronize(remoteURL: remote, token: auth)
+                    var synchronized = try git.synchronize(remoteURL: remote, token: auth)
+                    synchronized.committed = synchronized.committed || committed
+                    report = synchronized
                 }
             } catch {
-                report = GitSyncReport(committed: false, merged: false, pushed: false, pendingPush: true, head: nil, problem: describe(error))
+                report = GitSyncReport(committed: committed, merged: false, pushed: false, pendingPush: true, head: head, problem: describe(error))
             }
             finish(ticket, report: report)
         }
