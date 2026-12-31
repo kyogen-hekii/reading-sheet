@@ -215,6 +215,7 @@ import UIKit
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 if Task.isCancelled { break }
+                if let self, case .unreachable = self.bookDelivery.rootState { _ = self.bookDelivery.restore() }
                 await Task.detached(priority: .utility) { bookShelf.takeDeliveries() }.value
                 self?.onLibrary.send(())
             }
