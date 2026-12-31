@@ -12,6 +12,7 @@ import UIKit
 extension SheetViewController {
     func connectListening() {
         services.onPlayer.add(self) { [weak self] in self?.heard($0) }
+        services.onLibrary.add(self) { [weak self] in self?.retryFigureAssets() }
         services.onAudio.add(self) { [weak self] id, p in
             guard let self, self.preparing == id else { return }
             self.audioProgress = p
@@ -175,8 +176,11 @@ extension SheetViewController {
     @discardableResult private func picked(_ draft: PickDraft, figure: BookFigure? = nil, isQuiet: Bool = false) -> UUID? {
         guard !session.state.isReadOnly, session.state.region(draft.rid) != nil else { toast("この章の置き場所がシートにありません"); return nil }
         let had = session.state.objects.count, oid = document.pick(draft)
-        // 絵は後から届いてよい。帯には、先に札だけ出る。前回は図の実体を写せなかったときは、もう拾ってあっても写し直す。
-        if let figure, !session.state.assets.contains(where: { $0.src == figure.uri }) { Task { await keepAsset(figure) } }
+        // 絵は後から届いてよい。帯には、先に札だけ出る。asset の記録があっても実体は Vault 側だけのことがあるので、読めるときは端末にも写す。
+        if let figure {
+            pendingFigureAssets[figure.uri] = figure
+            Task { await keepAsset(figure) }
+        }
         if session.state.objects.count == had { if !isQuiet { toast("もう拾ってあります") }; return oid }
         targeting.recent = .init(target: .pick(rid: draft.rid, oid: oid), at: Date())
         flow.emit(FlowEvents.picked(oid, draft))
@@ -189,7 +193,12 @@ extension SheetViewController {
         guard let data = await Task.detached(operation: { try? Data(contentsOf: file) }).value, let sha = try? await session.writeAsset(data, ext: file.pathExtension),
               let info = Incoming.info(data, ext: file.pathExtension, sha256: sha, source: figure.uri) else { return nil }
         if !session.state.assets.contains(where: { $0.src == figure.uri }) { session.append([info.op], group: .automatic) }
+        pendingFigureAssets[figure.uri] = nil
         return info
+    }
+    /// 配送フォルダの走査が終わった。届かなかった間に拾った図の実体を写し直す。
+    private func retryFigureAssets() {
+        for figure in pendingFigureAssets.values { Task { await keepAsset(figure) } }
     }
     /// 図トレイの図を、シートの上に置く。
     func place(_ figure: BookFigure, at sheet: Point2D) {
