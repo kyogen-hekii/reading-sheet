@@ -175,12 +175,12 @@ extension SheetViewController {
     @discardableResult private func picked(_ draft: PickDraft, figure: BookFigure? = nil, isQuiet: Bool = false) -> UUID? {
         guard !session.state.isReadOnly, session.state.region(draft.rid) != nil else { toast("この章の置き場所がシートにありません"); return nil }
         let had = session.state.objects.count, oid = document.pick(draft)
+        // 絵は後から届いてよい。帯には、先に札だけ出る。前回は図の実体を写せなかったときは、もう拾ってあっても写し直す。
+        if let figure, !session.state.assets.contains(where: { $0.src == figure.uri }) { Task { await keepAsset(figure) } }
         if session.state.objects.count == had { if !isQuiet { toast("もう拾ってあります") }; return oid }
         targeting.recent = .init(target: .pick(rid: draft.rid, oid: oid), at: Date())
         flow.emit(FlowEvents.picked(oid, draft))
         if !isQuiet { toast("拾いました", action: Command("取り消す") { [weak self] in self?.undo() }) }
-        // 絵は後から届いてよい。帯には、先に札だけ出る。
-        if let figure { Task { await keepAsset(figure) } }
         return oid
     }
     /// 図の実体をシートの中に写す。本が消えても、図は残る。
