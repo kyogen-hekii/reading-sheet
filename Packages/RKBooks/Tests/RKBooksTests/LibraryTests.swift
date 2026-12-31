@@ -78,8 +78,24 @@ final class LibraryTests: XCTestCase {
         XCTAssertNoThrow(try library.importBook("b0042"))
         XCTAssertNotNil(vault.library().book("b0042"))
 
-        try FileManager.default.removeItem(at: vault.root.appending(path: "cache/b0042/figures/f0004-1.png"))
-        XCTAssertNil(vault.library().book("b0042"), "図の写しが欠けていても、取り込み直せば直る状態に戻す")
+        let figure = vault.root.appending(path: "cache/b0042/figures/f0004-1.png")
+        try FileManager.default.removeItem(at: figure)
+        XCTAssertNotNil(vault.library().book("b0042"), "共有に届くときは、欠けた図の写しを補う")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: figure.path))
+
+        // アプリ更新前のキャッシュ（図の写しが無い）でも、共有に届かない間は本文だけ開ける。
+        let aside = vault.root.appending(path: "books-away")
+        try FileManager.default.moveItem(at: vault.books, to: aside)
+        try FileManager.default.removeItem(at: figure)
+        let offline = vault.library()
+        XCTAssertNotNil(offline.book("b0042"))
+        XCTAssertTrue(offline.scan().isUnreachable)
+        XCTAssertEqual(try offline.resolve("kocr://b0042/b/3-1").text, "密閉した容器の中で、液体が蒸発できる圧力には限界がある。")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: figure.path))
+
+        try FileManager.default.moveItem(at: aside, to: vault.books)
+        XCTAssertNotNil(vault.library().book("b0042"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: figure.path), "共有に戻れば、図の写しを追って補う")
     }
 
     func testInvalidDeliveryIsNotImported() throws {

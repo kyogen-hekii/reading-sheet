@@ -139,10 +139,18 @@ public final class BookLibrary: @unchecked Sendable {
         try content.blocksData.write(to: work.appending(path: "blocks.jsonl"))
         try content.manifestData.write(to: work.appending(path: "delivery.json"))
         // 図だけは端末内へ写す。音声とページ画像は配送フォルダに残す（2027-01-01 の決定）。
+        // 検証した目録のハッシュに合うバイト列だけを書く。取り込みの途中で配送側が差し替わっても、本文と別の版の図を残さない。
         for path in Set(content.index.book.figures.map(\.file)).sorted() {
             let copy = work.appending(path: path)
             try manager.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if !manager.fileExists(atPath: copy.path) { try manager.copyItem(at: folder(bookID).appending(path: path), to: copy) }
+            let data = try Data(contentsOf: folder(bookID).appending(path: path), options: .mappedIfSafe)
+            let expected = content.index.manifest.file(path)?.sha256, actual = Digest.sha256Hex(data)
+            guard actual == expected else {
+                var report = DeliveryReport(manifest: content.index.manifest, problems: [])
+                report.problems.append(.init(.fileHash, file: path, expected: expected, actual: actual, "取り込みの途中で配送側のファイルが変わった"))
+                throw ImportError.notAcceptable(report)
+            }
+            try data.write(to: copy)
         }
         if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
         try manager.moveItem(at: work, to: target)
@@ -156,30 +164,41 @@ public final class BookLibrary: @unchecked Sendable {
         return imported
     }
 
-    /// 取り込んだ本。まだなら nil。
+    /// 取り込んだ本。まだなら nil。図の写しが無い古いキャッシュでも、本文は開ける。
     public func book(_ bookID: String) -> BookIndex? {
         guard KocrURI.isID(bookID) else { return nil }
         if let book = lock.withLock({ opened[bookID] }) { return book }
-        guard let book = loadCache(bookID) else { return nil }
-        lock.withLock { opened[bookID] = book }
-        return book
+        guard let loaded = loadCache(bookID) else { return nil }
+        // 図が足りない（アプリ更新前のキャッシュなど）ときは、共有に届くたびに補い直せるように、完了までは開きっぱなしにしない。
+        if loaded.figuresComplete { lock.withLock { opened[bookID] = loaded.book } }
+        return loaded.book
     }
 
-    /// 写しが欠けているか、取り込んだときのハッシュと合わなければ、取り込んでいないものとして扱う（もう一度取り込めば直る）。
-    private func loadCache(_ bookID: String) -> BookIndex? {
+    /// 本文の写しが欠けているか、取り込んだときのハッシュと合わなければ、取り込んでいないものとして扱う（もう一度取り込めば直る）。
+    /// 図の写しは、足りなければ配送フォルダから補う。共有に届かない間は図だけ読めないが、本文は無効にしない。
+    private func loadCache(_ bookID: String) -> (book: BookIndex, figuresComplete: Bool)? {
         func read(_ name: String) -> Data? { try? Data(contentsOf: cached(bookID, name)) }
         guard let manifestData = read("delivery.json"), let manifest = (try? JSONValue(parsing: manifestData)).flatMap({ try? DeliveryManifest(json: $0) }),
             let bookData = read("book.json"), Digest.sha256Hex(bookData) == manifest.file("book.json")?.sha256,
             let blocksData = read("blocks.jsonl"), Digest.sha256Hex(blocksData) == manifest.file("blocks.jsonl")?.sha256,
             let book = (try? JSONValue(parsing: bookData)).flatMap({ try? BookManifest(json: $0) })
         else { return nil }
+
+        var figuresComplete = true
         for figure in book.figures {
-            guard let size = (try? FileManager.default.attributesOfItem(atPath: cached(bookID, figure.file).path))?[.size] as? Int,
-                size == manifest.file(figure.file)?.bytes
-            else { return nil }
+            let target = cached(bookID, figure.file)
+            if let data = try? Data(contentsOf: target, options: .mappedIfSafe), Digest.sha256Hex(data) == manifest.file(figure.file)?.sha256 { continue }
+            guard let expected = manifest.file(figure.file)?.sha256,
+                let data = try? Data(contentsOf: folder(bookID).appending(path: figure.file), options: .mappedIfSafe),
+                Digest.sha256Hex(data) == expected
+            else { figuresComplete = false; continue }
+            do {
+                try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: target, options: .atomic)
+            } catch { figuresComplete = false }
         }
         let blocks = blocksData.split(separator: 0x0A).compactMap { line in (try? JSONValue(parsing: Data(line))).flatMap { try? Block(json: $0) } }
-        return BookIndex(directory: folder(bookID), figureDirectory: cache.appending(path: bookID), manifest: manifest, book: book, blocks: blocks)
+        return (BookIndex(directory: folder(bookID), figureDirectory: cache.appending(path: bookID), manifest: manifest, book: book, blocks: blocks), figuresComplete)
     }
 
     private func folder(_ bookID: String) -> URL { books.appending(path: bookID) }
