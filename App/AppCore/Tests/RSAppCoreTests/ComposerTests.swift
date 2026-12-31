@@ -68,6 +68,30 @@ private let first = doc("e1", [
         #expect(!r.planes.glyph.isEmpty)
     }
 
+    @Test func 図の拾いは拾った版の画像を使う() {
+        var d = Desk(), uri = "kocr://b0042/fig/f0041-1"
+        let oldSHA = String(repeating: "a", count: 64), newSHA = String(repeating: "b", count: 64)
+        d.put([.assetAdd(AssetAdd(sha256: oldSHA, ext: "png", bytes: 1, src: uri)), .assetAdd(AssetAdd(sha256: newSHA, ext: "png", bytes: 1, src: uri))])
+        d.put(ObjectFactory.pick(PickDraft(kind: .figure, source: uri, text: "古い説明", figure: uri, figureSHA256: oldSHA, rid: "r-ch01"), order: 0))
+        d.put(ObjectFactory.pick(PickDraft(kind: .figure, source: uri, text: "新しい説明", figure: uri, figureSHA256: newSHA, rid: "r-ch01"), order: 1))
+        d.resources.figures[uri] = newSHA
+        d.resources.assetSizes[oldSHA] = Size(100, 50); d.resources.assetSizes[newSHA] = Size(200, 100)
+        let images = d.region.planes.under.compactMap { item -> String? in if case .image(let asset, _, _, _) = item { asset } else { nil } }
+        #expect(images.count == 2 && Set(images) == [oldSHA, newSHA])
+    }
+
+    @Test func 同じ画像を別の図が使っても拾いには残る() {
+        var d = Desk(), oldURI = "kocr://b0042/fig/old", newURI = "kocr://b0042/fig/new"
+        let sha = String(repeating: "c", count: 64)
+        d.put([.assetAdd(AssetAdd(sha256: sha, ext: "png", bytes: 1, src: oldURI))])
+        d.put(ObjectFactory.pick(PickDraft(kind: .figure, source: oldURI, text: "消えた図", figure: oldURI, figureSHA256: sha, rid: "r-ch01"), order: 0))
+        d.put([.assetAdd(AssetAdd(sha256: sha, ext: "png", bytes: 1, src: newURI))])
+        d.resources.figures[newURI] = sha
+        d.resources.assetSizes[sha] = Size(100, 50)
+        let images = d.region.planes.under.compactMap { item -> String? in if case .image(let asset, _, _, _) = item { asset } else { nil } }
+        #expect(images == [sha])
+    }
+
     @Test func 実体が届いていない線は待つ() {
         var d = Desk(), sid = d.write(at: Point2D(40, 200))
         d.resources.ink[sid] = nil

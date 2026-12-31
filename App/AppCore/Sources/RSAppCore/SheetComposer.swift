@@ -212,7 +212,9 @@ public struct SheetComposer: Sendable {
             guard o.objectKind == .pick else { return StripItem(item: PickItem(oid, .card, size: size), object: o) }
             let kind = PickItem.Kind(rawValue: o.text("pk")) ?? .passage
             let figure = kind == .figure ? o.prop("fig")?.stringValue ?? o.text("src") : nil
-            return StripItem(item: PickItem(oid, kind == .card ? .passage : kind, text: o.text("text"), size: figure.flatMap { sizes[$0] }), object: o)
+            let stamped = o.prop("fsha")?.stringValue
+            let exactSize = stamped.flatMap { sizes["asset:" + $0] } ?? figure.flatMap { sizes[$0] }
+            return StripItem(item: PickItem(oid, kind == .card ? .passage : kind, text: o.text("text"), size: exactSize), object: o)
         }
         let picks = shown.filter { $0.objectKind == .pick }, cards = shown.filter { $0.objectKind != .pick }
         let ids = Set(picks.map(\.oid))
@@ -362,7 +364,8 @@ public struct SheetComposer: Sendable {
             let uri = item.object.prop("fig")?.stringValue ?? item.object.text("src")
             let textTop = f.lines.first.map { $0.frame.y - f.frame.y - styles.figure.captionGap } ?? box.height
             let picture = Rect2D(0, 0, box.width, textTop)
-            planes.under.append(resources.figures[uri].map { .image(asset: $0, picture, crop: nil, rotation: 0) } ?? .fill(picture, radius: 2, .placeholder))
+            let sha = item.object.prop("fsha")?.stringValue ?? resources.figures[uri]
+            planes.under.append(sha.map { .image(asset: $0, picture, crop: nil, rotation: 0) } ?? .fill(picture, radius: 2, .placeholder))
         } else {
             planes.under.append(.fill(box, radius: 4, .pickFill))
         }

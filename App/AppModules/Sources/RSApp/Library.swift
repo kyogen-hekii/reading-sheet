@@ -206,6 +206,7 @@ final class SettingsController: ListController {
         super.init(title: "設定")
         make = { [weak self] in self?.sections() ?? [] }
         services.onStorage.add(self) { [weak self] in if let self, self.isViewLoaded { self.reload() } }
+        services.onLibrary.add(self) { [weak self] in if let self, self.isViewLoaded { self.reload() } }
     }
     required init?(coder: NSCoder) { fatalError("コードからだけ作る") }
 
