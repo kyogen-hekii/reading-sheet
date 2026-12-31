@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import libgit2
 
@@ -222,12 +223,16 @@ public final class GitRepository {
 
     /// `.名前.icloud` があるときは実体が端末から退避されている。git には実体の削除に見えるので、そのまま commit しない。
     private func ensureNoCloudPlaceholders() throws {
-        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return }
+        let scanRoot = URL(fileURLWithPath: Self.realPath(root), isDirectory: true)
+        guard let enumerator = FileManager.default.enumerator(at: scanRoot, includingPropertiesForKeys: nil) else { return }
+        let booksRoot = scanRoot.appending(path: "books").path
         for case let url as URL in enumerator {
             if url.lastPathComponent == ".git" {
                 enumerator.skipDescendants()
                 continue
             }
+            if url.path == booksRoot { enumerator.skipDescendants(); continue }
+            if url.path.hasPrefix(booksRoot + "/") { continue }
             if url.lastPathComponent.hasSuffix(".icloud") { throw GitError.cloudFileEvicted }
         }
     }
@@ -446,6 +451,13 @@ public final class GitRepository {
         defer { git_blob_free(blob) }
         guard let bytes = git_blob_rawcontent(blob) else { return Data() }
         return Data(bytes: bytes, count: Int(git_blob_rawsize(blob)))
+    }
+
+
+    private static func realPath(_ url: URL) -> String {
+        guard let resolved = realpath(url.path, nil) else { return url.path }
+        defer { free(resolved) }
+        return String(cString: resolved)
     }
 
     private static func hex(_ oid: git_oid) -> String {

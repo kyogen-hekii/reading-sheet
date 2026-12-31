@@ -125,6 +125,16 @@ private func append(_ root: URL, _ path: String, _ text: String) throws {
         #expect(headFile == "{}\n")
     }
 
+    @Test func git対象外の本の退避では止まらない() throws {
+        let root = try temp("vault")
+        try write(root, "vault.json", #"{"format":"rs-vault/1","vault_id":"v"}"# + "\n")
+        try write(root, "library/a.sheet/sheet.json", "{}\n")
+        #expect(try GitRepository(root: root).commitAll() != nil)
+        try write(root, "books/b001/.blocks.jsonl.icloud", "")
+        try write(root, "library/a.sheet/ops/dev/session.jsonl", #"{"id":"dev.session.1"}"# + "\n")
+        #expect(try GitRepository(root: root).commitAll() != nil)
+    }
+
     @Test func main以外のbranchがあるリポジトリには送らない() throws {
         let bare = try temp("shared.git"), seed = try temp("seed"), root = try temp("vault")
         _ = try shell(["git", "init", "--bare", "--initial-branch=develop", bare.path])
