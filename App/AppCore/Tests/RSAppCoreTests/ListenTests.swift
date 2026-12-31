@@ -14,7 +14,7 @@ struct ListenTests {
             .init(key: .init(seq: 41, idx: 2), type: "figure", text: "図 3-1"),
             .init(key: .init(seq: 42, idx: 0), type: "text", text: "次の段落。"),
         ],
-        figures: [.init(id: "f0041-1", uri: "kocr://b0042/fig/f0041-1", caption: "蒸気圧曲線", image: URL(filePath: "/f.png"), key: .init(seq: 41, idx: 2))]))
+        figures: [.init(id: "f0041-1", uri: "kocr://b0042/fig/f0041-1", caption: "蒸気圧曲線", image: URL(filePath: "/f.png"), sha256: "abc123", key: .init(seq: 41, idx: 2))]))
 
     @Test("音声のファイル名は、読む文と声で決まる") func name() {
         let base = chapter.cacheName(.init())
@@ -35,7 +35,10 @@ struct ListenTests {
         #expect(chapter.pick(.term, at: .init(seq: 41, idx: 1), text: " 蒸気圧 ")?.text == "蒸気圧")
         #expect(chapter.pick(.term, at: .init(seq: 41, idx: 1)) == nil)
         let figure = try #require(chapter.pick(.figure, at: nil, figure: "f0041-1"))
-        #expect(figure.figure == "kocr://b0042/fig/f0041-1" && figure.text == "蒸気圧曲線")
+        #expect(figure.figure == "kocr://b0042/fig/f0041-1" && figure.text == "蒸気圧曲線" && figure.figureSHA256 == "abc123")
+        let ops = ObjectFactory.pick(figure, order: 0)
+        guard case .objAdd(let added) = ops.first else { Issue.record("pick は objAdd"); return }
+        #expect(added.props["fsha"]?.stringValue == "abc123")
         #expect(chapter.pick(.passage, at: .init(seq: 99, idx: 0)) == nil)
     }
 

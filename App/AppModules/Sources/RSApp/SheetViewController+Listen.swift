@@ -192,19 +192,20 @@ extension SheetViewController {
         if let expected = figure.sha256, Digest.sha256Hex(data) != expected { return nil }
         guard let sha = try? await session.writeAsset(data, ext: file.pathExtension),
               let info = Incoming.info(data, ext: file.pathExtension, sha256: sha, source: figure.uri) else { return nil }
-        if !session.state.assets.contains(where: { $0.src == figure.uri }) { session.append([info.op], group: .automatic) }
+        if !session.state.assets.contains(where: { $0.src == figure.uri && $0.sha256 == sha }) { session.append([info.op], group: .automatic) }
         return info
     }
     /// 配送フォルダの走査が終わった。届かなかった間に拾った図の実体を、シートに残っている拾いから写し直す。
     private func retryFigureAssets() {
         for object in session.state.objects where object.objectKind == .pick && object.text("pk") == "figure" {
             let uri = object.prop("fig")?.stringValue ?? object.text("src")
-            guard !uri.isEmpty, !hasAssetCopy(uri), let chapter = session.state.region(object.bornRegion)?.chapterID else { continue }
-            Task { await copyFigureAsset(uri, chapter: chapter, expectedSHA256: object.prop("fsha")?.stringValue) }
+            let expectedSHA256 = object.prop("fsha")?.stringValue
+            guard !uri.isEmpty, !hasAssetCopy(uri, expectedSHA256: expectedSHA256), let chapter = session.state.region(object.bornRegion)?.chapterID else { continue }
+            Task { await copyFigureAsset(uri, chapter: chapter, expectedSHA256: expectedSHA256) }
         }
     }
-    private func hasAssetCopy(_ uri: String) -> Bool {
-        guard let asset = session.state.assets.first(where: { $0.src == uri }) else { return false }
+    private func hasAssetCopy(_ uri: String, expectedSHA256: String?) -> Bool {
+        guard let asset = session.state.assets.first(where: { $0.src == uri && (expectedSHA256 == nil || $0.sha256 == expectedSHA256) }) else { return false }
         return FileManager.default.fileExists(atPath: session.assetURL(asset.sha256, ext: asset.ext).path)
     }
     private func copyFigureAsset(_ uri: String, chapter: String, expectedSHA256: String?) async {
