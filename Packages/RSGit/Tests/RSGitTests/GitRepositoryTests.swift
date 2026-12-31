@@ -113,4 +113,46 @@ private func append(_ root: URL, _ path: String, _ text: String) throws {
         #expect(remoteHead == aHead)
     }
 
+    @Test func 退避されたiCloudファイルは削除としてcommitしない() throws {
+        let root = try temp("vault")
+        try write(root, "vault.json", #"{"format":"rs-vault/1","vault_id":"v"}"# + "\n")
+        try write(root, "library/a.sheet/sheet.json", "{}\n")
+        #expect(try GitRepository(root: root).commitAll() != nil)
+        try FileManager.default.removeItem(at: root.appending(path: "library/a.sheet/sheet.json"))
+        try write(root, "library/a.sheet/.sheet.json.icloud", "")
+        #expect(throws: GitError.cloudFileEvicted) { try GitRepository(root: root).commitAll() }
+        let headFile = try shell(["git", "-C", root.path, "show", "HEAD:library/a.sheet/sheet.json"])
+        #expect(headFile == "{}\n")
+    }
+
+    @Test func main以外のbranchがあるリポジトリには送らない() throws {
+        let bare = try temp("shared.git"), seed = try temp("seed"), root = try temp("vault")
+        _ = try shell(["git", "init", "--bare", "--initial-branch=develop", bare.path])
+        _ = try shell(["git", "init", "--initial-branch=develop", seed.path])
+        try write(seed, "README.md", "shared\n")
+        _ = try shell(["git", "add", "README.md"], at: seed)
+        _ = try shell(["git", "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "seed"], at: seed)
+        _ = try shell(["git", "remote", "add", "origin", bare.path], at: seed)
+        _ = try shell(["git", "push", "origin", "develop"], at: seed)
+
+        try write(root, "vault.json", #"{"format":"rs-vault/1","vault_id":"v"}"# + "\n")
+        let report = try GitRepository(root: root).synchronize(remoteURL: bare.path, token: nil)
+        #expect(!report.pushed && report.pendingPush)
+        #expect(throws: GitError.self) { _ = try shell(["git", "--git-dir", bare.path, "rev-parse", "refs/heads/main"]) }
+    }
+
+    @Test func 間違った送信先をやめて空のリポジトリにすると送れる() throws {
+        let wrong = try temp("wrong.git"), empty = try temp("empty.git"), other = try temp("other"), root = try temp("vault")
+        _ = try shell(["git", "init", "--bare", wrong.path])
+        _ = try shell(["git", "init", "--bare", empty.path])
+        try write(other, "vault.json", #"{"format":"rs-vault/1","vault_id":"other"}"# + "\n")
+        #expect(try GitRepository(root: other).synchronize(remoteURL: wrong.path, token: nil).pushed)
+
+        try write(root, "vault.json", #"{"format":"rs-vault/1","vault_id":"mine"}"# + "\n")
+        let incompatible = try GitRepository(root: root).synchronize(remoteURL: wrong.path, token: nil)
+        #expect(!incompatible.pushed && incompatible.pendingPush)
+        let retry = try GitRepository(root: root).synchronize(remoteURL: empty.path, token: nil)
+        #expect(retry.pushed && !retry.pendingPush)
+    }
+
 }

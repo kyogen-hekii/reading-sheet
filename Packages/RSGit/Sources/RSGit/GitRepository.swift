@@ -5,6 +5,7 @@ public enum GitError: Error, Equatable, Sendable {
     case libgit2(operation: String, message: String)
     case invalidRepository
     case incompatibleVault
+    case cloudFileEvicted
 }
 
 public struct GitSyncReport: Equatable, Sendable {
@@ -21,7 +22,11 @@ public struct GitSyncReport: Equatable, Sendable {
 
 private final class AuthBox: @unchecked Sendable {
     let token: String?
+    private let lock = NSLock()
+    private var rejected: [String] = []
     init(_ token: String?) { self.token = token }
+    func reject(_ reference: String, _ status: String) { lock.withLock { rejected.append(reference + ": " + status) } }
+    var rejections: [String] { lock.withLock { rejected } }
 }
 
 private let credentialCallback: git_credential_acquire_cb = { out, _, usernameFromURL, allowedTypes, payload in
@@ -30,6 +35,13 @@ private let credentialCallback: git_credential_acquire_cb = { out, _, usernameFr
     guard allowedTypes & GIT_CREDENTIAL_USERPASS_PLAINTEXT.rawValue != 0, let token = auth.token, !token.isEmpty else { return 1 }
     let username = usernameFromURL.map { String(cString: $0) } ?? "x-access-token"
     return git_credential_userpass_plaintext_new(out, username, token)
+}
+
+private let pushUpdateCallback: git_push_update_reference_cb = { reference, status, payload in
+    guard let payload, let status, let reference else { return 0 }
+    let auth = Unmanaged<AuthBox>.fromOpaque(payload).takeUnretainedValue()
+    auth.reject(String(cString: reference), String(cString: status))
+    return 0
 }
 
 /// Vault の見えるフォルダを、その中の `.git` で管理する薄い包み。呼び出しは同時に 1 つに絞る。
@@ -79,6 +91,7 @@ public final class GitRepository {
     /// 作業木の変化を全部 commit する。変化が無ければ nil。
     @discardableResult public func commitAll(message: String = "ノートを保存") throws -> String? {
         try prepare()
+        try ensureNoCloudPlaceholders()
         var treeID = try stageAll()
         var head: OpaquePointer?
         var hasHead = false
@@ -104,6 +117,7 @@ public final class GitRepository {
             let remote = try configureRemote(url: remoteURL)
             defer { git_remote_free(remote) }
             try fetch(remote: remote, auth: auth)
+            try ensureDedicatedRemote(remote: remote, branch: "main")
             try ensureCompatibleVault(branch: "main")
             let merged = try mergeRemote(branch: "main")
             do {
@@ -185,6 +199,7 @@ public final class GitRepository {
             var options = git_fetch_options()
             try Self.check("fetch options", git_fetch_options_init(&options, UInt32(GIT_FETCH_OPTIONS_VERSION)))
             options.callbacks = callbacks
+            options.prune = GIT_FETCH_PRUNE
             try Self.check("fetch", git_remote_fetch(remote, nil, &options, "Reading Sheet"))
         }
     }
@@ -194,11 +209,55 @@ public final class GitRepository {
             var options = git_push_options()
             try Self.check("push options", git_push_options_init(&options, UInt32(GIT_PUSH_OPTIONS_VERSION)))
             options.callbacks = callbacks
+            options.callbacks.push_update_reference = pushUpdateCallback
             let spec = "refs/heads/\(branch):refs/heads/\(branch)"
             try spec.withGitArray { refs in
                 try Self.check("push", git_remote_push(remote, &refs, &options))
             }
         }
+        let rejected = auth.rejections
+        if !rejected.isEmpty { throw GitError.libgit2(operation: "push", message: rejected.joined(separator: "; ")) }
+    }
+
+
+    /// `.名前.icloud` があるときは実体が端末から退避されている。git には実体の削除に見えるので、そのまま commit しない。
+    private func ensureNoCloudPlaceholders() throws {
+        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return }
+        for case let url as URL in enumerator {
+            if url.lastPathComponent == ".git" {
+                enumerator.skipDescendants()
+                continue
+            }
+            if url.lastPathComponent.hasSuffix(".icloud") { throw GitError.cloudFileEvicted }
+        }
+    }
+
+    /// ノート専用の送り先だけを使う。履歴が無いか、`main` だけを持つリポジトリならよい。
+    /// それ以外の branch がある共有リポジトリへは、新しく `main` を作ってノートを見せない。
+    /// fetch は prune するので、ここに残る追跡参照はいまの remote のものである。
+    private func ensureDedicatedRemote(remote: OpaquePointer, branch: String) throws {
+        let names = try remoteTrackingNames()
+        let prefix = "refs/remotes/origin/"
+        for name in names {
+            guard name.hasPrefix(prefix) else { continue }
+            let short = String(name.dropFirst(prefix.count))
+            if short != "HEAD", short != branch { throw GitError.incompatibleVault }
+        }
+    }
+
+    private func remoteTrackingNames() throws -> [String] {
+        var iterator: UnsafeMutablePointer<git_reference_iterator>?
+        try Self.check("remote ref iterator", git_reference_iterator_glob_new(&iterator, repo, "refs/remotes/origin/*"))
+        defer { if let iterator { git_reference_iterator_free(iterator) } }
+        var names: [String] = []
+        while true {
+            var name: UnsafePointer<CChar>?
+            let status = git_reference_next_name(&name, iterator)
+            if status == GIT_ITEROVER.rawValue { break }
+            try Self.check("read remote ref", status)
+            if let name { names.append(String(cString: name)) }
+        }
+        return names
     }
 
     /// ほかの Vault や、ノート用でないリポジトリへは送らない。remote に履歴があれば `vault.json` の `vault_id` が同じことを確かめる。
