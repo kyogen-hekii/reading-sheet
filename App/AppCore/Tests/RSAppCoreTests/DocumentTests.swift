@@ -32,6 +32,16 @@ import Testing
         #expect(heard.count == 2 && heard[1] == nil && d.frame(of: oid) == nil)
     }
 
+    @Test func 図は版が違えば拾い直せる() async throws {
+        let (s, d) = try await open(); defer { ended() }
+        let uri = "kocr://b1/fig/f1"
+        let oldPick = PickDraft(kind: .figure, source: uri, text: "同じ説明", figure: uri, figureSHA256: String(repeating: "a", count: 64), rid: "r-ch01")
+        let newPick = PickDraft(kind: .figure, source: uri, text: "同じ説明", figure: uri, figureSHA256: String(repeating: "b", count: 64), rid: "r-ch01")
+        let first = d.pick(oldPick)
+        #expect(d.pick(oldPick) == first && s.state.objects.count == 1)
+        #expect(d.pick(newPick) != first && s.state.objects.count == 2)
+    }
+
     @Test func 版を採用すると印刷層が出て_1回のundoで戻る() async throws {
         let (s, d) = try await open(); defer { ended() }
         let e = try edition("e-20270101-000000-ch01-aaaa", [("b1", "液体が蒸発できる圧力には限界がある。"), ("b2", "温度だけで決まる。")], sheet: s.manifest.sheetID)

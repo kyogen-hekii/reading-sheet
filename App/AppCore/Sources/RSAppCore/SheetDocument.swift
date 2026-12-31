@@ -192,7 +192,9 @@ import RSObjectsCore
     /// - Returns: 作ったオブジェクト。同じものをもう拾ってあれば、それ
     @discardableResult public func pick(_ draft: PickDraft) -> UUID {
         let picks = session.state.objects.filter { $0.objectKind == .pick && session.state.effectiveAnchor(ofObject: $0.oid)?.rid == draft.rid }
-        if let same = picks.first(where: { $0.text("pk") == draft.kind.rawValue && $0.text("src") == draft.source && $0.text("text") == draft.text }) { return same.oid }
+        if let same = picks.first(where: {
+            $0.text("pk") == draft.kind.rawValue && $0.text("src") == draft.source && $0.text("text") == draft.text && $0.prop("fsha")?.stringValue == draft.figureSHA256
+        }) { return same.oid }
         let oid = UUID()
         session.append(ObjectFactory.pick(draft, order: picks.count, oid: oid))
         return oid
