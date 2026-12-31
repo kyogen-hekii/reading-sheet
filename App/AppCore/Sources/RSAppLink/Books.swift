@@ -155,7 +155,7 @@ public final class BookShelf: RSAppCore.BookSource, @unchecked Sendable {
                 blocks: book.paragraphs(inChapter: id).map { SpeechBlock(key: key($0.key), type: Self.speech($0.kind), text: book.text(of: $0)) },
                 figures: book.book.figures.filter { $0.chapterID == id }.map {
                     RSAppCore.BookFigure(id: $0.id, uri: KocrURI(bookID: bookID, .figure($0.id)).description, caption: RubyText($0.caption).display,
-                                         image: book.figureDirectory.appending(path: $0.file), key: key($0.anchor))
+                                         image: book.figureDirectory.appending(path: $0.file), sha256: book.manifest.file($0.file)?.sha256, key: key($0.anchor))
                 },
                 audio: file(chapter.audio), timing: file(chapter.timing))
         }.value

@@ -58,7 +58,7 @@ public struct ListenChapter: Equatable, Sendable {
         switch kind {
         case .figure:
             guard let figure, let f = content.figures.first(where: { $0.id == figure }) else { return nil }
-            return PickDraft(kind: .figure, source: f.uri, text: f.caption, figure: f.uri, rid: rid)
+            return PickDraft(kind: .figure, source: f.uri, text: f.caption, figure: f.uri, figureSHA256: f.sha256, rid: rid)
         case .term, .passage:
             guard let key, let block = block(key) else { return nil }
             let word = (kind == .term ? text ?? "" : text ?? block.text).trimmingCharacters(in: .whitespacesAndNewlines)

@@ -29,9 +29,11 @@ public struct PickDraft: Equatable, Sendable {
     public var text: String
     /// 図の URI
     public var figure: String?
+    /// 拾ったときの版の図のハッシュ
+    public var figureSHA256: String?
     public var rid: String
-    public init(kind: Kind, source: String, text: String, figure: String? = nil, rid: String) {
-        self.kind = kind; self.source = source; self.text = text; self.figure = figure; self.rid = rid
+    public init(kind: Kind, source: String, text: String, figure: String? = nil, figureSHA256: String? = nil, rid: String) {
+        self.kind = kind; self.source = source; self.text = text; self.figure = figure; self.figureSHA256 = figureSHA256; self.rid = rid
     }
 }
 
@@ -148,6 +150,7 @@ public enum ObjectFactory {
     public static func pick(_ draft: PickDraft, order: Int, oid: UUID = UUID()) -> [OpBody] {
         var props: JSONObject = ["pk": .string(draft.kind.rawValue), "src": .string(draft.source), "text": .string(draft.text), "state": "new"]
         if let figure = draft.figure { props["fig"] = .string(figure) }
+        if let sha = draft.figureSHA256 { props["fsha"] = .string(sha) }
         return [.objAdd(ObjectAdd(oid: oid, kind: "pick", rid: draft.rid, anchor: Anchor(.region(rid: draft.rid, band: .picks, x: 0, y: Double(order), eid: nil)),
                                   size: [0, 0], z: "a0", props: props))]
     }
