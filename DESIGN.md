@@ -1207,7 +1207,7 @@ Application Support/RSJournal/<vault_id>/
 
 **git による履歴と受け渡し**
 
-- Vault の根に `.git` を置き、アプリが操作する。Vault の根にある旧配置の `books/` だけを `/books/` として `.gitignore` に入れ（`library/` の下にあるユーザー の `books` フォルダは除外しない）、`.DS_Store`、`*.icloud` も除外し、本の本文・図・音声・ページ画像はノートのリポジトリに入れない。本の配送ルートは Vault の外にある。
+- Vault の根に `.git` を置き、アプリが操作する。Vault の根にある旧配置の `books/` だけを `/books/` として `.gitignore` に入れ（`library/` の下にあるユーザーの `books` フォルダは除外しない）、`.DS_Store`、`*.icloud` も除外し、本の本文・図・音声・ページ画像はノートのリポジトリに入れない。本の配送ルートは Vault の外にある。
 - 送り先はノート専用の空の GitHub private リポジトリ。アクセストークンは Keychain にだけ置き、Vault や設定ファイルには書かない。アプリは push する前に GitHub API で `private` を確かめ、公開か確かめられないリポジトリには送らない。`main` 以外のブランチを持つ既存の共有リポジトリにも送らない。remote に履歴があるときは、remote の `vault.json` と手元の `vault_id` が同じことを確かめる。
 - **commit の切れ目**: Vault への移し替えが成功した直後に、まずローカルで commit する。起動時・オンライン復帰・設定の「いま送る」でも同じことを行う。
 - **同期の順序**: commit → fetch → merge → push。push できなければ commit は残り、状態は「送り残し」になる。次の書き込みの切れ目、オンライン復帰、手動の指示でやり直す。通信や認証の失敗でファイルを書き換えたり、履歴を巻き戻したりしない。
