@@ -442,7 +442,7 @@ URL と取得日は付録 B に挙げる。主なもの:
 
 | 操作 | 出力・振る舞い | 実行文脈・制約 |
 |---|---|---|
-| `GitRepository(root)` | Vault を git リポジトリとして開く。無ければ初期化し、`.gitignore`（`books/`、`.DS_Store`、`*.icloud`）を用意する | 書き込みの切れ目に裏で行う。トークンは引数で渡し、リポジトリや設定ファイルに書かない |
+| `GitRepository(root)` | Vault を git リポジトリとして開く。無ければ初期化し、`.gitignore`（`/books/`、`.DS_Store`、`*.icloud`）を用意する | 書き込みの切れ目に裏で行う。トークンは引数で渡し、リポジトリや設定ファイルに書かない |
 | `commitAll(message)` | `commitID?`。変化が無ければ `nil`。`.icloud` の置き札があれば commit せず `cloudFileEvicted` | ネットワークが無くても必ず先に行い、書き込みの境目をローカルの履歴に残す |
 | `synchronize(remoteURL, token)` | `GitSyncReport { committed, merged, pushed, pendingPush, head, problem? }`。commit → fetch → merge → push。push できなければ commit を残して `pendingPush` | remote が GitHub のときは、呼び出し側が private であることを先に確かめる。`main` 以外のブランチを持つ既存リポジトリと、`vault_id` の違うリポジトリには送らない |
 | `merge`（内部） | `.jsonl` の競合は op の `id`（取れない行は行全体）で重複を除いて両方残す。それ以外は手元を残し、remote 側を `*.remote-<hash>` に残す | ユーザーのファイルを黙って消さない。競合の解決は決定論的 |
@@ -1207,7 +1207,7 @@ Application Support/RSJournal/<vault_id>/
 
 **git による履歴と受け渡し**
 
-- Vault の根に `.git` を置き、アプリが操作する。旧配置や誤って置かれた `books/`、`.DS_Store`、`*.icloud` は `.gitignore` に入れ、本の本文・図・音声・ページ画像はノートのリポジトリに入れない。本の配送ルートは Vault の外にある。
+- Vault の根に `.git` を置き、アプリが操作する。Vault の根にある旧配置の `books/` だけを `/books/` として `.gitignore` に入れ（`library/` の下にあるユーザー の `books` フォルダは除外しない）、`.DS_Store`、`*.icloud` も除外し、本の本文・図・音声・ページ画像はノートのリポジトリに入れない。本の配送ルートは Vault の外にある。
 - 送り先はノート専用の空の GitHub private リポジトリ。アクセストークンは Keychain にだけ置き、Vault や設定ファイルには書かない。アプリは push する前に GitHub API で `private` を確かめ、公開か確かめられないリポジトリには送らない。`main` 以外のブランチを持つ既存の共有リポジトリにも送らない。remote に履歴があるときは、remote の `vault.json` と手元の `vault_id` が同じことを確かめる。
 - **commit の切れ目**: Vault への移し替えが成功した直後に、まずローカルで commit する。起動時・オンライン復帰・設定の「いま送る」でも同じことを行う。
 - **同期の順序**: commit → fetch → merge → push。push できなければ commit は残り、状態は「送り残し」になる。次の書き込みの切れ目、オンライン復帰、手動の指示でやり直す。通信や認証の失敗でファイルを書き換えたり、履歴を巻き戻したりしない。
