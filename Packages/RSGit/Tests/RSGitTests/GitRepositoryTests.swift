@@ -35,11 +35,15 @@ private func append(_ root: URL, _ path: String, _ text: String) throws {
         try write(root, "vault.json", #"{"format":"rs-vault/1"}"# + "\n")
         try write(root, "library/a.sheet/sheet.json", "{}\n")
         try write(root, "books/b001/blocks.jsonl", "本は入れない\n")
+        try write(root, "library/books/note.txt", "ユーザーの books は残す\n")
+        try write(root, ".gitignore", "books/\n")
         let git = try GitRepository(root: root)
         #expect(try git.commitAll() != nil)
         #expect(try git.commitAll() == nil)
         let files = try shell(["git", "-C", root.path, "ls-tree", "-r", "--name-only", "HEAD"])
-        #expect(files.contains("library/a.sheet/sheet.json") && files.contains("vault.json") && !files.contains("books/b001/blocks.jsonl"))
+        #expect(files.contains("library/a.sheet/sheet.json") && files.contains("vault.json") && files.contains("library/books/note.txt") && !files.contains("books/b001/blocks.jsonl"))
+        let ignore = try String(contentsOf: root.appending(path: ".gitignore"), encoding: .utf8)
+        #expect(ignore.contains("/books/") && !ignore.split(separator: "\n").contains("books/"))
     }
 
     @Test func 追記ログの競合はop_idで両方残す() throws {

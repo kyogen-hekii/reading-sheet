@@ -79,9 +79,11 @@ public final class GitRepository {
     /// `.gitignore` を用意し、ブランチ `main` を指す。空でなければブランチは変えない。
     public func prepare() throws {
         let ignore = root.appending(path: ".gitignore")
-        let wanted = ["books/", ".DS_Store", "*.icloud"]
+        let wanted = ["/books/", ".DS_Store", "*.icloud"]
         let text = (try? String(contentsOf: ignore, encoding: .utf8)) ?? ""
         var lines = text.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
+        // 初期版が書いた `books/` は Vault の下のすべての books を外す。配送物は根だけなので、既存の利用でも置き換える。
+        lines.removeAll { $0 == "books/" }
         for line in wanted where !lines.contains(line) { lines.append(line) }
         if lines.map({ $0 + "\n" }).joined() != text {
             try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: ignore, options: .atomic)
