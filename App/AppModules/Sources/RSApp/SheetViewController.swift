@@ -109,8 +109,6 @@ struct Place {
     var chapters: [BookChapter] = []
     var chapterContents: [String: BookChapterContent] = [:]
     var chapterID: String?
-    /// 拾ったのに実体をまだシートへ写せていない図。配送フォルダが戻ったときの走査後に写し直す
-    var pendingFigureAssets: [String: BookFigure] = [:]
     var loadingChapter: Task<Void, Never>?
     /// 音声を作っている章と、その進み
     var preparing: String?
