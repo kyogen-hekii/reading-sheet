@@ -26,6 +26,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var readsNotes = SpeechScript.NoteReading.chapterEnd.rawValue
     /// 章末で止まるか、続けるか
     public var afterChapter = PlayerModel.AfterChapter.stop.rawValue
+    /// ノートの履歴を送る GitHub private リポジトリ（HTTPS）。トークンは Keychain にだけ置く
+    public var gitRemoteURL = ""
 
     public init() {}
 
@@ -37,7 +39,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         read(.hasFinishedSetup, \.hasFinishedSetup); read(.isDarkPaper, \.isDarkPaper); read(.allowsFinger, \.allowsFinger); read(.isReadOnly, \.isReadOnly)
         read(.docksPanel, \.docksPanel); read(.showsCost, \.showsCost); read(.keepsPointing, \.keepsPointing)
         read(.writeScale, \.writeScale); read(.speechRate, \.speechRate)
-        read(.voice, \.voice); read(.readsFigures, \.readsFigures); read(.readsNotes, \.readsNotes); read(.afterChapter, \.afterChapter)
+        read(.voice, \.voice); read(.readsFigures, \.readsFigures); read(.readsNotes, \.readsNotes); read(.afterChapter, \.afterChapter); read(.gitRemoteURL, \.gitRemoteURL)
         read(.favorites, \.favorites)
         writeScale = min(3.2, max(2.2, writeScale))
         speechRate = min(2, max(0.5, speechRate))

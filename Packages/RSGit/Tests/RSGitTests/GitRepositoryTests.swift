@@ -1,0 +1,116 @@
+import Foundation
+import Testing
+@testable import RSGit
+
+private func shell(_ arguments: [String], at cwd: URL? = nil) throws -> String {
+    let p = Process(), out = Pipe(), err = Pipe()
+    p.executableURL = URL(filePath: "/usr/bin/env"); p.arguments = arguments; p.standardOutput = out; p.standardError = err
+    if let cwd { p.currentDirectoryURL = cwd }
+    try p.run(); p.waitUntilExit()
+    let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    guard p.terminationStatus == 0 else { throw GitError.libgit2(operation: arguments.joined(separator: " "), message: String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "command failed") }
+    return text
+}
+
+private func temp(_ name: String) throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appending(path: "rsgit-\(UUID().uuidString)/\(name)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+private func write(_ root: URL, _ path: String, _ text: String) throws {
+    let url = root.appending(path: path)
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data(text.utf8).write(to: url, options: .atomic)
+}
+private func append(_ root: URL, _ path: String, _ text: String) throws {
+    let url = root.appending(path: path)
+    var data = (try? Data(contentsOf: url)) ?? Data()
+    data.append(Data(text.utf8))
+    try data.write(to: url, options: .atomic)
+}
+
+@Suite struct アプリ内git {
+    @Test func 変化をcommitして本は外す() throws {
+        let root = try temp("vault")
+        try write(root, "vault.json", #"{"format":"rs-vault/1"}"# + "\n")
+        try write(root, "library/a.sheet/sheet.json", "{}\n")
+        try write(root, "books/b001/blocks.jsonl", "本は入れない\n")
+        let git = try GitRepository(root: root)
+        #expect(try git.commitAll() != nil)
+        #expect(try git.commitAll() == nil)
+        let files = try shell(["git", "-C", root.path, "ls-tree", "-r", "--name-only", "HEAD"])
+        #expect(files.contains("library/a.sheet/sheet.json") && files.contains("vault.json") && !files.contains("books/b001/blocks.jsonl"))
+    }
+
+    @Test func 追記ログの競合はop_idで両方残す() throws {
+        let bare = try temp("remote.git"), a = try temp("ipad"), b = try temp("clone")
+        _ = try shell(["git", "init", "--bare", bare.path])
+        let ops = "library/s.sheet/ops/dev/session.jsonl"
+        let baseLine = #"{"id":"dev.session.1","body":{}"# + "\n"
+        try write(a, "vault.json", #"{"format":"rs-vault/1","vault_id":"v"}"# + "\n")
+        try write(a, ops, baseLine)
+        let first = try GitRepository(root: a)
+        let initial = try first.synchronize(remoteURL: bare.path, token: nil)
+        #expect(initial.pushed && !initial.pendingPush)
+
+        _ = try shell(["git", "clone", bare.path, b.path])
+        let localLine = #"{"id":"dev.session.2","body":{}"# + "\n", remoteLine = #"{"id":"dev.session.3","body":{}"# + "\n"
+        try append(a, ops, localLine)
+        try append(b, ops, remoteLine)
+        let second = try GitRepository(root: b).synchronize(remoteURL: bare.path, token: nil)
+        #expect(second.pushed)
+        let third = try GitRepository(root: a).synchronize(remoteURL: bare.path, token: nil)
+        #expect(third.merged && third.pushed && !third.pendingPush)
+        let merged = try String(contentsOf: a.appending(path: ops), encoding: .utf8)
+        #expect(merged.contains(#""dev.session.1""#) && merged.contains(#""dev.session.2""#) && merged.contains(#""dev.session.3""#))
+        #expect(merged.components(separatedBy: #""dev.session.1""#).count == 2)
+    }
+
+    @Test func 届かないときはcommitを残し_次回に送る() throws {
+        let bare = try temp("remote.git"), root = try temp("vault"), missing = root.deletingLastPathComponent().appending(path: "missing.git")
+        _ = try shell(["git", "init", "--bare", bare.path])
+        try write(root, "vault.json", #"{"format":"rs-vault/1","vault_id":"v"}"# + "\n")
+        try write(root, "library/a.sheet/sheet.json", "{}\n")
+        let first = try GitRepository(root: root).synchronize(remoteURL: bare.path, token: nil)
+        #expect(first.pushed)
+
+        try write(root, "library/a.sheet/ops/dev/session.jsonl", #"{"id":"dev.session.1"}"# + "\n")
+        let offline = try GitRepository(root: root).synchronize(remoteURL: missing.path, token: nil)
+        #expect(offline.committed && offline.pendingPush && !offline.pushed)
+        #expect(try shell(["git", "-C", root.path, "status", "--short"]).isEmpty)
+
+        let retry = try GitRepository(root: root).synchronize(remoteURL: bare.path, token: nil)
+        #expect(retry.pushed && !retry.pendingPush)
+        #expect(try shell(["git", "--git-dir", bare.path, "log", "--format=%s", "-1"]).contains("ノートを保存"))
+    }
+    @Test func 既にあるリモートへ新しい端末が足す() throws {
+        let bare = try temp("remote.git"), a = try temp("ipad-a"), b = try temp("ipad-b")
+        _ = try shell(["git", "init", "--bare", bare.path])
+        let marker = #"{"format":"rs-vault/1","vault_id":"v"}"# + "\n"
+        try write(a, "vault.json", marker)
+        try write(a, "library/s.sheet/ops/ipad-a/session.jsonl", #"{"id":"a.session.1"}"# + "\n")
+        #expect(try GitRepository(root: a).synchronize(remoteURL: bare.path, token: nil).pushed)
+
+        try write(b, "vault.json", marker)
+        try write(b, "library/s.sheet/ops/ipad-b/session.jsonl", #"{"id":"b.session.1"}"# + "\n")
+        let report = try GitRepository(root: b).synchronize(remoteURL: bare.path, token: nil)
+        #expect(report.pushed && !report.pendingPush)
+        #expect(FileManager.default.fileExists(atPath: b.appending(path: "library/s.sheet/ops/ipad-a/session.jsonl").path))
+        #expect(FileManager.default.fileExists(atPath: b.appending(path: "library/s.sheet/ops/ipad-b/session.jsonl").path))
+    }
+
+    @Test func 別のVaultのリモートには送らない() throws {
+        let bare = try temp("remote.git"), a = try temp("ipad-a"), b = try temp("ipad-b")
+        _ = try shell(["git", "init", "--bare", bare.path])
+        try write(a, "vault.json", #"{"format":"rs-vault/1","vault_id":"a"}"# + "\n")
+        #expect(try GitRepository(root: a).synchronize(remoteURL: bare.path, token: nil).pushed)
+
+        try write(b, "vault.json", #"{"format":"rs-vault/1","vault_id":"b"}"# + "\n")
+        let report = try GitRepository(root: b).synchronize(remoteURL: bare.path, token: nil)
+        #expect(!report.pushed && report.pendingPush)
+        let remoteHead = try shell(["git", "--git-dir", bare.path, "rev-parse", "refs/heads/main"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let aHead = try shell(["git", "-C", a.path, "rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(remoteHead == aHead)
+    }
+
+}

@@ -242,6 +242,9 @@ final class SettingsController: ListController {
         out.insert(RowSection("Claude", footer: KeyStore.isSet ? nil : "問いと清書を使うには、API キーを入れてください", [
             Row("API キーと予算", accessory: .open) { [weak self] in if let self { self.navigationController?.pushViewController(ClaudeSettingsController(self.services), animated: true) } },
         ]), at: 0)
+        out.insert(RowSection("ノートの履歴", footer: services.settings.gitRemoteURL.isEmpty ? "GitHub private リポジトリを決めると、書いたものの履歴を自動で送ります" : nil, [
+            Row("GitHub への保存", accessory: .open) { [weak self] in if let self { self.navigationController?.pushViewController(GitSettingsController(self.services), animated: true) } },
+        ]), at: 1)
         out.append(RowSection("このアプリ", [Row("端末の名前", accessory: .value(services.device))]))
         return out
     }
