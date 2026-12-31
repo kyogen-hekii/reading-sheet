@@ -12,6 +12,11 @@ public struct GitSyncStatus: Equatable, Sendable {
     public init() {}
 }
 
+private enum GitHubRemoteError: Error {
+    case notPrivate
+    case unverified
+}
+
 /// 書き込みの切れ目に、Vault の見えるフォルダを commit し、設定があれば GitHub へ push する。
 /// ネットワークや認証の失敗ではファイルを触らず、次の切れ目・オンライン復帰でやり直す。
 public final class VaultGitSync: @unchecked Sendable {
@@ -66,6 +71,7 @@ public final class VaultGitSync: @unchecked Sendable {
                     let commit = try git.commitAll()
                     report = GitSyncReport(committed: commit != nil, merged: false, pushed: false, pendingPush: true, head: git.headID, problem: "GitHub リポジトリはまだ設定されていません")
                 } else {
+                    try await ensurePrivateGitHub(remote: remote, token: auth)
                     report = try git.synchronize(remoteURL: remote, token: auth)
                 }
             } catch {
@@ -96,11 +102,37 @@ public final class VaultGitSync: @unchecked Sendable {
         if let next { run(next) }
     }
 
+    /// `https://github.com/<owner>/<repo>.git` が private であることを、送る前に GitHub API で確かめる。
+    /// 確かめられないときは送らない。間違って公開リポジトリを指定したときに、ノートを出さないためである。
+    private func ensurePrivateGitHub(remote: String, token: String?) async throws {
+        guard let url = URL(string: remote), url.scheme == "https", url.host == "github.com" else { return }
+        var path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if path.hasSuffix(".git") { path.removeLast(4) }
+        let parts = path.split(separator: "/").map(String.init)
+        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return }
+        guard let token, !token.isEmpty, let api = URL(string: "https://api.github.com/repos/" + parts[0] + "/" + parts[1]) else { throw GitHubRemoteError.unverified }
+        var request = URLRequest(url: api)
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("ReadingSheet", forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await URLSession.shared.data(for: request), let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let isPrivate = object["private"] as? Bool
+        else { throw GitHubRemoteError.unverified }
+        guard isPrivate else { throw GitHubRemoteError.notPrivate }
+    }
+
     private func describe(_ error: Error) -> String {
+        if let error = error as? GitHubRemoteError {
+            switch error {
+            case .notPrivate: return "GitHub リポジトリが公開になっています。ノート専用の private リポジトリを選んでください"
+            case .unverified: return "GitHub リポジトリが private か確かめられませんでした。URL・トークン・ネットワークを確かめてください"
+            }
+        }
         switch error as? GitError {
         case .libgit2(let operation, let message): return operation + ": " + message
         case .incompatibleVault: return "GitHub リポジトリが、このノートの Vault と違います。ノート専用の空の private リポジトリを選んでください"
         case .invalidRepository: return "保存場所を git のリポジトリとして開けませんでした"
+        case .cloudFileEvicted: return "保存場所に、クラウドへ退避されたファイルがあります。ファイルを端末へ取り寄せてから送り直します"
         case nil: return "\(error)"
         }
     }
