@@ -4,11 +4,11 @@ import RSSearch
 
 /// 配送の受け口。走査・取り込み・出典の解決・本の中の検索を受け持つ（§3.4 の RKBooks、§8）。
 ///
-/// 取り込むと、本文（delivery.json・book.json・blocks.jsonl）を手元のキャッシュに写す。再配送で `books/` の中身が入れ替わっても、
-/// ユーザーが更新を適用するまでは前の本文を使い続けるためである（§8.7）。図・音声・ページの画像は大きいので写さず、
-/// 配送フォルダのものを読む。シートに貼った図はアセットに複製されるので、差し替わっても影響しない（§8.5）。
+/// 取り込むと、本文（delivery.json・book.json・blocks.jsonl）と図を手元のキャッシュに写す。再配送で `books/` の中身が入れ替わっても、
+/// ユーザーが更新を適用するまでは前の本文を使い続けるためである（§8.7）。音声とページの画像は大きいので写さず、
+/// 配送フォルダのものを読む。図は読書体験の本体なので、共有に届かないときも開けるようにする（2027-01-01 の決定）。
 public final class BookLibrary: @unchecked Sendable {
-    /// Vault の `books/`
+    /// 配送ルート（`books/<book_id>/` の親）。ノートの Vault とは別に、SMB 共有のフォルダを指せる
     public let books: URL
     private let cache: URL
     private let search: SearchIndex
@@ -38,15 +38,38 @@ public final class BookLibrary: @unchecked Sendable {
         case invalid(DeliveryReport)
     }
 
+    public struct ScannedDelivery: Equatable, Sendable {
+        public var bookID: String
+        public var state: State
+        public init(bookID: String, state: State) { self.bookID = bookID; self.state = state }
+    }
+
+    /// 配送ルートを見た結果。SMB では「共有が空」と「サーバー・ネットワーク・権限の失敗で届かない」を分ける。
+    public enum ScanResult: Equatable, Sendable {
+        /// ルートを列挙できない。取り込み済みの本文と図はキャッシュから開けるが、新しい配送と更新は分からない
+        case unreachable
+        /// ルートを列挙できた。配送が 1 件も無ければ「空の共有」
+        case available([ScannedDelivery])
+
+        public var deliveries: [ScannedDelivery] {
+            switch self {
+            case .unreachable: []
+            case .available(let deliveries): deliveries
+            }
+        }
+        public var isUnreachable: Bool { if case .unreachable = self { return true }; return false }
+    }
+
     /// 全部の配送フォルダを見る（§3.4 の `scan()` の `newDeliveries`・`updatedDeliveries` の元）。
-    public func scan() -> [(bookID: String, state: State)] {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: books.path)) ?? []
-        return names.sorted().compactMap { name in
+    public func scan() -> ScanResult {
+        let names: [String]
+        do { names = try FileManager.default.contentsOfDirectory(atPath: books.path) } catch { return .unreachable }
+        return .available(names.sorted().compactMap { name in
             var isDirectory: ObjCBool = false
             guard !name.hasPrefix("."), FileManager.default.fileExists(atPath: folder(name).path, isDirectory: &isDirectory), isDirectory.boolValue
             else { return nil }
-            return (name, state(of: name))
-        }
+            return ScannedDelivery(bookID: name, state: state(of: name))
+        })
     }
 
     public func state(of bookID: String) -> State {
@@ -115,36 +138,67 @@ public final class BookLibrary: @unchecked Sendable {
         try content.bookData.write(to: work.appending(path: "book.json"))
         try content.blocksData.write(to: work.appending(path: "blocks.jsonl"))
         try content.manifestData.write(to: work.appending(path: "delivery.json"))
+        // 図だけは端末内へ写す。音声とページ画像は配送フォルダに残す（2027-01-01 の決定）。
+        // 検証した目録のハッシュに合うバイト列だけを書く。取り込みの途中で配送側が差し替わっても、本文と別の版の図を残さない。
+        for path in Set(content.index.book.figures.map(\.file)).sorted() {
+            let copy = work.appending(path: path)
+            try manager.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let data = try Data(contentsOf: folder(bookID).appending(path: path), options: .mappedIfSafe)
+            let expected = content.index.manifest.file(path)?.sha256, actual = Digest.sha256Hex(data)
+            guard actual == expected else {
+                var report = DeliveryReport(manifest: content.index.manifest, problems: [])
+                report.problems.append(.init(.fileHash, file: path, expected: expected, actual: actual, "取り込みの途中で配送側のファイルが変わった"))
+                throw ImportError.notAcceptable(report)
+            }
+            try data.write(to: copy)
+        }
         if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
         try manager.moveItem(at: work, to: target)
 
+        let imported = BookIndex(directory: folder(bookID), figureDirectory: target, manifest: content.index.manifest, book: content.index.book, blocks: content.index.blocks)
         lock.withLock {
-            opened[bookID] = content.index
+            opened[bookID] = imported
             rejected[bookID] = nil
         }
-        try index(content.index, manifest: content.manifestData)
-        return content.index
+        try index(imported, manifest: content.manifestData)
+        return imported
     }
 
-    /// 取り込んだ本。まだなら nil。
+    /// 取り込んだ本。まだなら nil。図の写しが無い古いキャッシュでも、本文は開ける。
     public func book(_ bookID: String) -> BookIndex? {
         guard KocrURI.isID(bookID) else { return nil }
         if let book = lock.withLock({ opened[bookID] }) { return book }
-        guard let book = loadCache(bookID) else { return nil }
-        lock.withLock { opened[bookID] = book }
-        return book
+        guard let loaded = loadCache(bookID) else { return nil }
+        // 図が足りない（アプリ更新前のキャッシュなど）ときは、共有に届くたびに補い直せるように、完了までは開きっぱなしにしない。
+        if loaded.figuresComplete { lock.withLock { opened[bookID] = loaded.book } }
+        return loaded.book
     }
 
-    /// 写しが欠けているか、取り込んだときのハッシュと合わなければ、取り込んでいないものとして扱う（もう一度取り込めば直る）。
-    private func loadCache(_ bookID: String) -> BookIndex? {
+    /// 本文の写しが欠けているか、取り込んだときのハッシュと合わなければ、取り込んでいないものとして扱う（もう一度取り込めば直る）。
+    /// 図の写しは、足りなければ配送フォルダから補う。共有に届かない間は図だけ読めないが、本文は無効にしない。
+    private func loadCache(_ bookID: String) -> (book: BookIndex, figuresComplete: Bool)? {
         func read(_ name: String) -> Data? { try? Data(contentsOf: cached(bookID, name)) }
         guard let manifestData = read("delivery.json"), let manifest = (try? JSONValue(parsing: manifestData)).flatMap({ try? DeliveryManifest(json: $0) }),
             let bookData = read("book.json"), Digest.sha256Hex(bookData) == manifest.file("book.json")?.sha256,
             let blocksData = read("blocks.jsonl"), Digest.sha256Hex(blocksData) == manifest.file("blocks.jsonl")?.sha256,
             let book = (try? JSONValue(parsing: bookData)).flatMap({ try? BookManifest(json: $0) })
         else { return nil }
+
+        var figuresComplete = true
+        for figure in book.figures {
+            let target = cached(bookID, figure.file)
+            if let data = try? Data(contentsOf: target, options: .mappedIfSafe), Digest.sha256Hex(data) == manifest.file(figure.file)?.sha256 { continue }
+            guard let expected = manifest.file(figure.file)?.sha256,
+                let data = try? Data(contentsOf: folder(bookID).appending(path: figure.file), options: .mappedIfSafe),
+                Digest.sha256Hex(data) == expected
+            else { figuresComplete = false; continue }
+            do {
+                try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: target, options: .atomic)
+            } catch { figuresComplete = false }
+        }
         let blocks = blocksData.split(separator: 0x0A).compactMap { line in (try? JSONValue(parsing: Data(line))).flatMap { try? Block(json: $0) } }
-        return BookIndex(directory: folder(bookID), manifest: manifest, book: book, blocks: blocks)
+        return (BookIndex(directory: folder(bookID), figureDirectory: cache.appending(path: bookID), manifest: manifest, book: book, blocks: blocks), figuresComplete)
     }
 
     private func folder(_ bookID: String) -> URL { books.appending(path: bookID) }
@@ -164,6 +218,13 @@ public final class BookLibrary: @unchecked Sendable {
     /// 索引に入れる文の作り方を変えたら上げる。
     private static let documentsVersion = 1
     private static func owner(_ bookID: String) -> String { "book:" + bookID }
+
+    /// 端末内キャッシュに取り込み済みの本。配送ルートに届かないときも、棚にはこれを出す。
+    public func importedBooks() -> [BookIndex] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: cache.path)) ?? []).sorted().compactMap { name in
+            name.hasPrefix(".") ? nil : book(name)
+        }
+    }
 
     /// 索引が作り直されていたら、取り込んである本を入れ直す。起動した後に裏で呼ぶ。
     public func refreshIndex() throws {

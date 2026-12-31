@@ -35,6 +35,8 @@ import UIKit
     /// シートと本の置き場所（§4.20）。選ぶ前は端末の中、選んだ後は iCloud Drive のフォルダ
     let storage: Storage
     let bookShelf: BookShelf
+    /// Files で選んだ本の配送ルート（SMB 共有）
+    let bookDelivery: BookDelivery
     /// PDF 文書の置き場所。いまは端末の中だけ
     let store: JournalStore
     let shelf: PatternShelf
@@ -86,6 +88,8 @@ import UIKit
     private var open: [String: Open] = [:]
     private struct Open { weak var session: (any SheetSession)? }
     private var opening: [String: Task<any SheetSession, any Error>] = [:]
+    /// 本の配送ルートを、前に出ている間だけ定期的に見る
+    private var bookScanning: Task<Void, Never>?
 
     private init() {
         let fm = FileManager.default
@@ -100,9 +104,11 @@ import UIKit
         settingsFile = LocalFile(local.appending(path: "settings.json")); launchFile = LocalFile(local.appending(path: "launch_state.json"))
         settings = settingsFile.load() ?? AppSettings()
         store = JournalStore(applicationSupport: support, vaultID: "local")
+        let delivery = BookDelivery(file: LocalFile(local.appending(path: "book_delivery.json")))
+        bookDelivery = delivery
         do {
             storage = try Storage(support: support, device: device, coordinator: FileCoordination(), resolver: resolver)
-            bookShelf = try BookShelf(storage)
+            bookShelf = try BookShelf(storage, deliveryRoot: { [delivery] in delivery.rootState })
         } catch {
             // 端末の中に 1 つもファイルを作れない。書いたものを残せないまま動かすより、止める。
             fatalError("保存の用意ができない: \(error)")
@@ -134,6 +140,7 @@ import UIKit
             }
         }
         network.start(queue: DispatchQueue(label: "rs.network"))
+        _ = bookDelivery.restore()
         startStorage()
     }
 
@@ -187,14 +194,52 @@ import UIKit
             // 起動したときに届かなかったフォルダは、前に出るたびに開き直す。
             if !storage.status.isReachable { startStorage(); await starting?.value }
             guard isInForeground else { return }
+            if case .unreachable = bookDelivery.rootState { _ = bookDelivery.restore() }
+            startBookScanning()
             storage.enterForeground { [weak self] changes in Task { @MainActor in self?.arrived(changes) } }
         }
     }
     /// 全部の窓が裏に回った。書き残しをジャーナルに書き、保存場所へ移し終えるまで待つ。
     func enterBackground() async {
         isInForeground = false
+        bookScanning?.cancel()
+        bookScanning = nil
         await storage.enterBackground()
         onStorage.send(())
+    }
+
+    /// SMB 共有は保存場所の走査に載らないので、前に出ている間だけ 1 分ごとに見る。
+    private func startBookScanning() {
+        guard bookScanning == nil else { return }
+        bookScanning = Task { [weak self, bookShelf] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                if Task.isCancelled { break }
+                if let self, case .unreachable = self.bookDelivery.rootState { _ = self.bookDelivery.restore() }
+                await Task.detached(priority: .utility) { bookShelf.takeDeliveries() }.value
+                self?.onLibrary.send(())
+            }
+        }
+    }
+
+    /// 本の配送フォルダを選ぶ。成功するとすぐ取り込みを始める。
+    @discardableResult
+    func chooseBookDelivery(_ url: URL) -> String? {
+        do {
+            try bookDelivery.choose(url)
+            arrived(ChangeSet(), isFirst: true)
+            onStorage.send(())
+            return nil
+        } catch {
+            return "本のフォルダを開けませんでした（\(error)）"
+        }
+    }
+
+    var bookDeliveryName: String? { bookDelivery.displayName }
+    var bookDeliveryHasSelection: Bool { bookDelivery.hasSelection }
+    var bookDeliveryIsUnreachable: Bool {
+        if case .unreachable = bookDelivery.rootState { return true }
+        return bookShelf.isDeliveryUnreachable
     }
 
     /// 保存場所を選ぶ。開いているシートを閉じ、これまでの分を移してから、開き直す。

@@ -3,8 +3,10 @@ import RSFormat
 
 /// 取り込んだ本 1 冊を引くための索引（§3.4）。`seq-idx` でブロック、`fig_id` で図、章でその範囲を引く。
 public struct BookIndex: Sendable {
-    /// 配送フォルダ。図・音声・ページの画像はここから読む（取り込みで複製しない）
+    /// 配送フォルダ。音声とページの画像はここから読む（取り込みで複製しない）
     public let directory: URL
+    /// 図の写しのフォルダ。取り込み済みなら端末内キャッシュ、検証中の仮の索引なら配送フォルダ
+    public let figureDirectory: URL
     public let manifest: DeliveryManifest
     public let book: BookManifest
     /// 本文の順。ページをまたいだ続きの部分も含む
@@ -19,8 +21,9 @@ public struct BookIndex: Sendable {
     private let figures: [String: BookManifest.Figure]
     private let chapters: [String: BookManifest.Chapter]
 
-    init(directory: URL, manifest: DeliveryManifest, book: BookManifest, blocks: [Block]) {
+    init(directory: URL, figureDirectory: URL? = nil, manifest: DeliveryManifest, book: BookManifest, blocks: [Block]) {
         self.directory = directory
+        self.figureDirectory = figureDirectory ?? directory
         self.manifest = manifest
         self.book = book
         let sorted = blocks.sorted { $0.key < $1.key }
@@ -110,13 +113,13 @@ extension BookIndex {
             let figure = block.figureID.flatMap(figure)
             return Source(
                 uri: KocrURI(bookID: bookID, .block(block.key)), kind: .block(block.kind), text: text(of: block),
-                internalText: figure?.internalText, imageURL: figure.map { directory.appending(path: $0.file) }, chapterID: block.chapterID,
+                internalText: figure?.internalText, imageURL: figure.map { figureDirectory.appending(path: $0.file) }, chapterID: block.chapterID,
                 loc: .init(seq: block.key.seq, idx: block.key.idx, printedPage: block.printedPage))
         case .figure(let id):
             guard let figure = figure(id) else { throw .notFound(uri) }
             return Source(
                 uri: uri, kind: .figure, text: figure.caption, internalText: figure.internalText,
-                imageURL: directory.appending(path: figure.file), chapterID: figure.chapterID,
+                imageURL: figureDirectory.appending(path: figure.file), chapterID: figure.chapterID,
                 loc: .init(seq: figure.seq, printedPage: printedPage(figure.seq)))
         case .chapter(let id):
             guard let chapter = chapter(id) else { throw .notFound(uri) }

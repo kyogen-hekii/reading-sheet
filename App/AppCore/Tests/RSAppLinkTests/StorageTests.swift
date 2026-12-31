@@ -222,15 +222,12 @@ extension SheetState {
     @Test func 届くとシートができて_読み上げと図の一覧が使える() async throws {
         let pad = Pad(), storage = try await pad.launch(), folder = pad.folder("iCloud")
         try await storage.choose(.folder(folder))
-        let books = try BookShelf(storage)
+        let share = pad.folder("SMB").appending(path: "books")
+        let books = try BookShelf(storage, deliveryRoot: { .external(share) })
         #expect(await books.shelf().isEmpty)
-        try FileManager.default.createDirectory(at: folder.appending(path: "books"), withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: Self.sample, to: folder.appending(path: "books/b0042"))
-        let changes = try storage.store.scan()
-        #expect(changes.newDeliveries.map(\.bookID) == ["b0042"])
-        #expect(books.takeDeliveries(changes) == ["b0042"] && books.takeDeliveries(changes).isEmpty)
-        // 取り込み終えたので、もう知らせない。
-        #expect(try storage.store.scan().newDeliveries.isEmpty)
+        try FileManager.default.createDirectory(at: share, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: Self.sample, to: share.appending(path: "b0042"))
+        #expect(books.takeDeliveries() == ["b0042"] && books.takeDeliveries().isEmpty)
 
         let shelf = await books.shelf(), chapters = await books.chapters(of: "b0042")
         #expect(shelf.map(\.id) == ["b0042"] && shelf[0].arrival == .ready && shelf[0].title != "b0042" && !chapters.isEmpty)
@@ -255,7 +252,8 @@ extension SheetState {
     }
 
     @Test func 受信中と壊れた本は_開けないと分かる() async throws {
-        let pad = Pad(), storage = try await pad.launch(), books = try BookShelf(storage), folder = storage.localRoot.appending(path: "books")
+        let pad = Pad(), storage = try await pad.launch(), folder = storage.localRoot.appending(path: "books")
+        let books = try BookShelf(storage, deliveryRoot: { .external(folder) })
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: Self.sample, to: folder.appending(path: "b0042"))
         let text = folder.appending(path: "b0042/blocks.jsonl"), good = try Data(contentsOf: text)
@@ -270,5 +268,20 @@ extension SheetState {
         try good.write(to: text)
         #expect(books.takeDeliveries() == ["b0042"])
         #expect(await books.shelf().map(\.arrival) == [.ready])
+    }
+
+    @Test func 共有が消えても取り込んだ本と図は開ける() async throws {
+        let pad = Pad(), storage = try await pad.launch(), share = pad.folder("SMB").appending(path: "books")
+        let books = try BookShelf(storage, deliveryRoot: { .external(share) })
+        try FileManager.default.createDirectory(at: share, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: Self.sample, to: share.appending(path: "b0042"))
+        #expect(books.takeDeliveries() == ["b0042"])
+
+        try FileManager.default.removeItem(at: share)
+        #expect(await books.shelf().map(\.id) == ["b0042"])
+        #expect(books.isDeliveryUnreachable)
+        let chapters = await books.chapters(of: "b0042")
+        let content = try #require(await books.content(of: "b0042", chapter: chapters[0].id))
+        #expect(content.figures.allSatisfy { Files.exists($0.image) })
     }
 }
