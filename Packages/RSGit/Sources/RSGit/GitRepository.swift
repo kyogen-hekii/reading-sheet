@@ -81,7 +81,8 @@ public final class GitRepository {
         let ignore = root.appending(path: ".gitignore")
         let wanted = ["/books/", ".DS_Store", "*.icloud"]
         let text = (try? String(contentsOf: ignore, encoding: .utf8)) ?? ""
-        var lines = text.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
+        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        var lines = normalized.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
         // 初期版が書いた `books/` は Vault の下のすべての books を外す。配送物は根だけなので、既存の利用でも置き換える。
         lines.removeAll { $0 == "books/" }
         for line in wanted where !lines.contains(line) { lines.append(line) }

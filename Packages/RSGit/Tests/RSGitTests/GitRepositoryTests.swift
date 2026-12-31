@@ -36,7 +36,7 @@ private func append(_ root: URL, _ path: String, _ text: String) throws {
         try write(root, "library/a.sheet/sheet.json", "{}\n")
         try write(root, "books/b001/blocks.jsonl", "本は入れない\n")
         try write(root, "library/books/note.txt", "ユーザーの books は残す\n")
-        try write(root, ".gitignore", "books/\n")
+        try write(root, ".gitignore", "books/\r\n")
         let git = try GitRepository(root: root)
         #expect(try git.commitAll() != nil)
         #expect(try git.commitAll() == nil)
