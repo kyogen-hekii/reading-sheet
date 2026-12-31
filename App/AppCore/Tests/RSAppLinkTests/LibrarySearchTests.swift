@@ -10,7 +10,8 @@ import Testing
 
 @MainActor @Suite(.timeLimit(.minutes(1))) struct 全体の検索 {
     private func shelf(_ storage: Storage) throws -> BookShelf {
-        let shelf = try BookShelf(storage), books = storage.localRoot.appending(path: "books")
+        let books = storage.localRoot.appending(path: "books")
+        let shelf = try BookShelf(storage, deliveryRoot: { .external(books) })
         try FileManager.default.createDirectory(at: books, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: URL(filePath: #filePath).appending(path: "../../../../../Packages/RKBooks/Tests/RKBooksTests/Fixtures/b0042").standardizedFileURL, to: books.appending(path: "b0042"))
         shelf.takeDeliveries()

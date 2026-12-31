@@ -38,8 +38,8 @@ private func good(_ lineage: [String] = []) -> JSON {
 
     init(_ replies: [MockTransport.Reply] = [], key: String? = "k") async throws {
         storage = try await pad.launch()
-        shelf = try BookShelf(storage)
         let books = storage.localRoot.appending(path: "books")
+        shelf = try BookShelf(storage, deliveryRoot: { .external(books) })
         try FileManager.default.createDirectory(at: books, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: Self.sample, to: books.appending(path: "b0042"))
         shelf.takeDeliveries()

@@ -133,12 +133,12 @@ public final class Store: @unchecked Sendable {
         let next = Current(vaultID: opened.id, location: location)
         if next != current { try Files.write(Files.encode(next), to: currentURL) }
         if expected != opened.id { bind(opened.id) }
-        let (bound, open) = lock.withLock {
+        let (nextBound, open) = lock.withLock {
             vault = opened
             return (self.bound!, Array(sessions.values))
         }
-        bound.system.attach(opened)
-        bound.transfer.vaultOpened()
+        nextBound.system.attach(opened)
+        nextBound.transfer.vaultOpened()
         for session in open { refreshLater(session) }
         return opened
     }

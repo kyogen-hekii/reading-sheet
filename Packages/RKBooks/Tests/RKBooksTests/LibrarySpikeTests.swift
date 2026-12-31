@@ -29,13 +29,13 @@ final class LibrarySpikeTests: XCTestCase {
                 XCTAssertEqual(label(library.state(of: "b0042")), "new", "走査 \(round) 回目")
             }
         }
-        XCTAssertEqual(library.scan().map { "\($0.bookID) \(label($0.state))" }, ["b0042 new"])
+        XCTAssertEqual(library.scan().deliveries.map { "\($0.bookID) \(label($0.state))" }, ["b0042 new"])
         print("新しい配送の走査 20 回（8MB の図を含む）:", scanningNew)
 
         let book = try library.importBook("b0042")
         var figure = Data(), figureHash = ""
         let readingFigure = try clock.measure {
-            figure = try Data(contentsOf: book.directory.appending(path: "figures/f0004-1.png"), options: .mappedIfSafe)
+            figure = try Data(contentsOf: vault.file("figures/f0004-1.png"), options: .mappedIfSafe)
             // mappedIfSafe では、開くだけでは中身を読まない。ハッシュまで測って読み切ったことにする。
             figureHash = Digest.sha256Hex(figure)
         }
@@ -59,12 +59,15 @@ final class LibrarySpikeTests: XCTestCase {
 
         let offline = vault.root.appending(path: "books.offline")
         try FileManager.default.moveItem(at: vault.books, to: offline)
-        XCTAssertTrue(library.scan().isEmpty, "現行は「共有に届かない」と「共有が空」を区別しない")
+        XCTAssertTrue(library.scan().isUnreachable, "共有に届かないことと、空の共有を分ける")
         XCTAssertEqual(try library.resolve("kocr://b0042/b/3-1").text, before, "本文の写しは共有が無くても読める")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: vault.file("figures/f0004-1.png").path), "図は共有側を見ている")
+        let figure = try library.resolve("kocr://b0042/fig/f0004-1").imageURL
+        XCTAssertNotNil(figure)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: figure!.path), "図は取り込み時に端末内へ写す")
+        XCTAssertFalse(figure!.path.hasPrefix(vault.books.path), "図は配送フォルダではなくキャッシュを指す")
 
         try FileManager.default.moveItem(at: offline, to: vault.books)
-        XCTAssertEqual(library.scan().map { "\($0.bookID) \(label($0.state))" }, ["b0042 current"])
+        XCTAssertEqual(library.scan().deliveries.map { "\($0.bookID) \(label($0.state))" }, ["b0042 current"])
         XCTAssertTrue(FileManager.default.fileExists(atPath: vault.file("figures/f0004-1.png").path))
     }
 }

@@ -7,10 +7,21 @@ import RSSearch
 import RSSpeechCore
 import RSStore
 
+/// 本の配送ルート。ノートの Vault とは別に、Files で選んだ SMB 共有のフォルダを指す。
+public enum BookDeliveryRoot: Equatable, Sendable {
+    /// まだ選んでいない
+    case unselected
+    /// 選んだ共有。ブックマークから解決できた URL
+    case external(URL)
+    /// 選んであるが、ブックマークを解決できない
+    case unreachable
+}
+
 /// 届いた本の棚（§8）。配送を検証して取り込み、本ごとのシートを用意する。画面には `RSAppCore.BookSource` として渡す。
 public final class BookShelf: RSAppCore.BookSource, @unchecked Sendable {
     let store: Store
     private let cache: URL
+    private let deliveryRoot: @Sendable () -> BookDeliveryRoot
     /// 本とシートの全文索引。消えても作り直せる
     public let index: SearchIndex
     /// 取り込みは 1 つずつ。起動したときと走査とで、同じ本を同時に取り込まない
@@ -18,22 +29,41 @@ public final class BookShelf: RSAppCore.BookSource, @unchecked Sendable {
     private let lock = NSLock()
     private var opened: (books: URL, library: BookLibrary)?
     private var problems: [String: DeliveryReport] = [:]
+    private var scanUnreachable = false
 
-    public init(_ storage: Storage) throws {
+    public convenience init(_ storage: Storage) throws {
+        try self.init(storage, deliveryRoot: { .unselected })
+    }
+
+    public init(_ storage: Storage, deliveryRoot: @escaping @Sendable () -> BookDeliveryRoot) throws {
         store = storage.store
+        self.deliveryRoot = deliveryRoot
         cache = storage.store.home.cache
         index = try (try? SearchIndex(at: cache.appending(path: "search.sqlite"))) ?? SearchIndex(at: nil)
     }
 
-    /// いまの Vault の本。Vault に届かない間も、取り込んだ本文は読める（図と音声は読めない）。
+    /// いまの配送ルート。共有に届かない間も、取り込んだ本文と図は読める（音声とページ画像は読めない）。
     public var library: BookLibrary {
-        let books = store.openedVault?.books ?? cache.appending(path: "unreachable")
+        let books: URL
+        switch deliveryRoot() {
+        case .external(let url): books = url
+        case .unselected, .unreachable: books = cache.appending(path: "unreachable")
+        }
         return lock.withLock {
             if let opened, opened.books == books { return opened.library }
             let made = BookLibrary(books: books, cache: cache.appending(path: "books"), search: index)
             opened = (books, made)
             return made
         }
+    }
+
+    /// 直近の走査で配送ルートに届かなかったか。未選択は false として、画面では別に案内する。
+    public var isDeliveryUnreachable: Bool { lock.withLock { scanUnreachable } }
+
+    private func scan(_ library: BookLibrary) -> BookLibrary.ScanResult {
+        let result = library.scan()
+        lock.withLock { scanUnreachable = result.isUnreachable && deliveryRoot() != .unselected }
+        return result
     }
 
     // MARK: 取り込む
@@ -45,8 +75,9 @@ public final class BookShelf: RSAppCore.BookSource, @unchecked Sendable {
         defer { importing.unlock() }
         let library = library
         var taken: [String] = []
-        for (id, state) in library.scan() {
-            switch state {
+        for scanned in scan(library).deliveries {
+            let id = scanned.bookID
+            switch scanned.state {
             case .new:
                 do {
                     try prepareSheet(try library.importBook(id))
@@ -86,7 +117,9 @@ public final class BookShelf: RSAppCore.BookSource, @unchecked Sendable {
     public func shelf() async -> [ShelfBook] {
         await Task.detached { [self] in
             let library = library
-            return library.scan().compactMap { id, state -> ShelfBook? in
+            var rows: [String: ShelfBook] = [:]
+            for scanned in scan(library).deliveries {
+                let id = scanned.bookID, state = scanned.state
                 let arrival: ShelfBook.Arrival
                 switch state {
                 case .new, .receiving: arrival = library.book(id) == nil ? .receiving : .ready
@@ -97,8 +130,15 @@ public final class BookShelf: RSAppCore.BookSource, @unchecked Sendable {
                 let known = library.book(id)
                 let title = known?.book.title ?? (try? JSONValue(parsing: Data(contentsOf: library.books.appending(path: id).appending(path: "book.json"))))?["title"]?.stringValue ?? id
                 let made = known?.manifest.generatedAt ?? ""
-                return ShelfBook(id: id, title: title, arrival: arrival, arrivedAt: Timestamp.parse(made).map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? .distantPast)
-            }.sorted { ($0.arrivedAt, $1.id) > ($1.arrivedAt, $0.id) }
+                rows[id] = ShelfBook(id: id, title: title, arrival: arrival, arrivedAt: Timestamp.parse(made).map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? .distantPast)
+            }
+            // 共有が空・消えていても、取り込み済みの本は棚に残す。
+            for book in library.importedBooks() where rows[book.bookID] == nil {
+                rows[book.bookID] = ShelfBook(
+                    id: book.bookID, title: book.book.title, arrival: .ready,
+                    arrivedAt: Timestamp.parse(book.manifest.generatedAt).map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? .distantPast)
+            }
+            return rows.values.sorted { ($0.arrivedAt, $1.id) > ($1.arrivedAt, $0.id) }
         }.value
     }
 
@@ -115,7 +155,7 @@ public final class BookShelf: RSAppCore.BookSource, @unchecked Sendable {
                 blocks: book.paragraphs(inChapter: id).map { SpeechBlock(key: key($0.key), type: Self.speech($0.kind), text: book.text(of: $0)) },
                 figures: book.book.figures.filter { $0.chapterID == id }.map {
                     RSAppCore.BookFigure(id: $0.id, uri: KocrURI(bookID: bookID, .figure($0.id)).description, caption: RubyText($0.caption).display,
-                                         image: book.directory.appending(path: $0.file), key: key($0.anchor))
+                                         image: book.figureDirectory.appending(path: $0.file), key: key($0.anchor))
                 },
                 audio: file(chapter.audio), timing: file(chapter.timing))
         }.value
@@ -155,7 +195,7 @@ struct LibraryBook: RKSheet.BookSource {
         return BlockKey(key)
     }
     private func figure(_ f: BookManifest.Figure) -> RKSheet.BookFigure {
-        RKSheet.BookFigure(.figure(book: index.bookID, id: f.id), caption: f.caption, internalText: f.internalText, place: uri(f.anchor), image: index.directory.appending(path: f.file))
+        RKSheet.BookFigure(.figure(book: index.bookID, id: f.id), caption: f.caption, internalText: f.internalText, place: uri(f.anchor), image: index.figureDirectory.appending(path: f.file))
     }
     func passage(_ ref: SourceRef) -> BookPassage? { key(ref).flatMap(index.paragraph).map(passage) }
     func neighbors(of ref: SourceRef, count: Int) -> (before: [BookPassage], after: [BookPassage]) {

@@ -259,6 +259,15 @@ final class SettingsController: ListController {
             if let at = status.transfer.lastSuccessAt { rows.append(Row("最後に移した時刻", accessory: .value(Date(timeIntervalSince1970: Double(at) / 1000).formatted(date: .abbreviated, time: .shortened)))) }
         }
         var out = [RowSection("保存場所", footer: notes.isEmpty ? nil : notes.joined(separator: "\n"), rows)]
+        var bookNotes: [String] = []
+        if !services.bookDeliveryHasSelection {
+            bookNotes.append("Files で SMB 共有の中の books フォルダを選んでください。届いた本は、本文と図だけ iPad に写します")
+        } else if services.bookDeliveryIsUnreachable {
+            bookNotes.append("選んだ共有に、いまは届きません。取り込み済みの本文と図は開けます。音声とページ画像は共有に届くときだけ読めます")
+        }
+        out.append(RowSection("本の取り込み", footer: bookNotes.isEmpty ? nil : bookNotes.joined(separator: "\n"), [
+            Row("本のフォルダ", accessory: .value(services.bookDeliveryName ?? "選んでいません")) { [weak self] in self?.pickBookDelivery() },
+        ]))
         // 前に移したのに見つからないシート。ユーザーが消したのかもしれないので、黙って戻さない（§4.20）。
         let missing = status.isLocal ? [] : status.transfer.missingPackages
         if !missing.isEmpty {
@@ -276,6 +285,17 @@ final class SettingsController: ListController {
         Task { names = Dictionary(await services.sheets().map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a }); list.sections = make() }
     }
     private func pickVault() { relay = VaultPicker.present(from: self, services) { [weak self] in self?.reload() } }
+    private func pickBookDelivery() {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+        let relay = PickerRelay(files: { [weak self] urls in
+            guard let url = urls.first, let self else { return }
+            if let why = services.chooseBookDelivery(url) { tell("本のフォルダは使えません", why) }
+            reload()
+        })
+        picker.delegate = relay
+        self.relay = relay
+        present(picker, animated: true)
+    }
 }
 
 /// 保存場所（iCloud Drive の ReadingSheet フォルダ）を選んでもらい、これまでの分を移す。

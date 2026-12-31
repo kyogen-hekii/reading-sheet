@@ -77,13 +77,13 @@ public struct SheetModel: Sendable {
 
         let strips = strips()
         let inStrip = Set(strips.values.flatMap { $0.map(\.oid) })
-        let inFlow = Dictionary(uniqueKeysWithValues: out.keys.map { ($0, inFlow($0)) })
+        let flowObjects = Dictionary(uniqueKeysWithValues: out.keys.map { ($0, inFlow($0)) })
         for object in state.objects {
             guard let anchor = state.effectiveAnchor(ofObject: object.oid) else { continue }
             if let lap = object.lap { laps[anchor.rid, default: []].insert(lap) }
             if object.kind == "audio", object.props["ak"] == "commentary" { out[anchor.rid]?.commentary = object.oid }
             if inStrip.contains(object.oid) { continue }
-            if inFlow[anchor.rid]?.contains(object.oid) == true {
+            if flowObjects[anchor.rid]?.contains(object.oid) == true {
                 out[anchor.rid]?.flow.objects.append(object.oid)
             } else if object.isShown {
                 place(anchor) { $0.objects.append(object.oid) }

@@ -21,7 +21,7 @@ final class LibraryTests: XCTestCase {
         let manifest = try Data(contentsOf: vault.file("delivery.json"))
         try FileManager.default.removeItem(at: vault.file("delivery.json"))
         try FileManager.default.createDirectory(at: vault.books.appending(path: ".tmp"), withIntermediateDirectories: true)
-        XCTAssertEqual(library.scan().map { "\($0.bookID) \(label($0.state))" }, ["b0042 receiving"])
+        XCTAssertEqual(library.scan().deliveries.map { "\($0.bookID) \(label($0.state))" }, ["b0042 receiving"])
         XCTAssertThrowsError(try library.importBook("b0042")) { error in
             guard case BookLibrary.ImportError.notAcceptable(let report) = error else { return XCTFail("\(error)") }
             XCTAssertEqual(report.missing, ["delivery.json"])
@@ -41,6 +41,33 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(try next.resolve("kocr://b0042/b/3-1").text, "密閉した容器の中で、液体が蒸発できる圧力には限界がある。")
     }
 
+    func testScanSeparatesEmptyShareFromUnreachableShare() throws {
+        let vault = try Vault(empty: true), library = vault.library()
+        guard case .available(let empty) = library.scan() else { return XCTFail("空の共有は列挙できる") }
+        XCTAssertTrue(empty.isEmpty)
+        try FileManager.default.removeItem(at: vault.books)
+        XCTAssertEqual(library.scan(), .unreachable)
+    }
+
+    func testImportCopiesFiguresButLeavesAudioAndPagesOnShare() throws {
+        let vault = try Vault(), library = vault.library()
+        let expected = try Data(contentsOf: vault.file("figures/f0004-1.png"))
+        let book = try library.importBook("b0042")
+
+        let figure = try XCTUnwrap(book.resolve(try XCTUnwrap(KocrURI("kocr://b0042/fig/f0004-1"))).imageURL)
+        XCTAssertEqual(try Data(contentsOf: figure), expected)
+        XCTAssertTrue(figure.path.hasPrefix(vault.root.appending(path: "cache/b0042").path), "図は端末内キャッシュを指す")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: vault.root.appending(path: "cache/b0042/audio/ch01.m4a").path), "音声は配送側に残す")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: vault.root.appending(path: "cache/b0042/pages/4.webp").path), "ページ画像は配送側に残す")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: book.directory.appending(path: "audio/ch01.m4a").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: book.directory.appending(path: "pages/4.webp").path))
+
+        try FileManager.default.removeItem(at: vault.books)
+        let next = vault.library()
+        XCTAssertTrue(next.scan().isUnreachable)
+        XCTAssertEqual(try XCTUnwrap(try next.resolve("kocr://b0042/fig/f0004-1").imageURL).path, figure.path, "共有が消えても図は写しから開ける")
+    }
+
     func testBrokenCacheMeansNotImported() throws {
         let vault = try Vault()
         try vault.library().importBook("b0042")
@@ -50,6 +77,9 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(label(library.state(of: "b0042")), "new", "もう一度取り込めば直る")
         XCTAssertNoThrow(try library.importBook("b0042"))
         XCTAssertNotNil(vault.library().book("b0042"))
+
+        try FileManager.default.removeItem(at: vault.root.appending(path: "cache/b0042/figures/f0004-1.png"))
+        XCTAssertNil(vault.library().book("b0042"), "図の写しが欠けていても、取り込み直せば直る状態に戻す")
     }
 
     func testInvalidDeliveryIsNotImported() throws {
