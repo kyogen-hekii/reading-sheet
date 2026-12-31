@@ -158,9 +158,11 @@ public struct BookFigure: Equatable, Sendable, Identifiable {
     public var uri: String
     public var caption: String
     public var image: URL
+    /// 配送目録の図のハッシュ。版が違えば変わる
+    public var sha256: String?
     public var key: SpeechSegment.Key?
-    public init(id: String, uri: String, caption: String, image: URL, key: SpeechSegment.Key?) {
-        self.id = id; self.uri = uri; self.caption = caption; self.image = image; self.key = key
+    public init(id: String, uri: String, caption: String, image: URL, sha256: String? = nil, key: SpeechSegment.Key?) {
+        self.id = id; self.uri = uri; self.caption = caption; self.image = image; self.sha256 = sha256; self.key = key
     }
 }
 public struct BookChapterContent: Equatable, Sendable {

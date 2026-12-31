@@ -12,6 +12,7 @@ import UIKit
 extension SheetViewController {
     func connectListening() {
         services.onPlayer.add(self) { [weak self] in self?.heard($0) }
+        services.onLibrary.add(self) { [weak self] in self?.retryFigureAssets() }
         services.onAudio.add(self) { [weak self] id, p in
             guard let self, self.preparing == id else { return }
             self.audioProgress = p
@@ -175,21 +176,43 @@ extension SheetViewController {
     @discardableResult private func picked(_ draft: PickDraft, figure: BookFigure? = nil, isQuiet: Bool = false) -> UUID? {
         guard !session.state.isReadOnly, session.state.region(draft.rid) != nil else { toast("この章の置き場所がシートにありません"); return nil }
         let had = session.state.objects.count, oid = document.pick(draft)
+        // 絵は後から届いてよい。帯には、先に札だけ出る。写せなかった分は、シートに残った拾いから次の走査で探す。
+        if let figure { Task { await keepAsset(figure) } }
         if session.state.objects.count == had { if !isQuiet { toast("もう拾ってあります") }; return oid }
         targeting.recent = .init(target: .pick(rid: draft.rid, oid: oid), at: Date())
         flow.emit(FlowEvents.picked(oid, draft))
         if !isQuiet { toast("拾いました", action: Command("取り消す") { [weak self] in self?.undo() }) }
-        // 絵は後から届いてよい。帯には、先に札だけ出る。
-        if let figure { Task { await keepAsset(figure) } }
         return oid
     }
     /// 図の実体をシートの中に写す。本が消えても、図は残る。
     @discardableResult private func keepAsset(_ figure: BookFigure) async -> AssetInfo? {
         let file = figure.image
-        guard let data = await Task.detached(operation: { try? Data(contentsOf: file) }).value, let sha = try? await session.writeAsset(data, ext: file.pathExtension),
+        guard let data = await Task.detached(operation: { try? Data(contentsOf: file) }).value else { return nil }
+        // 拾った後に新版へ入れ替わった図を、旧版の説明文の拾いへ付けない。
+        if let expected = figure.sha256, Digest.sha256Hex(data) != expected { return nil }
+        guard let sha = try? await session.writeAsset(data, ext: file.pathExtension),
               let info = Incoming.info(data, ext: file.pathExtension, sha256: sha, source: figure.uri) else { return nil }
         if !session.state.assets.contains(where: { $0.src == figure.uri }) { session.append([info.op], group: .automatic) }
         return info
+    }
+    /// 配送フォルダの走査が終わった。届かなかった間に拾った図の実体を、シートに残っている拾いから写し直す。
+    private func retryFigureAssets() {
+        for object in session.state.objects where object.objectKind == .pick && object.text("pk") == "figure" {
+            let uri = object.prop("fig")?.stringValue ?? object.text("src")
+            guard !uri.isEmpty, !hasAssetCopy(uri), let chapter = session.state.region(object.bornRegion)?.chapterID else { continue }
+            Task { await copyFigureAsset(uri, chapter: chapter, expectedSHA256: object.prop("fsha")?.stringValue) }
+        }
+    }
+    private func hasAssetCopy(_ uri: String) -> Bool {
+        guard let asset = session.state.assets.first(where: { $0.src == uri }) else { return false }
+        return FileManager.default.fileExists(atPath: session.assetURL(asset.sha256, ext: asset.ext).path)
+    }
+    private func copyFigureAsset(_ uri: String, chapter: String, expectedSHA256: String?) async {
+        let parts = uri.dropFirst("kocr://".count).split(separator: "/")
+        guard uri.hasPrefix("kocr://"), parts.count == 3, parts[1] == "fig" else { return }
+        guard let content = await services.books.content(of: String(parts[0]), chapter: chapter), let figure = content.figures.first(where: { $0.id == String(parts[2]) }) else { return }
+        if let expectedSHA256, figure.sha256 != expectedSHA256 { return }
+        _ = await keepAsset(figure)
     }
     /// 図トレイの図を、シートの上に置く。
     func place(_ figure: BookFigure, at sheet: Point2D) {
