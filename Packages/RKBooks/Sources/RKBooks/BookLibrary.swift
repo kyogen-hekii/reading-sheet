@@ -13,6 +13,8 @@ public final class BookLibrary: @unchecked Sendable {
     private let cache: URL
     private let search: SearchIndex
     private let lock = NSLock()
+    /// 図の補完と版の入れ替えが、同じキャッシュへ同時に書かないようにする
+    private let cacheMutation = NSLock()
     private var opened: [String: BookIndex] = [:]
     /// 前に落ちた配送と、そのときのファイルの様子。変わっていなければ、60 秒ごとの走査でハッシュを計算し直さない。
     private var rejected: [String: (fingerprint: String, report: DeliveryReport)] = [:]
@@ -152,8 +154,15 @@ public final class BookLibrary: @unchecked Sendable {
             }
             try data.write(to: copy)
         }
-        if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
-        try manager.moveItem(at: work, to: target)
+        cacheMutation.lock()
+        do {
+            if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
+            try manager.moveItem(at: work, to: target)
+            cacheMutation.unlock()
+        } catch {
+            cacheMutation.unlock()
+            throw error
+        }
 
         let imported = BookIndex(directory: folder(bookID), figureDirectory: target, manifest: content.index.manifest, book: content.index.book, blocks: content.index.blocks)
         lock.withLock {
@@ -192,10 +201,21 @@ public final class BookLibrary: @unchecked Sendable {
                 let data = try? Data(contentsOf: folder(bookID).appending(path: figure.file), options: .mappedIfSafe),
                 Digest.sha256Hex(data) == expected
             else { figuresComplete = false; continue }
+            do { try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true) } catch { figuresComplete = false; continue }
+            cacheMutation.lock()
             do {
-                try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try data.write(to: target, options: .atomic)
-            } catch { figuresComplete = false }
+                // 読んでいる間に新しい版へ入れ替わったときは、古い図で上書きしない。
+                var didWrite = false
+                if (try? Data(contentsOf: cached(bookID, "delivery.json"))) == manifestData {
+                    try data.write(to: target, options: .atomic)
+                    didWrite = true
+                }
+                cacheMutation.unlock()
+                if !didWrite { figuresComplete = false }
+            } catch {
+                cacheMutation.unlock()
+                figuresComplete = false
+            }
         }
         let blocks = blocksData.split(separator: 0x0A).compactMap { line in (try? JSONValue(parsing: Data(line))).flatMap { try? Block(json: $0) } }
         return (BookIndex(directory: folder(bookID), figureDirectory: cache.appending(path: bookID), manifest: manifest, book: book, blocks: blocks), figuresComplete)
