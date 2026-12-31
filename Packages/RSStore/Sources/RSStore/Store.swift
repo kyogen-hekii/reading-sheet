@@ -69,6 +69,8 @@ public final class Store: @unchecked Sendable {
     /// 開く・閉じるを 1 つずつにする。`lock` より先に取る。
     private let opening = NSLock()
     private var scanTicket = 0
+    /// 移し替えと、その後の保守が終わったときに呼ぶ（git のような Vault の外側の仕事用）。
+    private var transferListener: (@Sendable (VaultTransfer.Status) -> Void)?
 
     /// - Parameters:
     ///   - device: `ipad-<8桁>`（Keychain に保存した値。§4.3）
@@ -194,6 +196,11 @@ public final class Store: @unchecked Sendable {
 
     /// まだ場所を選んでいなければ `StoreError.needsPick`。
     public func transfer() throws -> VaultTransfer { try requireBound().transfer }
+
+    /// 移し替えとチェックポイント・掃除が終わったとき。裏の列で呼ばれるので、重い仕事は別の列へ回す。
+    public func onTransferFinished(_ listener: @escaping @Sendable (VaultTransfer.Status) -> Void) {
+        lock.withLock { transferListener = listener }
+    }
     public func system() throws -> SystemFileStore { try requireBound().system }
 
     // MARK: シート
@@ -517,6 +524,7 @@ public final class Store: @unchecked Sendable {
         guard status.lastError == nil, let vault = openedVault else { return }
         for session in open.values { try? checkpointIfDue(session, vault, bound) }
         engine(bound).clean(bound.paths.sheetIDs().map { ($0, open[$0]?.activeLengths ?? [:]) }, vault: vault)
+        lock.withLock { transferListener }?(status)
     }
 
     /// Vault の `snapshots/` に置くチェックポイント（§4.16）。

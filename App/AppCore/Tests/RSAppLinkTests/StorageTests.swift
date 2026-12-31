@@ -108,8 +108,12 @@ extension SheetState {
         try storage.store.system().write("flows/active.json", Data("{}".utf8), expectedHash: nil)
         try await s.close()
         let folder = pad.folder("iCloud"), before = storage.store.openedVault!.id
+        let gitFile = storage.localRoot.appending(path: ".git/refs/heads/main")
+        try FileManager.default.createDirectory(at: gitFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("commit\n".utf8).write(to: gitFile)
         try await storage.choose(.folder(folder))
         #expect(!storage.isLocal && storage.store.openedVault?.id == before && !Files.exists(storage.localRoot))
+        #expect((try? String(contentsOf: folder.appending(path: ".git/refs/heads/main"), encoding: .utf8)) == "commit\n")
         let t = try await open(storage)
         #expect(t.state.isStrokeAlive(sid) && t.ink(sid) != nil && Files.exists(t.assetURL(sha, ext: "png")))
         let later = t.draw()

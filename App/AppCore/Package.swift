@@ -17,7 +17,7 @@ let package = Package(
         .package(path: "../../Packages/RSFormat"),
         .package(path: "../../Packages/RSFlow"),
         .package(path: "../../Packages/RKTypeset"), .package(path: "../../Packages/RKBible"),
-        .package(path: "../../Packages/RSStore"), .package(path: "../../Packages/RSSearch"), .package(path: "../../Packages/RSLLM"),
+        .package(path: "../../Packages/RSStore"), .package(path: "../../Packages/RSSearch"), .package(path: "../../Packages/RSLLM"), .package(path: "../../Packages/RSGit"),
         .package(path: "../../Packages/RKBooks"), .package(path: "../../Packages/RKSheet"),
     ],
     targets: [
@@ -29,7 +29,7 @@ let package = Package(
         .target(name: "RSAppCore", dependencies: ["RSCanvasCore", "RSObjectsCore", "RSSpeechCore", "RSFormat", "RSFlow", "RKTypeset", .product(name: "RKBible", package: "RKBible")]),
         // 画面と、保存・本・LLM のパッケージをつなぐ所（§3.2 の「アプリ」）。UIKit は使わないので、Linux でも試験できる。
         .target(name: "RSAppLink", dependencies: [
-            "RSAppCore", "RSCanvasCore", "RSObjectsCore", "RSSpeechCore", "RSFormat", "RSFlow", "RKTypeset", "RKBible", "RSStore", "RSSearch", "RSLLM", "RKBooks", "RKSheet",
+            "RSAppCore", "RSCanvasCore", "RSObjectsCore", "RSSpeechCore", "RSFormat", "RSFlow", "RKTypeset", "RKBible", "RSStore", "RSSearch", "RSLLM", "RKBooks", "RKSheet", "RSGit",
         ]),
         .testTarget(name: "RSCanvasCoreTests", dependencies: ["RSCanvasCore"]),
         .testTarget(name: "RSObjectsCoreTests", dependencies: ["RSObjectsCore"]),

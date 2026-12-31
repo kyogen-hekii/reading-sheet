@@ -123,6 +123,13 @@ public final class Storage: Sendable {
         let hasNotes = ["library", "_system"].contains { !Files.names(root.appending(path: $0)).isEmpty }
         if hasNotes, !confirmed { throw Failure.unmarked }
         // 新しい場所。丸ごと写して、最後に同じ目印を置く。同じ Vault のままなので、ジャーナルも控えも続きから使える。
+        // `.git` は Files.tree が隠しファイルを除くので、先にまとめて写す。一時名へ写してから名前を変え、半端なリポジトリを残さない。
+        let oldGit = localRoot.appending(path: ".git"), newGit = root.appending(path: ".git"), temporaryGit = root.appending(path: ".git-reading-sheet-tmp")
+        if Files.exists(oldGit), !Files.exists(newGit) {
+            Files.remove(temporaryGit)
+            try FileManager.default.copyItem(at: oldGit, to: temporaryGit)
+            try FileManager.default.moveItem(at: temporaryGit, to: newGit)
+        }
         for path in Files.tree(localRoot) where path != "vault.json" {
             let target = root.appending(path: path)
             guard Files.size(target).map({ $0 < Files.size(localRoot.appending(path: path)) ?? 0 }) ?? true else { continue }

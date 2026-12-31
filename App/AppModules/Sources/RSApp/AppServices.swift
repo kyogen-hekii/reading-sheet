@@ -37,6 +37,8 @@ import UIKit
     let bookShelf: BookShelf
     /// Files で選んだ本の配送ルート（SMB 共有）
     let bookDelivery: BookDelivery
+    /// ノートの履歴を GitHub へ送る
+    let gitSync: VaultGitSync
     /// PDF 文書の置き場所。いまは端末の中だけ
     let store: JournalStore
     let shelf: PatternShelf
@@ -109,6 +111,10 @@ import UIKit
         do {
             storage = try Storage(support: support, device: device, coordinator: FileCoordination(), resolver: resolver)
             bookShelf = try BookShelf(storage, deliveryRoot: { [delivery] in delivery.rootState })
+            let settingsForGit = settingsFile
+            let git = VaultGitSync(store: storage.store, remoteURL: { settingsForGit.load()?.gitRemoteURL ?? "" }, token: { GitHubKeyStore.load() })
+            gitSync = git
+            storage.store.onTransferFinished { [weak git] status in git?.transferFinished(status) }
         } catch {
             // 端末の中に 1 つもファイルを作れない。書いたものを残せないまま動かすより、止める。
             fatalError("保存の用意ができない: \(error)")
@@ -127,6 +133,7 @@ import UIKit
         audio = ChapterAudio(caches: caches)
         audio.reading = settings.reading
         player.rate = settings.speechRate
+        gitSync.notify = { [weak self] in Task { @MainActor in self?.onStorage.send(()) } }
 
         images.onArrival { [weak self] in Task { @MainActor in self?.onImages.send(()) } }
         audio.onProgress = { [weak self] id, p in self?.onAudio.send((id, p)) }
@@ -136,7 +143,7 @@ import UIKit
             Task { @MainActor in
                 guard let self, self.isOnline != on else { return }
                 self.isOnline = on
-                if on { self.onOnline.send(()) }
+                if on { self.onOnline.send(()); self.gitSync.request() }
             }
         }
         network.start(queue: DispatchQueue(label: "rs.network"))
@@ -156,6 +163,7 @@ import UIKit
             } catch { storageProblem = Self.reason(error) }
             onStorage.send(())
             arrived(ChangeSet(), isFirst: true)
+            gitSync.request()
         }
     }
     private static func reason(_ error: any Error) -> String {
