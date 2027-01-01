@@ -10,6 +10,17 @@ import UIKit
 /// 起動の区切りを Instruments で測る（S10、P1）。
 let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch")
 
+/// 閉じ終わってから次を開く警告。閉じる途中に重ねると、UIKit は次の画面を出さないことがある。
+private final class DismissalAlertController: UIAlertController {
+    var dismissed: (@MainActor () -> Void)?
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        let done = dismissed
+        dismissed = nil
+        done?()
+    }
+}
+
 /// 窓 1 つ分の入口（§5.4 A）。前に見ていた画面の絵と軽いインクをすぐに出し、裏でシートを開いて差し替える。
 @MainActor public final class RootViewController: UIViewController, SheetRouter {
     private let services = AppServices.shared
@@ -163,8 +174,11 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
     }
     private func say(_ text: String) {
         if let current { current.toast(text); return }
-        if presentedViewController == nil { openLibrary() }
-        tell(text)
+        guard presentedViewController == nil else { return tell(text) }
+        let alert = DismissalAlertController(title: text, message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "閉じる", style: .cancel))
+        alert.dismissed = { [weak self] in self?.openLibrary() }
+        presentSoon(alert)
     }
 
     /// PDF の切り抜きを、最後に開いていた本のシートへ（§5.3 の画面E）。
