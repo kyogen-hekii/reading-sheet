@@ -161,7 +161,11 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
             } catch PDFImportFailure.tooLarge { say("95MiB 以上の PDF は、履歴を GitHub へ送れるようにするため取り込めません") } catch PDFReader.Failure.locked { say("鍵の掛かった PDF は、開けません") } catch { say("PDF を取り込めませんでした") }
         }
     }
-    private func say(_ text: String) { if let current { current.toast(text) } else { tell(text) } }
+    private func say(_ text: String) {
+        if let current { current.toast(text); return }
+        if presentedViewController == nil { openLibrary() }
+        tell(text)
+    }
 
     /// PDF の切り抜きを、最後に開いていた本のシートへ（§5.3 の画面E）。
     func send(_ excerpt: PDFExcerpt) {
