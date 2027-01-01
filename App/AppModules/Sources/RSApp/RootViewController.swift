@@ -154,10 +154,11 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
     func importPDF(_ data: Data, name: String) {
         Task {
             do {
+                try PDFImportFailure.check(size: data.count)
                 let reader = try PDFReader(data: data)
                 let (manifest, _) = try await services.importDocument(data, title: reader.title ?? name, sizes: reader.sizes)
                 open(Place(.document(manifest.id)))
-            } catch PDFReader.Failure.locked { say("鍵の掛かった PDF は、開けません") } catch { say("PDF を取り込めませんでした") }
+            } catch PDFImportFailure.tooLarge { say("95MiB 以上の PDF は、履歴を GitHub へ送れるようにするため取り込めません") } catch PDFReader.Failure.locked { say("鍵の掛かった PDF は、開けません") } catch { say("PDF を取り込めませんでした") }
         }
     }
     private func say(_ text: String) { if let current { current.toast(text) } else { fail(text) } }

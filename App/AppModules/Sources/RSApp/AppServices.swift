@@ -331,6 +331,7 @@ import UIKit
         try await session("doc:" + doc.id) { [store, device] in try await store.openDocument(doc, device: device) }
     }
     func importDocument(_ data: Data, title: String, sizes: [(width: Double, height: Double)]) async throws -> (PDFDocManifest, any SheetSession) {
+        try PDFImportFailure.check(size: data.count)
         // もう開いている文書なら、2 つ目の書き手は作らない。
         let known = PDFDocManifest(title: title, sha256: Digest.sha256Hex(data)), key = "doc:" + known.id
         if let held = open[key]?.session { return (store.manifest(known.id) ?? known, held) }
