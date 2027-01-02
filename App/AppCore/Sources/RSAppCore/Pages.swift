@@ -147,6 +147,18 @@ extension SheetComposer {
     }
 }
 
+/// PDF の取り込みを止める理由（§4.12）。
+public enum PDFImportFailure: Error, Equatable, Sendable {
+    /// 原文が上限以上だった。GitHub の 100MiB 上限に余裕を持たせ、95MiB 未満だけを取り込む。
+    case tooLarge(size: Int, limit: Int)
+
+    public static let maximumSourceBytes = 95 * 1024 * 1024
+
+    public static func check(size: Int) throws {
+        if size >= maximumSourceBytes { throw tooLarge(size: size, limit: maximumSourceBytes) }
+    }
+}
+
 /// `pdfdoc.json`（§4.12）。
 public struct PDFDocManifest: Equatable, Sendable {
     public var id: String
@@ -187,6 +199,7 @@ extension JournalStore {
     /// PDF を取り込む。すでにあれば、それを開く。
     /// - Parameter sizes: 各ページの大きさ（pt）。PDF を読むのは iOS の側（RSPDF）
     @MainActor public func importDocument(_ data: Data, title: String, sizes: [(width: Double, height: Double)], device: String) async throws -> (PDFDocManifest, LocalSheetSession) {
+        try PDFImportFailure.check(size: data.count)
         let made = PDFDocManifest(title: title, sha256: Digest.sha256Hex(data))
         let folder = documentURL(made.id)
         let known = manifest(made.id)

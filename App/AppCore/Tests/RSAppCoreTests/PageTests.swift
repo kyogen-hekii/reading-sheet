@@ -110,6 +110,24 @@ private struct Binder {
             #expect(DocPage.all(reopened.state).map(\.id) == ["pg-src-0", "pg-src-1"])
         }.value
     }
+
+    @Test func 上限以上のPDFは_取り込まず残さない() async throws {
+        let limit = PDFImportFailure.maximumSourceBytes
+        var acceptsBelowLimit = false
+        do { try PDFImportFailure.check(size: limit - 1); acceptsBelowLimit = true } catch {}
+        #expect(acceptsBelowLimit)
+        #expect(throws: PDFImportFailure.tooLarge(size: limit, limit: limit)) { try PDFImportFailure.check(size: limit) }
+
+        let store = JournalStore(applicationSupport: FileManager.default.temporaryDirectory.appending(path: "rs-\(UUID().uuidString)"), vaultID: "v")
+        defer { try? FileManager.default.removeItem(at: store.root.deletingLastPathComponent().deletingLastPathComponent()) }
+        try await Task { @MainActor in
+            let data = Data(repeating: 0x25, count: limit)
+            await #expect(throws: PDFImportFailure.tooLarge(size: limit, limit: limit)) {
+                _ = try await store.importDocument(data, title: "大きい講義", sizes: [(595, 842)], device: "d1")
+            }
+            #expect(store.documents().isEmpty)
+        }.value
+    }
 }
 
 @Suite struct 写しと貼り付け {

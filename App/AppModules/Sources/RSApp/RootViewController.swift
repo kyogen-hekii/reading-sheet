@@ -10,6 +10,17 @@ import UIKit
 /// 起動の区切りを Instruments で測る（S10、P1）。
 let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch")
 
+/// 閉じ終わってから次を開く警告。閉じる途中に重ねると、UIKit は次の画面を出さないことがある。
+private final class DismissalAlertController: UIAlertController {
+    var dismissed: (@MainActor () -> Void)?
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        let done = dismissed
+        dismissed = nil
+        done?()
+    }
+}
+
 /// 窓 1 つ分の入口（§5.4 A）。前に見ていた画面の絵と軽いインクをすぐに出し、裏でシートを開いて差し替える。
 @MainActor public final class RootViewController: UIViewController, SheetRouter {
     private let services = AppServices.shared
@@ -154,13 +165,21 @@ let launchSignposter = OSSignposter(subsystem: "ReadingSheet", category: "launch
     func importPDF(_ data: Data, name: String) {
         Task {
             do {
+                try PDFImportFailure.check(size: data.count)
                 let reader = try PDFReader(data: data)
                 let (manifest, _) = try await services.importDocument(data, title: reader.title ?? name, sizes: reader.sizes)
                 open(Place(.document(manifest.id)))
-            } catch PDFReader.Failure.locked { say("鍵の掛かった PDF は、開けません") } catch { say("PDF を取り込めませんでした") }
+            } catch PDFImportFailure.tooLarge { say("95MiB 以上の PDF は、履歴を GitHub へ送れるようにするため取り込めません") } catch PDFReader.Failure.locked { say("鍵の掛かった PDF は、開けません") } catch { say("PDF を取り込めませんでした") }
         }
     }
-    private func say(_ text: String) { if let current { current.toast(text) } else { fail(text) } }
+    private func say(_ text: String) {
+        if let current { current.toast(text); return }
+        guard presentedViewController == nil else { return tell(text) }
+        let alert = DismissalAlertController(title: text, message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "閉じる", style: .cancel))
+        alert.dismissed = { [weak self] in self?.openLibrary() }
+        presentSoon(alert)
+    }
 
     /// PDF の切り抜きを、最後に開いていた本のシートへ（§5.3 の画面E）。
     func send(_ excerpt: PDFExcerpt) {
