@@ -18,6 +18,7 @@ final class ValidateTests: XCTestCase {
         XCTAssertEqual(codes(doc([p("b1", "a", lineage: ["b77"])])), ["lineage"])
         XCTAssertEqual(codes(doc([p("b1", "a", lineage: ["pick:zz"])])), ["lineage"])
         XCTAssertEqual(codes(doc([Block(Meta("b1"), .callout(label: nil, smd: "a", leaderTo: "b9"))])), ["ref.missing"])
+        XCTAssertEqual(codes(doc([Block(Meta("b1"), .fig(Fig(ref: FigureRef.pin("kocr://b0042/fig/f0041-1", sha256: String(repeating: "a", count: 64)), size: .S)))])), [], "実体に固定した図も、出典の URI で確かめる")
         XCTAssertEqual(codes(doc([p("b1", "")])), ["text.empty"])
         XCTAssertEqual(codes(doc([p("b1", "[[box:a")])), ["smd"])
         XCTAssertEqual(codes(doc([p("b1", "a"), p("b1", "b")])), ["bid.duplicate"])

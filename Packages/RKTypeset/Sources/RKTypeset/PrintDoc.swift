@@ -107,6 +107,21 @@ public indirect enum Content: Equatable, Sendable {
     }
 }
 
+/// 印刷層の図の参照。`kocr://…/fig/…` そのものは本の出典、
+/// そこへ `#sha256=<hex>` を付けたものは、その画像実体に固定された参照。
+public enum FigureRef {
+    public static let sha256Marker = "#sha256="
+    public static func pin(_ source: String, sha256: String) -> String { source + sha256Marker + sha256 }
+    public static func unpin(_ ref: String) -> String {
+        guard let at = ref.range(of: sha256Marker) else { return ref }
+        return String(ref[..<at.lowerBound])
+    }
+    public static func sha256(_ ref: String) -> String? {
+        guard let at = ref.range(of: sha256Marker) else { return nil }
+        return String(ref[at.upperBound...])
+    }
+}
+
 public struct Fig: Equatable, Sendable {
     public var ref: String, size: FigSize, side: FigSide, wrap: Bool, caption: String, labels: [String]
     public init(ref: String, size: FigSize, side: FigSide = .center, wrap: Bool = false, caption: String = "", labels: [String] = []) {

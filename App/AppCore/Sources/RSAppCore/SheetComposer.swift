@@ -44,7 +44,7 @@ public struct ComposerResources: Sendable {
     public var ink: [UUID: InkFacts] = [:]
     /// アセットの元の大きさ
     public var assetSizes: [String: Size] = [:]
-    /// `kocr://…/fig/…` → アセットの sha256
+    /// `kocr://…/fig/…`（実体固定の `#sha256=` 付きを含む）→ アセットの sha256
     public var figures: [String: String] = [:]
     public init() {}
 }

@@ -88,6 +88,8 @@ struct Place {
     var circled: CircledBlocks?
     /// 今いるリージョン
     private(set) var here: String?
+    /// 目次などから動かしている先。短い章では画面中央が次の章に入るので、移動中は中央から選び直さない
+    private var navigationTarget: (rid: String, token: UUID)?
 
     /// PDF のページの縮小版
     var thumbnails: [Int: UIImage] = [:]
@@ -206,6 +208,7 @@ struct Place {
         }
         stage.onDrag = { [weak self] in
             guard let self else { return }
+            self.navigationTarget = nil
             self.isFollowing = false
             self.bar.scrolled(); self.showBar()
         }
@@ -423,7 +426,7 @@ struct Place {
     private func moved(_ v: StageViewport) {
         minimap.show(document.composed.scene, v.visible)
         send(.zoom(isOverview: stage.zoom.usesSemanticZoom(v.scale)))
-        if let rid = document.composed.scene.region(atY: v.visible.center.y)?.rid, rid != here {
+        if navigationTarget == nil, let rid = document.composed.scene.region(atY: v.visible.center.y)?.rid, rid != here {
             let old = here
             here = rid
             if old != nil { placeLabel.flash(document.region(rid)?.title ?? "") }
@@ -436,8 +439,9 @@ struct Place {
 
     private func entered(_ rid: String, from old: String?) {
         if isSheet { flow.emit(FlowEvents.entered(rid, from: old, state: session.state)) }
-        // 聞いている途中でなければ、「今の章」は見ている所に合わせる。
+        // 聞いている途中でなければ、「今の章」は見ている所に合わせる。目次の印は、章が同じでも見ている所に付ける。
         if !services.player.isPlaying, let chapter = session.state.region(rid)?.chapterID { select(chapter: chapter) }
+        fillPanel()
     }
 
     // MARK: 動かす
@@ -447,7 +451,21 @@ struct Place {
         guard let to = LaunchTarget.offset(rid: rid, at: point, scene: document.composed.scene, zoom: stage.zoom, scale: scale, visibleHeight: floor) else { return }
         if focusView != nil { closeFocus() }
         isFollowing = false
+        let token = UUID()
+        navigationTarget = (rid, token)
         stage.move(to: to, scale: scale, animated: animated)
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(animated ? 320 : 0))
+            guard let self, self.navigationTarget?.token == token else { return }
+            self.navigationTarget = nil
+            if self.here != rid {
+                let old = self.here
+                self.here = rid
+                self.entered(rid, from: old)
+            } else if let chapter = self.session.state.region(rid)?.chapterID {
+                self.select(chapter: chapter)
+            }
+        }
     }
     /// その枠が見える所へ動いて、光らせる。
     func go(to frame: Rect2D, in rid: String) {

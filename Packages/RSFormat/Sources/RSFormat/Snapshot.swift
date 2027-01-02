@@ -142,7 +142,7 @@ extension SheetState {
         }
 
         for (rid, history) in adoptions {
-            emit(history.latest(groups)) { .edAdopt(rid: rid, eid: $0.eid, prev: $0.prev) }
+            emit(history.latestAdoption(groups)) { .edAdopt(rid: rid, eid: $0.eid, prev: $0.prev) }
         }
         for (eid, blocks) in overrideTracks {
             for (bid, history) in blocks { emit(history.latest(groups)) { .edOverride(eid: eid, bid: bid, set: $0) } }

@@ -42,6 +42,14 @@ final class ReanchorTests: XCTestCase {
         XCTAssertEqual(from, AnchorSource(eid: "e-1", bid: "b1", q: "飽和蒸気圧"))
     }
 
+    func testPinnedFigureReanchorsByDeliveryURI() {
+        let uri = "kocr://b0042/fig/f0041-1"
+        let old = doc([Block(Meta("b1"), .fig(Fig(ref: FigureRef.pin(uri, sha256: String(repeating: "a", count: 64)), size: .S)))], eid: "e-1")
+        let new = doc([Block(Meta("b9"), .fig(Fig(ref: FigureRef.pin(uri, sha256: String(repeating: "b", count: 64)), size: .S)))], eid: "e-2")
+        let r = run([AnchoredItem(.stroke("s"), block("b1"), start: 0, end: 1)], old, new)
+        XCTAssertEqual(r.anchors["s"], block("b9", eid: "e-2"), "画像実体の固定部を除いて、同じ配送 URI の図に付け直す")
+    }
+
     func testFigureInkKeepsPointingAtTheSamePart() throws {
         func fig(_ size: FigSize, _ eid: String) -> PrintDoc { doc([p("b2", "前"), Block(Meta("b1"), .fig(Fig(ref: "obj:77c1", size: size)))], eid: eid) }
         let old = fig(.S, "e-1"), new = fig(.L, "e-2")

@@ -125,9 +125,13 @@ public enum SheetFacts {
         facts.budgetDayLeft = context.budgetDayLeft
 
         var adopted: [String: HLCTime] = [:]
-        for version in state.regions { if let eid = version.currentEdition { adopted[version.rid] = editionTime(eid) } }
+        // 原文の初版は読むための土台で、LLM の清書ではない。運び方の「版ができた」には数えない。
+        for version in state.regions {
+            if let eid = version.currentEdition, !EditionMeta.isOriginalID(eid) { adopted[version.rid] = editionTime(eid) }
+        }
         for region in state.regions where region.kind == "chapter" {
-            facts.regions[region.rid] = .init(phase: region.currentEdition == nil ? "material" : "first", materialSinceEdition: 0, edition: region.currentEdition)
+            let edition = region.currentEdition.flatMap { EditionMeta.isOriginalID($0) ? nil : $0 }
+            facts.regions[region.rid] = .init(phase: edition == nil ? "material" : "first", materialSinceEdition: 0, edition: edition)
         }
         for object in state.objects {
             guard let rid = state.effectiveAnchor(ofObject: object.oid)?.rid else { continue }

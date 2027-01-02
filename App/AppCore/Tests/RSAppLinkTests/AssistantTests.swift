@@ -48,6 +48,7 @@ private func good(_ lineage: [String] = []) -> JSON {
         session = try await storage.sheet(RSID.sheet(bookID: "b0042"))
         helper = session.assistant(assistant)
         document = SheetDocument(session: session, measure: { _ in (400, 300) })
+        await document.load()
     }
     static func make(_ storage: Storage, _ shelf: BookShelf, _ pad: Pad, _ mock: MockTransport, _ key: String? = "k") -> Assistant {
         var retry = RetryPolicy()
@@ -174,9 +175,10 @@ private func good(_ lineage: [String] = []) -> JSON {
         d.mock.add(reply(good(["pick:" + pick.rsString])))
         let ran = await d.run(JobRequest(kind: .typeset, scope: .region("r-ch01")))
         let e = try #require(ran.editions.first)
-        #expect(ran.failed == nil && e.meta.reason == .typeset && e.meta.parent == nil && e.meta.details["inputs"]?["picks"]?.arrayValue == [.string(pick.rsString)])
+        let original = try #require(d.session.state.currentEdition(of: "r-ch01"))
+        #expect(ran.failed == nil && e.meta.reason == .typeset && e.meta.parent == original && e.meta.details["inputs"]?["picks"]?.arrayValue == [.string(pick.rsString)])
         #expect(e.meta.details["job"]?["prompt"] == "typeset@1" && e.meta.details["inputs"]?["book"] == "kocr://b0042/ch/ch01")
-        #expect(d.session.state.currentEdition(of: "r-ch01") == nil)  // 採用するまで、シートは変わらない
+        #expect(d.session.state.currentEdition(of: "r-ch01") == original)  // 採用するまでは原文の初版のまま
         try await d.adopt(ran.editions)
         #expect(d.session.state.currentEdition(of: "r-ch01") == e.meta.eid && d.session.state.object(pick)?.text("state") == "woven")
         #expect(d.document.region("r-ch01")?.scene.block("b2")?.figure != nil)
@@ -185,7 +187,7 @@ private func good(_ lineage: [String] = []) -> JSON {
         let sent = try JSON(parsing: #require(d.sent(0).last))
         #expect(sent["passages"]?.arrayValue?.contains { $0["text"]?.stringValue?.contains("｜飽和《ほうわ》") == true } == true)
         #expect(sent["passages"]?.arrayValue?.contains { $0["text"]?.stringValue?.contains("……") == true } == false)
-        #expect(sent["figures"]?.arrayValue?.first?["uri"] == .string(figure) && sent["picks"]?.arrayValue?.count == 1 && sent["print"]?.isNull == true)
+        #expect(sent["figures"]?.arrayValue?.first?["uri"] == .string(figure) && sent["picks"]?.arrayValue?.count == 1 && sent["print"]?.isNull == false)
 
         // 2 回目は、今の版と書き込みの濃さも渡る。やめたら何も変わらない。
         _ = d.session.append([.inkAdd(InkAdd(sid: UUID(), chunk: "", rid: "r-ch01", anchor: Anchor(.block(rid: "r-ch01", eid: e.meta.eid, bid: "b2", dx: 0, dy: 0, figure: nil))))], ink: [], group: .new)
@@ -361,8 +363,7 @@ private func good(_ lineage: [String] = []) -> JSON {
 
     @Test func 音声解説は_章の印から聞けて_版が変わると古くなる() async throws {
         let d = try await Desk([reply(good())])
-        guard case .failed(let why) = await d.helper.commentary("r-ch01") else { Issue.record("版の無い章に作れた"); return }
-        #expect(why.contains("清書") && d.mock.requests.isEmpty)
+        // 原文の初版でも、音声解説は作れる。
         try await d.adopt(await d.run(JobRequest(kind: .typeset, scope: .region("r-ch01"))).editions)
         let bids = try #require(d.document.composed.scene.region("r-ch01")?.blocks.map(\.bid))
         d.mock.add(reply(["segments": [["bid": .string(bids[0]), "text": "まず、限界の話です。"], ["bid": .string(bids[0]), "text": "温度だけで決まります。"], ["bid": .string(bids[1]), "text": "図を見てください。"]]]))

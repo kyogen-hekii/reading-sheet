@@ -19,6 +19,22 @@ extension RSFormat.Anchor {
 extension PrintDoc {
     public init(json: RSFormat.JSONValue) throws { self = try RSJSON.decode(PrintDoc.self, json.serialized()) }
     public func json() throws -> RSFormat.JSONValue { try JSONValue(parsing: RSJSON.encode(self)) }
+
+    /// LLM に渡す用。画像実体の固定はアプリ内部の情報なので、出典の URI へ戻す。
+    public func unpinningFigures() throws -> PrintDoc {
+        func clean(_ value: RSFormat.JSONValue) -> RSFormat.JSONValue {
+            switch value {
+            case .string(let text) where text.hasPrefix("kocr://"): return .string(FigureRef.unpin(text))
+            case .array(let items): return .array(items.map(clean))
+            case .object(let object):
+                var out = JSONObject()
+                for member in object.members { out[member.key] = clean(member.value) }
+                return .object(out)
+            default: return value
+            }
+        }
+        return try PrintDoc(json: clean(json()))
+    }
 }
 
 extension Rect2D {

@@ -15,7 +15,7 @@ public final class ChapterPlayer {
         case started(chapterID: String), nearEnd(chapterID: String), ended(chapterID: String)
         case cue(SpeechSegment.Key)
         case figure(String)
-        case failed
+        case failed(String)
     }
     public var onEvent: @MainActor (Event) -> Void = { _ in }
 
@@ -51,7 +51,7 @@ public final class ChapterPlayer {
         isHeld = false
         let events = model.play()
         file.seek(to: model.time)
-        do { try file.play() } catch { model.pause(); onEvent(.failed); return }
+        do { try file.play() } catch { model.pause(); onEvent(.failed(error.localizedDescription)); return }
         emit(events)
         changed()
     }
@@ -79,7 +79,7 @@ public final class ChapterPlayer {
         case .finished: emit(model.finish()); changed()
         case .interrupted: if isPlaying { model.pause(); changed() }
         case .resumable: play()
-        case .failed: model.pause(); onEvent(.failed); changed()
+        case .failed: model.pause(); onEvent(.failed("音声を再生できませんでした。音量と出力先を確かめてください。直らなければ、音声を作り直してください")); changed()
         }
     }
     private func emit(_ events: [PlayerModel.Event]) {
