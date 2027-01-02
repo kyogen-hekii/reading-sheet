@@ -213,6 +213,7 @@ private struct Script: AskService {
         s.append([.lapStart(lap: 1, kind: "pass")])
         s.append([SheetFacts.heard("ch01", lap: 1)])
         s.append(ObjectFactory.pick(PickDraft(kind: .term, source: "kocr://b/b/1-1", text: "語", rid: "r-ch01"), order: 0))
+        s.append([.edAdopt(rid: "r-ch01", eid: EditionMeta.originalIDPrefix + "ch01-0123456789abcdef", prev: nil)])
         let f = SheetFacts.make(s.state, .init(), today: "2027-01-02")
         #expect(f.lap == 1 && f.lapKind == "pass" && f.chaptersListened == 1 && f.chaptersTotal == 2)
         #expect(f.regions["r-ch01"]?.materialSinceEdition == 1 && f.regions["r-ch01"]?.phase == "material" && f.sheetPhase == "draft")

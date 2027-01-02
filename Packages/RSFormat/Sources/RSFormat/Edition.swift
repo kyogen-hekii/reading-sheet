@@ -2,6 +2,10 @@ import Foundation
 
 /// edition.json（rs-edition/1）。清書 1 回の記録（§4.9）。
 public struct EditionMeta: Equatable, Sendable {
+    /// 原文から決定論的に作った初版の ID の接頭辞。
+    public static let originalIDPrefix = "e-original-"
+    public static func isOriginalID(_ eid: String) -> Bool { eid.hasPrefix(originalIDPrefix) }
+
     public static let format = "rs-edition/1"
 
     /// この版をどう作ったか。`restore`（前の版に戻した）は版のファイルを作らないので、ここには無い。

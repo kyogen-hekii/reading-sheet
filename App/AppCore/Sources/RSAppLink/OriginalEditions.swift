@@ -46,7 +46,7 @@ public enum OriginalEditions {
 
     public static func edition(book: BookIndex, chapter: BookManifest.Chapter, rid: String, sheetID: UUID) throws -> Edition {
         var doc = PrintDoc(eid: "", rid: rid, chapterID: chapter.id, sections: sections(book: book, chapter: chapter))
-        let eid = "e-original-\(chapter.id)-\(Digest.sha256Hex(try RSJSON.encode(doc)).prefix(16))"
+        let eid = "\(EditionMeta.originalIDPrefix)\(chapter.id)-\(Digest.sha256Hex(try RSJSON.encode(doc)).prefix(16))"
         doc.eid = eid
         let meta = EditionMeta(
             eid: eid, rid: rid, sheetID: sheetID, createdAt: book.manifest.generatedAt,
