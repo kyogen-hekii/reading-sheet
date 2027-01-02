@@ -104,6 +104,10 @@ import Testing
         #expect(ref.description == text)
     }
 
+    @Test func 画像実体に固定した図も出典の図として読む() {
+        #expect(SourceRef("kocr://b0042/fig/f0041-1#sha256=" + String(repeating: "a", count: 64)) == fig("f0041-1"))
+    }
+
     @Test func 拾いとオブジェクトの書き方の違いは同じものを指す() {
         let id = RSID.namespace
         #expect(SourceRef("pick:" + id.rsString) == .object(id))

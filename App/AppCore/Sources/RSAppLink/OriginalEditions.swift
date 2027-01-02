@@ -18,12 +18,13 @@ public enum OriginalEditions {
         for chapter in book.book.chapters {
             let rid = RSID.region(chapterID: chapter.id)
             guard let region = session.state.region(rid), region.currentEdition == nil else { continue }
-            let edition = try self.edition(book: book, chapter: chapter, rid: rid, sheetID: session.manifest.sheetID)
-            var ops: [OpBody] = []
+            var ops: [OpBody] = [], figureSHA256: [String: String] = [:]
             for figure in book.book.figures where figure.chapterID == chapter.id {
                 guard let asset = try copy(figure, book: book, session: session) else { continue }
+                figureSHA256[figure.id] = asset.sha256
                 if !session.state.assets.contains(where: { $0.src == asset.source && $0.sha256 == asset.sha256 }) { ops.append(asset.op) }
             }
+            let edition = try self.edition(book: book, chapter: chapter, rid: rid, sheetID: session.manifest.sheetID, figureSHA256: figureSHA256)
             try session.writeEdition(edition)
             ops.append(.edAdopt(rid: rid, eid: edition.meta.eid, prev: region.currentEdition))
             try session.perform(ops, .automatic)
@@ -44,8 +45,8 @@ public enum OriginalEditions {
             pixelWidth: Double(figure.width), pixelHeight: Double(figure.height))
     }
 
-    public static func edition(book: BookIndex, chapter: BookManifest.Chapter, rid: String, sheetID: UUID) throws -> Edition {
-        var doc = PrintDoc(eid: "", rid: rid, chapterID: chapter.id, sections: sections(book: book, chapter: chapter))
+    public static func edition(book: BookIndex, chapter: BookManifest.Chapter, rid: String, sheetID: UUID, figureSHA256: [String: String] = [:]) throws -> Edition {
+        var doc = PrintDoc(eid: "", rid: rid, chapterID: chapter.id, sections: sections(book: book, chapter: chapter, figureSHA256: figureSHA256))
         let eid = "\(EditionMeta.originalIDPrefix)\(chapter.id)-\(Digest.sha256Hex(try RSJSON.encode(doc)).prefix(16))"
         doc.eid = eid
         let meta = EditionMeta(
@@ -58,7 +59,7 @@ public enum OriginalEditions {
         return Edition(meta: meta, print: try doc.json())
     }
 
-    private static func sections(book: BookIndex, chapter: BookManifest.Chapter) -> [Section] {
+    private static func sections(book: BookIndex, chapter: BookManifest.Chapter, figureSHA256: [String: String]) -> [Section] {
         var counter = 0
         func bid() -> String {
             counter += 1
@@ -83,20 +84,20 @@ public enum OriginalEditions {
             if source.kind == .heading, source.level == 1, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 finish()
                 head = Head(text: text)
-            } else if let block = printBlock(source, text: text, book: book, bid: &counter) {
+            } else if let block = printBlock(source, text: text, book: book, figureSHA256: figureSHA256, bid: &counter) {
                 blocks.append(block)
                 if source.kind == .figure, let id = source.figureID { emitted.insert(id) }
             }
             for figure in anchoredFigures(after: source.key) {
                 emitted.insert(figure.id)
-                blocks.append(figureBlock(figure, caption: figure.caption, book: book, bid: bid()))
+                blocks.append(figureBlock(figure, caption: figure.caption, book: book, figureSHA256: figureSHA256, bid: bid()))
             }
         }
         finish()
         return sections.isEmpty ? [Section(sid: "s1", blocks: [])] : sections
     }
 
-    private static func printBlock(_ source: RKBooks.Block, text: String, book: BookIndex, bid counter: inout Int) -> RKTypeset.Block? {
+    private static func printBlock(_ source: RKBooks.Block, text: String, book: BookIndex, figureSHA256: [String: String], bid counter: inout Int) -> RKTypeset.Block? {
         func bid() -> String {
             counter += 1
             return "b\(counter)"
@@ -130,17 +131,18 @@ public enum OriginalEditions {
                 return RKTypeset.Block(meta(bid()), .p(smd: text))
             }
             let figure = book.figure(id)
-            return figureBlock(id: id, caption: figure?.caption.isEmpty == false ? figure?.caption ?? text : text, book: book, bid: bid(), source: source)
+            return figureBlock(id: id, caption: figure?.caption.isEmpty == false ? figure?.caption ?? text : text, book: book, figureSHA256: figureSHA256, bid: bid(), source: source)
         }
     }
 
-    private static func figureBlock(_ figure: BookManifest.Figure, caption: String, book: BookIndex, bid: String) -> RKTypeset.Block {
-        figureBlock(id: figure.id, caption: caption, book: book, bid: bid, source: nil)
+    private static func figureBlock(_ figure: BookManifest.Figure, caption: String, book: BookIndex, figureSHA256: [String: String], bid: String) -> RKTypeset.Block {
+        figureBlock(id: figure.id, caption: caption, book: book, figureSHA256: figureSHA256, bid: bid, source: nil)
     }
 
-    private static func figureBlock(id: String, caption: String, book: BookIndex, bid: String, source: RKBooks.Block?) -> RKTypeset.Block {
+    private static func figureBlock(id: String, caption: String, book: BookIndex, figureSHA256: [String: String], bid: String, source: RKBooks.Block?) -> RKTypeset.Block {
         let uri = KocrURI(bookID: book.bookID, .figure(id)).description
+        let ref = figureSHA256[id].map { FigureRef.pin(uri, sha256: $0) } ?? uri
         let meta = Meta(bid, src: source.map { [KocrURI(bookID: book.bookID, .block($0.key)).description] } ?? [uri], quote: false)
-        return RKTypeset.Block(meta, .fig(Fig(ref: uri, size: .M, caption: caption)))
+        return RKTypeset.Block(meta, .fig(Fig(ref: ref, size: .M, caption: caption)))
     }
 }

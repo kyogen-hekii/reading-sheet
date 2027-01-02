@@ -19,8 +19,8 @@ public struct Lineage: Equatable, Sendable {
     var entries: [String: [String]] = [:]
     var oldSources: [String: [String]] = [:], newSources: [String: [String]] = [:]
     public init(old: PrintDoc, new: PrintDoc) {
-        for n in old.nodes { oldSources[n.meta.bid] = n.meta.src + n.figs }
-        for n in new.nodes { newSources[n.meta.bid] = n.meta.src + n.figs; entries[n.meta.bid] = n.meta.lineage }
+        for n in old.nodes { oldSources[n.meta.bid] = n.meta.src + n.figs.map(FigureRef.unpin) }
+        for n in new.nodes { newSources[n.meta.bid] = n.meta.src + n.figs.map(FigureRef.unpin); entries[n.meta.bid] = n.meta.lineage }
     }
 }
 

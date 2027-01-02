@@ -20,7 +20,9 @@ public enum SourceRef: Hashable, Sendable, CustomStringConvertible {
         self = Self.parse(text) ?? .other(text)
     }
 
-    private static func parse(_ text: String) -> SourceRef? {
+    private static func parse(_ original: String) -> SourceRef? {
+        // 印刷層では `kocr://…/fig/…#sha256=<hex>` が画像実体を指す。出典としては前の URI である。
+        let text = original.range(of: "#sha256=").map { String(original[..<$0.lowerBound]) } ?? original
         for prefix in ["obj:", "pick:"] where text.hasPrefix(prefix) {
             return UUID(rsString: String(text.dropFirst(prefix.count))).map(SourceRef.object)
         }

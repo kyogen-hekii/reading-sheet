@@ -62,7 +62,11 @@ import RSObjectsCore
         refresh(nil)
     }
     private func noteAssets() {
-        for a in session.state.assets { if let src = a.src, src.contains("/fig/") { resources.figures[src] = a.sha256 } }
+        for a in session.state.assets where a.src?.contains("/fig/") == true {
+            guard let src = a.src else { continue }
+            resources.figures[src] = a.sha256
+            resources.figures[FigureRef.pin(src, sha256: a.sha256)] = a.sha256
+        }
     }
 
     // MARK: 変化

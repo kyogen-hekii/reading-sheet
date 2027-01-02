@@ -45,7 +45,7 @@ struct TypesetMaterial {
             // 今の版が届いていないのに組み直すと、手書きの行き先が分からなくなる。
             guard let edition = try? sheet.session.edition(eid) else { throw LLMError(.context, "今の版がまだ届いていません。同期が終わってから試してください") }
             let doc = try PrintDoc(json: edition.print)
-            out.previous = doc
+            out.previous = try doc.unpinningFigures()
             if let section, !doc.sections.contains(where: { $0.sid == section }) { return nil }
             for (bid, set) in state.overrides(of: eid) { out.overrides[bid] = .object(set) }
             out.inkDensity = density(doc)

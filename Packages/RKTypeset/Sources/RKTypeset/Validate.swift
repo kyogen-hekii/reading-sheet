@@ -74,7 +74,8 @@ public func validate(_ doc: PrintDoc, refs: ValidationRefs) -> [Issue] {
         if ref.hasPrefix("obj:") {
             if !refs.objects.contains(String(ref.dropFirst(4))) { bad("ref.missing", bid, "\(what)「\(ref)」のオブジェクトが無い") }
         } else if ref.hasPrefix("kocr://") {
-            if refs.bookText[ref] == nil && !refs.bookURIs.contains(ref) { bad("ref.missing", bid, "\(what)「\(ref)」が本に無い") }
+            let source = FigureRef.unpin(ref)
+            if refs.bookText[source] == nil && !refs.bookURIs.contains(source) { bad("ref.missing", bid, "\(what)「\(ref)」が本に無い") }
         } else if WireSpec.isBid(ref) {
             if !bids.contains(ref) { bad("ref.missing", bid, "\(what)「\(ref)」がこの版に無い") }
         } else if !ref.hasPrefix("rs://") { bad("ref.form", bid, "\(what)「\(ref)」の書き方が違う") }

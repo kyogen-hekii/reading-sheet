@@ -80,6 +80,17 @@ private let first = doc("e1", [
         #expect(images.count == 2 && Set(images) == [oldSHA, newSHA])
     }
 
+    @Test func 版の図は実体固定の参照で選ぶ() throws {
+        var d = Desk(), uri = "kocr://b0042/fig/f0041-1"
+        let oldSHA = String(repeating: "a", count: 64), newSHA = String(repeating: "b", count: 64), pinned = FigureRef.pin(uri, sha256: oldSHA)
+        d.resources.figures[uri] = newSHA
+        d.resources.figures[pinned] = oldSHA
+        d.resources.assetSizes[oldSHA] = Size(100, 50); d.resources.assetSizes[newSHA] = Size(200, 100)
+        _ = try d.adopt(doc("e-pin", [Block(Meta("b1"), .fig(Fig(ref: pinned, size: .M)))]))
+        let images = d.region.planes.under.compactMap { item -> String? in if case .image(let asset, _, _, _) = item { asset } else { nil } }
+        #expect(images == [oldSHA], "同じ出典の新しい画像があっても、この版は作ったときの画像を使う")
+    }
+
     @Test func 同じ画像を別の図が使っても拾いには残る() {
         var d = Desk(), oldURI = "kocr://b0042/fig/old", newURI = "kocr://b0042/fig/new"
         let sha = String(repeating: "c", count: 64)
@@ -218,4 +229,12 @@ private let first = doc("e1", [
         d.resources.docs = [:]
         #expect(throws: EditionAdoption.Failure.missingEdition("e1")) { try d.adopt(doc("e2", [p("b1", "x")])) }
     }
+    @Test func 清書の材料では図の実体固定を出典へ戻す() throws {
+        let uri = "kocr://b0042/fig/f0041-1", pinned = FigureRef.pin(uri, sha256: String(repeating: "a", count: 64))
+        let doc = PrintDoc(eid: "e1", rid: "r-ch01", chapterID: "ch01", sections: [Section(sid: "s1", blocks: [Block(Meta("b1"), .fig(Fig(ref: pinned, size: .M)))])])
+        let clean = try doc.unpinningFigures()
+        #expect(clean.nodes.flatMap(\.figs) == [uri])
+        #expect(doc.nodes.flatMap(\.figs) == [pinned], "保存する版は実体に固定したまま")
+    }
+
 }
