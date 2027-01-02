@@ -356,13 +356,31 @@ extension SheetState {
         }
     }
 
-    public func currentEdition(of rid: String) -> String? { adoptions[rid]?.latest(groups)?.value.eid }
+    public func currentEdition(of rid: String) -> String? { adoptions[rid]?.latestAdoption(groups)?.value.eid }
 
     /// 現在の版を採用した記録。採用を undo すれば、前の採用に戻る。
     public func currentAdoption(of rid: String) -> (eid: String, previous: String?, adoptedAt: HLCTime)? {
-        adoptions[rid]?.latest(groups).map { ($0.value.eid, $0.value.prev, $0.stamp.hlc) }
+        adoptions[rid]?.latestAdoption(groups).map { ($0.value.eid, $0.value.prev, $0.stamp.hlc) }
+    }
+}
+
+extension History where Value == SheetState.Adoption {
+    /// 取り込みの自動初版は土台なので、同期が遅れて時刻だけ新しくなっても清書を隠さない。
+    /// ユーザーが履歴から初版へ戻した採用は automatic ではないので、ふつうに後勝ちになる。
+    func latestAdoption(_ groups: GroupTable) -> Entry? {
+        let enabled = entries.filter { groups.isEnabled($0.group) }
+        guard let latest = enabled.last else { return nil }
+        guard isAutomaticOriginal(latest, groups: groups) else { return latest }
+        return enabled.reversed().first { !isAutomaticOriginal($0, groups: groups) } ?? latest
     }
 
+    private func isAutomaticOriginal(_ entry: Entry, groups: GroupTable) -> Bool {
+        guard EditionMeta.isOriginalID(entry.value.eid), let name = groups.name(entry.group) else { return false }
+        return ScopedID(name)?.kind == .automaticGroup
+    }
+}
+
+extension SheetState {
     /// その版の微調整（`bid` ごと）。
     public func overrides(of eid: String) -> [String: JSONObject] {
         (overrideTracks[eid] ?? [:]).compactMapValues { $0.latest(groups)?.value }

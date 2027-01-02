@@ -275,6 +275,23 @@ private func randomOps(_ count: Int, seed: UInt64) -> [Op] {
         #expect(state.items(writtenBy: "無い.s.g1").isEmpty)
     }
 
+    @Test func 自動の原文初版は遅れて届いても清書を隠さない() {
+        let clock = FakeClock()
+        let a = Writer("ipad-1", session: "20261230T091203-aaaa", clock: clock), b = Writer("ipad-2", session: "20261230T091203-bbbb", clock: clock)
+        let original = EditionMeta.originalIDPrefix + "ch03-0123456789abcdef"
+        let typesetEid = "e-20270102-101530-ch03-abcd"
+        let typeset = a.op(.edAdopt(rid: region, eid: typesetEid, prev: original), a.group())
+        let automatic = b.author.beginAutomaticGroup()
+        let baseline = b.op(.edAdopt(rid: region, eid: original, prev: nil), automatic)
+        #expect(baseline.hlc > typeset.hlc)
+
+        var state = Replay.apply(SheetState(), [baseline, typeset])
+        #expect(state.currentEdition(of: region) == typesetEid)
+        // ユーザーが履歴から初版へ戻したときは、自動の土台ではないので新しい採用が効く。
+        state.merge(a.op(.edAdopt(rid: region, eid: original, prev: typesetEid), a.group()))
+        #expect(state.currentEdition(of: region) == original)
+    }
+
     @Test func 今の版を採用した記録を引ける() throws {
         let w = Writer(), g = w.group()
         let first = w.op(.edAdopt(rid: region, eid: "e-1", prev: nil)), second = w.op(.edAdopt(rid: region, eid: "e-2", prev: "e-1"), g)
