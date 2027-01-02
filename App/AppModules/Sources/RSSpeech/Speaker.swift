@@ -108,20 +108,22 @@ public final class Speaker {
         progress: @MainActor (Double) -> Void = { _ in }
     ) async throws -> CueTable {
         guard !segments.isEmpty else { throw SpeechError.emptyScript }
+        guard settings.voice.flatMap({ AVSpeechSynthesisVoice(identifier: $0) }) != nil || !Self.voices.isEmpty else { throw SpeechError.noVoice }
         let part = url.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).\(url.pathExtension)")
         defer { try? FileManager.default.removeItem(at: part) }
         // 読み上げ中の声と混ざらないように、書き出しには別の synthesizer を使う。
         let writer = AVSpeechSynthesizer()
         let sink = FileSink(part)
-        var builder = CueBuilder()
+        var builder = CueBuilder(), audible = 0
         for (n, segment) in segments.enumerated() {
             try Task.checkCancellation()
             let seconds = try await Self.write(Self.utterance(segment, settings, pauses: false), with: writer, into: sink)
+            if seconds > 0.01 { audible += 1 }
             try sink.silence(segment.pause)
             builder.add(segment, seconds: seconds)
             progress(Double(n + 1) / Double(segments.count))
         }
-        guard sink.close() else { throw SpeechError.writeFailed }
+        guard audible > 0, sink.close() else { throw SpeechError.writeFailed }
         try? FileManager.default.removeItem(at: url)
         try FileManager.default.moveItem(at: part, to: url)
         return CueTable(chapterID: chapterID, audio: url.lastPathComponent, cues: builder.cues, figures: figures)

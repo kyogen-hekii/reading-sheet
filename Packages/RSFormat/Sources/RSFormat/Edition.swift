@@ -6,7 +6,7 @@ public struct EditionMeta: Equatable, Sendable {
 
     /// この版をどう作ったか。`restore`（前の版に戻した）は版のファイルを作らないので、ここには無い。
     public enum Reason: String, CaseIterable, Sendable {
-        case typeset, akapen, manual
+        case original, typeset, akapen, manual
         case patternApply = "pattern_apply"
     }
 

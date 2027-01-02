@@ -31,7 +31,7 @@ import Testing
         let hit = try #require(mine.hits.first { $0.kind == "ノート" })
         #expect(mine.title == session.manifest.title && hit.snippet.text == "鍋の沸騰を思い出す" && hit.goal == .sheet(session.manifest.sheetID, rid: "r-ch01", target: "o/" + oid.rsString))
         // 本の本文: その章のリージョンに飛ぶ。
-        let body = try #require(await shelf.find("限界圧力").first?.hits.first)
+        let body = try #require(await shelf.find("限界圧力").first?.hits.first { $0.kind == "本の本文" })
         #expect(body.kind == "本の本文" && body.goal == .sheet(session.manifest.sheetID, rid: "r-ch01", target: nil) && !body.snippet.highlights.isEmpty)
 
         // 消したものは、次に開いたときに出なくなる。

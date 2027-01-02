@@ -30,6 +30,8 @@ public final class BookShelf: RSAppCore.BookSource, @unchecked Sendable {
     private var opened: (books: URL, library: BookLibrary)?
     private var problems: [String: DeliveryReport] = [:]
     private var scanUnreachable = false
+    /// 初版を一度でも確認した本。生成は内容アドレスなので、2 回目以降は開き直さない
+    private var originalChecked: Set<String> = []
 
     public convenience init(_ storage: Storage) throws {
         try self.init(storage, deliveryRoot: { .unselected })
@@ -87,6 +89,10 @@ public final class BookShelf: RSAppCore.BookSource, @unchecked Sendable {
             default: note(nil, id)
             }
         }
+        // この版より前に取り込んだ本にも、欠けている初版を足す。取り込み直しと同じ生成なので、済んでいれば何も変わらない。
+        for book in library.importedBooks() where !originalChecked.contains(book.bookID) {
+            if (try? prepareSheet(book)) != nil { originalChecked.insert(book.bookID) }
+        }
         // 取り込み終えたものだけを、走査に「済んだ」と教える。更新は、ユーザーが入れ替えるまで残す（§8.7）。
         for notice in changes.newDeliveries + changes.updatedDeliveries where !notice.isReceiving {
             if case .current = library.state(of: notice.bookID), library.book(notice.bookID)?.manifest.version == notice.version { try? store.acknowledge(notice) }
@@ -104,7 +110,10 @@ public final class BookShelf: RSAppCore.BookSource, @unchecked Sendable {
 
     private func prepareSheet(_ book: BookIndex) throws {
         let ref = try store.ensureSheet(bookID: book.bookID, title: book.book.title), session = try store.openSheet(ref)
-        let made = Result { try BookSheet(session).prepareRegions(LibraryBook(index: book, library: library).outline) }
+        let made = Result {
+            try BookSheet(session).prepareRegions(LibraryBook(index: book, library: library).outline)
+            return try OriginalEditions.ensure(book: book, session: session)
+        }
         try store.close(session)
         _ = try made.get()
     }

@@ -1,4 +1,5 @@
 import Foundation
+import RKTypeset
 import RSAppCore
 import RSCanvasCore
 import RSFormat
@@ -42,7 +43,7 @@ func record(_ sid: UUID = UUID()) -> StrokeRecord {
         sid: sid, inkType: "pen", color: [0, 0, 0, 1], seed: 1, createdAt: 1_800_000_000, x: [0, 20, 40], y: [0, 4, 0], time: [0, 0.05, 0.1],
         width: [2, 2, 2], height: [2, 2, 2], opacity: some, force: some, azimuth: some, altitude: some)
 }
-func free(_ rid: String, _ x: Double, _ y: Double) -> Anchor { Anchor(.region(rid: rid, band: .free, x: x, y: y, eid: nil)) }
+func free(_ rid: String, _ x: Double, _ y: Double) -> RSFormat.Anchor { RSFormat.Anchor(.region(rid: rid, band: .free, x: x, y: y, eid: nil)) }
 
 extension RSAppCore.SheetSession {
     /// 1 本書く。
@@ -236,7 +237,23 @@ extension SheetState {
         let shelf = await books.shelf(), chapters = await books.chapters(of: "b0042")
         #expect(shelf.map(\.id) == ["b0042"] && shelf[0].arrival == .ready && shelf[0].title != "b0042" && !chapters.isEmpty)
         let sheet = try await storage.sheet(RSID.sheet(bookID: "b0042"))
-        #expect(sheet.state.regions.filter { $0.kind == "chapter" }.map(\.chapterID) == chapters.map(\.id))
+        let regions = sheet.state.regions.filter { $0.kind == "chapter" }
+        #expect(regions.map(\.chapterID) == chapters.map(\.id))
+        // 取り込みの時点で、全章に原文の初版が採用されている。
+        #expect(regions.allSatisfy { $0.currentEdition != nil })
+        let first = try #require(regions.first?.currentEdition)
+        let edition = try #require(await sheet.edition(first))
+        let doc = try PrintDoc(json: edition.print)
+        #expect(edition.meta.reason == .original && edition.meta.details["engine"]?["name"]?.stringValue == "original")
+        #expect(doc.sections.first?.head?.text == "第1章 ｜飽和《ほうわ》蒸気圧")
+        #expect(doc.nodes.contains { $0.main == "この限界圧力を｜飽和《ほうわ》蒸気圧と言い、温度だけで決まる。容器の体積には関係しない。" })
+        #expect(doc.nodes.contains { $0.kind == "formula" })
+        #expect(doc.nodes.contains { $0.figs == ["kocr://b0042/fig/f0004-1"] })
+        #expect(sheet.state.assets.contains { $0.src == "kocr://b0042/fig/f0004-1" })
+        let second = try #require(regions.last?.currentEdition)
+        let secondEdition = try #require(await sheet.edition(second))
+        let secondDoc = try PrintDoc(json: secondEdition.print)
+        #expect(secondDoc.nodes.filter { $0.kind == "list.items" }.map(\.main) == ["計算が速い", "単位を間違えにくい"])
         // 開いた直後は、残りの履歴を読み終えるまで「戻せるかもしれない」。
         #expect(await eventually { !sheet.canUndo })
         var spoken = 0, figures = 0

@@ -5,6 +5,7 @@ import RSFormat
 import RSObjects
 import RSObjectsCore
 import RSPDF
+import RSSpeech
 import RSSpeechCore
 import UIKit
 
@@ -117,8 +118,19 @@ extension SheetViewController {
         if !isQuiet { preparing = id; audioProgress = 0; showPlayer() }
         defer { if preparing == id { preparing = nil; audioProgress = nil; showPlayer() } }
         do { return try await services.audio.prepare(chapter) } catch {
-            if !isQuiet, !(error is CancellationError) { toast("読み上げの音声を作れませんでした") }
+            if !isQuiet, !(error is CancellationError) { toast(audioFailure(error)) }
             return nil
+        }
+    }
+
+    private func audioFailure(_ error: any Error) -> String {
+        switch error as? SpeechError {
+        case .noVoice:
+            "日本語の読み上げ音声が端末にありません。設定アプリの「アクセシビリティ」→「読み上げコンテンツ」→「声」で日本語の声を入れてください"
+        case .emptyScript: "この章には、読み上げる本文がありません"
+        case .writeFailed:
+            "読み上げ音声をファイルに書けませんでした。空き容量を確かめて、もう一度試してください"
+        default: "読み上げの音声を作れませんでした。もう一度試してください"
         }
     }
 
@@ -138,7 +150,7 @@ extension SheetViewController {
             flow.emit(FlowEvents.chapter(.started, id, chapters: ids, state: session.state))
         case .nearEnd(let id): flow.emit(FlowEvents.chapter(.nearEnd, id, chapters: ids, state: session.state))
         case .ended(let id): ended(id, ids)
-        case .failed: toast("再生できませんでした")
+        case .failed(let why): toast(why)
         }
     }
     private func ended(_ id: String, _ ids: [String]) {

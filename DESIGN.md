@@ -875,7 +875,7 @@ f16a = #6.84(bstr)      ; RFC 8746 リトルエンディアン float16 の型付
 
 ### 4.9 印刷層（版）
 
-清書 1 回につき、リージョンごとに不変の版を 1 つ作る。`ed.adopt` でリージョンの現在の版を切り替える（undo できる）。古い版は残る。
+本を取り込んだ時点で、リージョンごとに LLM を通さない初版（原文の決定論組版）を 1 つ作る。清書や赤ペンの反映でも不変の版を作り、`ed.adopt` でリージョンの現在の版を切り替える（undo できる）。古い版は残る。
 
 **edition.json**
 
@@ -888,11 +888,12 @@ f16a = #6.84(bstr)      ; RFC 8746 リトルエンディアン float16 の型付
  "engine":{"layout":"rk-layout/1","styles_sha":"…"},"stats":{"chars":3820,"figures":4,"height":2210}}
 ```
 
-`reason` は「この版をどう作ったか」を表し、次の 5 値だけを使う。事象 `job.preview.ready`・`edition.adopted`（§15.4.4）の `reason` も同じ列挙である。
+`reason` は「この版をどう作ったか」を表し、次の 6 値だけを使う。事象 `job.preview.ready`・`edition.adopted`（§15.4.4）の `reason` も同じ列挙である。
 
 | 値 | 意味 |
 |---|---|
-| `typeset` | 清書（初版・改版・再収穫の全体の清書のどれも） |
+| `original` | 取り込み時に原文から決定論的に組んだ初版。`engine.name` は `original` |
+| `typeset` | 清書（改版・再収穫の全体の清書のどれも） |
 | `akapen` | 赤ペンの反映 |
 | `pattern_apply` | 型を当てた |
 | `manual` | LLM を使わず手で作った（notectl など） |

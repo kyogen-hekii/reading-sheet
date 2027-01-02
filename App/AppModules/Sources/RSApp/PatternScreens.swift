@@ -405,7 +405,7 @@ extension SheetViewController {
             history.make = { [weak self] in
                 let now = self?.session.state.currentEdition(of: rid)
                 return [RowSection(self?.document.region(rid)?.title, footer: "押すと、今の版と見比べてから戻せます", all.map { e in
-                    let why = switch e.reason { case .typeset: "清書"; case .akapen: "赤ペンの反映"; case .manual: "手での変更"; case .patternApply: "型の適用" }
+                    let why = switch e.reason { case .original: "原文の初版"; case .typeset: "清書"; case .akapen: "赤ペンの反映"; case .manual: "手での変更"; case .patternApply: "型の適用" }
                     let used = (e.details["patterns_used"]?.arrayValue ?? []).compactMap { $0["id"]?.stringValue ?? $0.stringValue }.map { names[$0] ?? $0 }
                     let when = e.createdAt.prefix(16).replacingOccurrences(of: "T", with: " ")
                     return Row("\(when)　\(why)", ([e.lap.map { "\($0) 周目" }].compactMap { $0 } + used).joined(separator: "・"), accessory: e.eid == now ? .check : .open) { [weak self] in

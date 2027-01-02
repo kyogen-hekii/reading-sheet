@@ -43,9 +43,12 @@ public final class FilePlayer {
 
     public func play() throws {
         guard let player else { return }
-        try AudioRoute.activate(.listening)
+        do { try AudioRoute.activate(.listening) } catch { throw PlaybackError.cannotActivate }
         watchInterruptions()
-        guard player.play() else { onEvent(.failed); return }
+        guard player.play() else {
+            if AVAudioSession.sharedInstance().currentRoute.outputs.isEmpty { throw PlaybackError.noOutput }
+            throw PlaybackError.cannotStart
+        }
         ticking?.cancel()
         // 画面の追従は 0.1 秒ごとで足りる。ロック中も、音が流れている間は動く（要Mac確認 S9）
         ticking = Task { [weak self] in
@@ -98,4 +101,16 @@ private final class Finish: NSObject, AVAudioPlayerDelegate {
     var onFinish: @MainActor (Bool) -> Void = { _ in }
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully ok: Bool) { onFinish(ok) }
     func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) { onFinish(false) }
+}
+
+/// 再生を始められなかった理由。画面には、この説明と次にすることが出る。
+enum PlaybackError: Error, LocalizedError {
+    case noOutput, cannotStart, cannotActivate
+    var errorDescription: String? {
+        switch self {
+        case .noOutput: "音の出力先がありません。音量と出力先を確かめてください。シミュレータでは、Mac 側に音の出力が要ります"
+        case .cannotStart: "音声を再生できませんでした。音量と出力先を確かめてください。直らなければ、音声を作り直してください"
+        case .cannotActivate: "音の出力を使える状態にできませんでした。音量と出力先を確かめて、もう一度試してください"
+        }
+    }
 }

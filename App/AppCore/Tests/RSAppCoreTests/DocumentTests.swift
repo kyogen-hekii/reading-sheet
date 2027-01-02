@@ -77,8 +77,9 @@ import Testing
     @Test func 絵を入れ_写し_消して_戻せる() async throws {
         let (s, d) = try await open(); defer { ended() }
         let top = try #require(d.composed.scene.top(of: "r-ch02"))
+        let freeY = try #require(d.composed.scene.region("r-ch02")?.bands[.free]?.y)
         let info = { (sha: String) in AssetInfo(sha256: sha, ext: "png", bytes: 3, mime: "image/png", pixelWidth: 400, pixelHeight: 300) }
-        let oid = try #require(try await d.insert(Data([1, 2, 3]), info: info, ext: "png", at: Point2D(60, top + 60), origin: "paste"))
+        let oid = try #require(try await d.insert(Data([1, 2, 3]), info: info, ext: "png", at: Point2D(60, top + freeY + 10), origin: "paste"))
         let box = try #require(d.frame(of: oid))
         #expect(abs(box.width / box.height - 4.0 / 3) < 0.01)
         let copy = d.duplicate(Selection(objectIDs: [oid]))

@@ -89,7 +89,7 @@ public struct Styles: Codable, Equatable, Sendable {
             indent: Indent(symbolGap: 4, paren: 9.5, black: 9.5, formula: 19, nested: 12),
             figure: Figure(s: 0.28, m: 0.42, l: 0.62, full: 1, maxHeight: 420, fallbackAspect: 0.75, captionGap: 3, gutter: 12, minWrapChars: 10),
             composite: Composite(gutter: 16, rowHead: 0.2, cellPad: 4, caseFigure: 0.28, minFrame: 110, maxFigure: 0.34, arrowHeight: 16, bracketHeight: 8, linkLength: 48),
-            region: Region(gap: 24, bandGap: 12, itemGap: 6, chipPadX: 6, chipPadY: 2, badge: 12, passageLines: 3, freeMin: 120),
+            region: Region(gap: 24, bandGap: 12, itemGap: 6, chipPadX: 6, chipPadY: 2, badge: 12, passageLines: 3, freeMin: 0),
             color: Colors(print: "#111111", accent: "#111111", voice: "#111111"),
             listMarker: "paren", keepFallback: 48)
     }()

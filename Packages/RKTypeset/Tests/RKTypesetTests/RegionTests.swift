@@ -18,7 +18,10 @@ final class RegionTests: XCTestCase {
     /// 1 周目: 版が無いリージョンは、見出し帯・拾い帯・自由領域だけで組む。
     func testFirstLap() {
         let r = assembleRegion(RegionInput(rid: "r-ch03", head: Head(num: "3", style: .boxed, text: "蒸気圧"), picks: picks))
-        XCTAssertEqual(r.print.h, 0); XCTAssertEqual(r.margin.h, 0); XCTAssertGreaterThan(r.free.h, 0)
+        XCTAssertEqual(r.print.h, 0); XCTAssertEqual(r.margin.h, 0); XCTAssertEqual(r.free.h, 0)
+        XCTAssertEqual(r.height, r.picks.maxY, "中身の無い自由領域で高さを伸ばさない")
+        let grown = assembleRegion(RegionInput(rid: "r-ch03", head: Head(num: "3", style: .boxed, text: "蒸気圧"), picks: picks, freeExtent: 80))
+        XCTAssertEqual(grown.free.h, 80)
         let f = Dictionary(uniqueKeysWithValues: r.pickFrames.map { ($0.oid, $0) })
         XCTAssertEqual(f["p1"]!.frame.y, f["p2"]!.frame.y, "用語は横に並ぶ")
         XCTAssertGreaterThan(f["q1"]!.frame.y, f["p2"]!.frame.maxY); XCTAssertEqual(f["q1"]!.frame.h, 80)
