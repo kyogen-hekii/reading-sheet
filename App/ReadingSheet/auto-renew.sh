@@ -4,7 +4,6 @@
 #   auto-renew.sh off     やめる。写しは ~/Library/Application Support/ReadingSheet-renew に残る
 #   auto-renew.sh status  期限と、最後の記録を見る
 # 30 分ごとに起き、残りが 5 日を切っていて、iPad がつながり、使われていないときだけ入れる。
-# 残りが 2 日を切っても入れられなければ、1 日 1 回、画面で知らせる。
 # 入れるのは、最後に install-ipad.sh で入れたときのコミットの写し。コミットしていない変更や、Xcode から直接入れた変更は、次の更新で戻る。
 set -eu
 cd "$(dirname "$0")"
@@ -28,11 +27,6 @@ installed() {  # 入れた直後に呼ばれる。同じものを入れ直せる
     date -j -u -f %Y-%m-%dT%H:%M:%SZ "$until" +%s >"$home/expires"
 }
 until_text() { date -r "$(command cat "$home/expires")" '+%Y-%m-%d %H:%M'; }
-tell() {
-    [ -z "$(/usr/bin/find "$home/told" -mtime -1 2>/dev/null)" ] || return 0
-    touch "$home/told"
-    osascript -e 'on run a' -e 'display dialog (item 1 of a) with title "ReadingSheet" buttons {"OK"} default button 1 giving up after 3600' -e 'end run' "$1" >/dev/null || true
-}
 
 case ${1:-status} in
 installed)
@@ -75,12 +69,7 @@ run)
     *) result="失敗（$code）。詳しくは $home/last" ;;
     esac
     echo "$(date '+%Y-%m-%d %H:%M') $result" >>"$home/log"
-    [ "$left" -lt $((2 * day)) ] || exit 0
-    case $code in
-    0 | 3) ;;
-    75) tell "iPad の ReadingSheet が、もうすぐ開けなくなります。iPad をこの Mac にケーブルでつなぎ、画面をロックして置いてください。自動で延長します。ノートは消えません。" ;;
-    *) tell "iPad の ReadingSheet の自動更新に失敗しました。Xcode の Settings → Apple Accounts で、Apple ID のサインインが切れていないか見てください。ノートは消えません。" ;;
-    esac ;;
+  ;;
 *)
     echo "使い方: auto-renew.sh on | off | status" >&2; exit 2 ;;
 esac
